@@ -248,8 +248,101 @@ None.
 
 ## 3. Reproducibility promise
 
-_TBD: what exactly is guaranteed, locked software versions, random seeds, what
-each run records about how it was produced, and a test on a fresh machine._
+### 3.1 Levels
+
+forge-yade promises three levels of reproducibility:
+
+| Level | What is redone | Where | Promise |
+|---|---|---|---|
+| **R1 Rebuild** | Exhibits, from archived run outputs | Any machine | Exhibits identical as reported: values and tables to their printed precision, figures drawn from the same data |
+| **R2 Repeat** | Runs | Same environment and machine, single-threaded | Run outputs identical bit for bit |
+| **R3 Reproduce** | Runs | Any supported machine, any number of threads | Results agree statistically (§3.4) |
+
+G2(a) relies on R1 and G2(b) on R3. R2 is the tool that catches hidden sources
+of randomness.
+
+Why not bit for bit everywhere? DEM is chaotic. Tiny rounding differences
+between CPUs, compilers or thread schedules grow until individual particles
+follow different paths. Overall results stay within the scatter between
+replicates, and R3 checks exactly that. R2 often holds across machines with the
+same CPU architecture too, but optimizations that depend on the specific CPU
+can break it, so it isn't promised there.
+
+### 3.2 Environment
+
+- **REPRO-1:** Every run and every exhibit build MUST execute in a pinned
+  environment identified by an ID that can't change (§4). Everything that can
+  affect a result runs inside it; the host machine only launches it.
+- **REPRO-2:** The environment's definition lives in the repo with every
+  version pinned (base system, YADE, system and Python packages). Rebuilding
+  from a definition can fail years later when package servers change. So the
+  built environment itself MUST be archived with each paper release (§9).
+
+### 3.3 Randomness and hidden state
+
+- **REPRO-3:** Every random choice MUST come from a recorded seed. Seeds MUST
+  be derived deterministically from the study's seed and the replicate number,
+  so replicate *k* uses the same seeds in every variation. This pairs
+  replicates across variations and makes the comparisons between them sharper.
+- **REPRO-4:** Run outputs (apart from the provenance record) MUST depend only
+  on recorded inputs. That means no clock time, no unseeded randomness, no
+  hidden caches (such as YADE's packing cache, `memoizeDb`), and no network
+  access during runs.
+- **REPRO-5:** Runs SHOULD be single-threaded; studies get their speed by
+  running many runs at once. A run MAY use several threads when its size
+  requires it; it is then covered by R3 only.
+
+### 3.4 Statistical agreement (R3)
+
+- **REPRO-6:** Two sets of replicates of the same variation agree on a metric
+  when the difference between their means is at most the larger of:
+  - (a) a relative tolerance, by default 1% of the original mean;
+  - (b) 3 standard errors of the difference between the means.
+
+  Margin (b) follows the scatter between replicates: noisy metrics get a wider
+  margin, and more replicates make it narrower. A study reproduces when every
+  metric agrees for every variation. A study MAY set other tolerances per
+  metric, recording why. Variations with fewer than 3 replicates are checked
+  against (a) only.
+
+### 3.5 Provenance
+
+- **REPRO-7:** Every run MUST write a machine-readable provenance record with:
+  - run ID, fully resolved inputs, and seeds;
+  - code version (commit, and whether there were uncommitted changes);
+  - environment ID and YADE version;
+  - machine: CPU, architecture, operating system, threads, memory;
+  - start and end time, duration, number of steps, exit status;
+  - checksums of its outputs.
+- **REPRO-8:** Every exhibit MUST record what it was built from (runs and
+  results, by ID and checksum), plus the code version and environment that
+  built it.
+- **REPRO-9:** Exhibits MUST be built only from runs of committed code. Runs
+  with uncommitted changes are allowed for exploration, but they are marked as
+  such and can't feed exhibits.
+
+### 3.6 Verification
+
+- **REPRO-10:** On every change, an automated check MUST confirm R2 on a small
+  reference run (§10): run it twice in the same environment and compare output
+  checksums.
+- **REPRO-11:** A fresh-machine test MUST pass before each paper release. On a
+  clean machine with only the documented prerequisites:
+  1. clone the repo;
+  2. fetch the archived environment and data;
+  3. rebuild every exhibit and compare it with the archived one (R1);
+  4. re-run at least one study and check it against the archived results
+     (R3).
+
+### 3.7 Open questions
+
+1. The defaults in REPRO-6 (1%, 3 standard errors, at least 3 replicates) are a
+   starting point. Tune them once the first study shows the real scatter.
+2. To verify early: R2 assumes that single-threaded YADE runs repeat bit for
+   bit. If they don't, R2 becomes best effort only, and REPRO-10 has to change.
+3. How long must results stay reproducible? The working assumption is 10 years,
+   a common institutional requirement. The answer decides the archive formats
+   (§9).
 
 ## 4. Environment & computing *(provisional)*
 
