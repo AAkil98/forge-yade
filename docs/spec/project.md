@@ -524,9 +524,126 @@ Run directories and their outputs live outside the repo; §7 decides where.
 
 ## 6. Defining and running experiments
 
-_TBD: config file format and its validation, parameter sweeps, skipping runs
-that have already been done, the tool that schedules runs, saving and resuming
-long runs._
+### 6.1 Config files
+
+- **EXP-1:** Configs are TOML files. Each one is checked against a schema
+  before anything runs. Unknown keys and wrong types are errors, not warnings.
+- **EXP-2:** All quantities are in SI units (m, kg, s, Pa), as in YADE. Each
+  schema documents its units.
+
+Overrides and sweep axes name a parameter by its dotted path, for example
+`protocol.strain_rate`.
+
+### 6.2 Studies
+
+- **EXP-3:** A study config defines:
+  - a question, a seed and the number of replicates;
+  - a base configuration: catalog names plus overrides;
+  - sweep axes.
+
+  By default the variations are all combinations of the axes; a study MAY list
+  its variations explicitly instead. Each variation gets a stable, readable
+  name derived from its values.
+- **EXP-4:** A study MAY use another study's outputs by name (for example, a
+  calibrated material). It can be planned only after that study is complete,
+  because its run inputs must be fully explicit (EXP-5). Until then,
+  `forge plan` names the study to run first. forge doesn't chain studies
+  automatically.
+- **EXP-5:** Planning turns a study into fully explicit run inputs before
+  anything runs: catalog references expanded, overrides applied, defaults
+  filled in. `forge plan` shows them without running anything.
+
+Example:
+
+```toml
+# studies/density-sweep/study.toml
+[study]
+question = "How do strength and stiffness change with density?"
+seed = 20261216
+replicates = 5
+
+[base]
+specimen = "cube-50mm"              # catalog/specimens/: packing, structure, material
+protocol = "uniaxial-compression"   # catalog/protocols/
+
+[base.overrides]
+"protocol.strain_rate" = -0.05      # 1/s
+
+[sweep]
+"specimen.material" = ["cc-400-cpm", "cc-600-cpm", "cc-800-cpm"]
+```
+
+This plans 3 variations × 5 replicates = 15 runs.
+
+### 6.3 Run identity
+
+- **EXP-6:** A run's ID is a hash of its resolved inputs and the environment
+  ID. Runs made in different environments are therefore kept apart and can be
+  compared (R3). A run is skipped if its directory already holds complete
+  outputs that match their checksums.
+- **EXP-7:** Each run records a fingerprint of the code that ran inside YADE.
+  When that code changes, `forge plan` marks older runs as stale. Stale runs
+  are re-run only on request, and changes to analysis code never re-run
+  simulations. All runs behind an exhibit MUST share one environment and one
+  simulation-code fingerprint.
+- **EXP-8:** A packing is generated once per recipe, seed and environment,
+  stored with its checksum, and shared by every run that uses it. Packings
+  follow the same identity and staleness rules as runs.
+
+### 6.4 Running
+
+- **EXP-9:** forge MUST run studies in two places, without any host tools
+  beyond ENV-6:
+  - locally, with N single-threaded runs at once (REPRO-5);
+  - on SLURM clusters, as job arrays with one run per task inside Apptainer.
+
+  **Choice:** forge's own runner. Most of the orchestration is specific to
+  forge (resolving configs, run IDs, skipping done runs, staleness,
+  checkpoints, provenance). It has to be written whichever tool launches the
+  runs. What's left is launching independent runs, which takes little code.
+  Locally, that's a pool of processes. On a cluster, forge writes job-array
+  scripts that the host submits with `sbatch`, and nothing stays running on
+  the login node. Fallback: Snakemake, if we need more than EXP-10 allows. It
+  would have to be installed on the cluster's login node, an exception to
+  ENV-6.
+- **EXP-10:** The runner MUST stay small:
+  - it keeps no state of its own (no database, no background service). Each
+    run's state is read from its run directory, so any command can be stopped
+    and started again safely;
+  - a study runs in two stages, packings and then runs, with no other
+    dependencies between runs;
+  - it uses only Python's standard library and SLURM job arrays.
+
+  If we need more (for example, dependencies between runs, or automatic
+  retries with more resources), we switch to the fallback instead of growing
+  the runner.
+- **EXP-11:** Every run ends:
+  - each test protocol MUST have a step limit;
+  - a run that blows up numerically (non-finite values) stops and records
+    why;
+  - failed runs keep their directory and logs, and are re-run only on
+    request.
+- **EXP-12:** Long runs save a checkpoint every N steps and resume from the
+  last one after an interruption. N is set per study from the benchmark speed,
+  for example roughly every 30 minutes. Measurements recorded after the
+  checkpoint are discarded and recomputed. A resumed run SHOULD match an
+  uninterrupted run bit for bit; until that's verified, resumed runs are
+  marked as such in their provenance.
+
+| Command | What it does |
+|---|---|
+| `forge check <study>` | checks the configs |
+| `forge plan <study>` | lists runs as new, done, stale or failed, without running anything |
+| `forge run <study> --jobs N` | runs pending runs on this machine |
+| `forge submit <study>` | submits pending runs to the cluster |
+| `forge status <study>` | shows progress |
+
+Commands for results, exhibits, papers and tests come in §7–§10.
+
+### 6.5 Open questions
+
+1. To verify at M1: does resuming from a YADE checkpoint (`O.save`/`O.load`)
+   match an uninterrupted run bit for bit?
 
 ## 7. Data management *(provisional)*
 
