@@ -791,9 +791,113 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 
 ## 8. Calibration & validation
 
-_TBD: tools to fit DEM parameters to measured material properties, then check
-the fit against tests it was not fitted to. The target values live in the
-studies specifications._
+Calibration finds the micro-parameters that make simulated specimens reproduce
+measured macro-properties. Validation checks the calibrated material against
+lab tests that calibration didn't use. Sensitivity checks show that results
+don't depend on numerical choices. All three are studies (§2.1), and their
+targets and tolerances live in the studies specifications.
+
+### 8.1 Calibration
+
+- **CAL-1:** A calibration study defines:
+  - its targets: for each, a metric, the lab dataset it's measured in
+    (DATA-10), the simulated test protocol, and a tolerance;
+  - every parameter of the material, as fitted (with a range), fixed (with
+    its source), or computed from other values by code.
+
+  Calibration code MUST NOT be specific to a material or contact model (G5).
+  Parameters are named by their dotted path (EXP-3), and targets by metric.
+- **CAL-2:** A target metric MUST be computed by the same code, with the same
+  settings, from the lab curve and the simulated curve. When the lab reports
+  only a value, the metric MUST follow the definition the lab used (for
+  example, its test standard).
+- **CAL-3:** Each target MUST list how the simulated test differs from the lab
+  test (specimen size and shape, loading rate, boundary conditions, how strain
+  is measured). It MUST justify each difference, often with a sensitivity
+  check (§8.3).
+- **CAL-4:** Calibration proceeds in rounds. Each round runs a sample of
+  parameter values like any study. It then fits a surrogate model, a fast
+  approximation of how each target depends on the fitted parameters. The
+  surrogate proposes either the next round's ranges or the final values. A
+  last round, the acceptance round, runs the final values with replicates on
+  new packings. A material MUST NOT be accepted unless every target's mean is
+  within its tolerance.
+
+  **Choice:** Latin hypercube sampling, which spreads the samples evenly
+  across each range, with a Gaussian process surrogate (scikit-learn). Each
+  round takes about 10 samples per fitted parameter, a common rule of thumb.
+  Fallback: staged one-parameter sweeps (elastic parameters first, then
+  strengths), the usual manual method, if the surrogate fits poorly.
+- **CAL-5:** A round is planned only after the previous one is complete, so
+  the runner stays as EXP-10 describes. `forge calibrate` advances a
+  calibration by one step: it either plans a round or fits one that has
+  finished. Locally, or inside one cluster job, `forge calibrate --jobs N`
+  runs all remaining rounds in a row. A calibration MUST stop after the
+  maximum number of rounds its config sets. If no material was accepted by
+  then, it MUST report why.
+- **CAL-6:** Sampling, fitting and packing seeds MUST derive from the study
+  seed and the round number (REPRO-3). Given the same runs, a calibration then
+  repeats exactly.
+- **CAL-7:** A calibration study's output is a material: the chosen values,
+  the packing settings it was calibrated with, and how well each target was
+  met. The packing settings are the particle size distribution, the
+  generation method and the packing density. The specimen's shape and size
+  are covered by sensitivity checks instead. Once the material is accepted,
+  other studies use it by the calibration study's name (EXP-4). A study that
+  uses it with other packing settings MUST say so in its config and give a
+  reason; otherwise planning fails.
+- **CAL-8:** Calibration results MUST include, for exhibits (§9):
+  - each target's simulated value (mean and scatter) beside the lab's;
+  - the chosen values;
+  - the surrogate's accuracy, and how strongly each target depends on each
+    parameter;
+  - the history of rounds.
+
+### 8.2 Validation
+
+- **CAL-9:** A validation study runs a calibrated material in tests its
+  calibration didn't use. It compares each validation target with the lab
+  result, using the same metric code (CAL-2). forge MUST refuse a validation
+  target that was also a calibration target of the same material (same
+  dataset and metric).
+- **CAL-10:** Validation tolerances MUST be committed before the validation
+  runs start. Results MUST be reported whatever they show. If the tolerances
+  change after the runs, or the material changes after its validation results
+  were seen, the report MUST say so: that validation has become part of
+  calibration.
+
+### 8.3 Sensitivity checks
+
+- **CAL-11:** A sensitivity check is a study that varies one numerical setting
+  around another study's base configuration: particle size, specimen size,
+  loading rate, damping or time step. For each metric, its results MUST show
+  how much the metric changes across the range, and whether the change stays
+  within the metric's tolerance. For example: does loading ten times slower
+  change peak stress by less than its tolerance? Every study's replicates
+  already measure the effect of packing randomness.
+- **CAL-12:** A study whose results go into a paper MUST name its calibration,
+  validation and sensitivity studies. `forge check` reports any that are
+  missing or incomplete. A paper release requires them all to be complete.
+  Their results, passed or failed, are available as exhibits (§9).
+
+| Command | What it does |
+|---|---|
+| `forge calibrate <study>` | plans the next round, or fits the one that has finished (CAL-5) |
+| `forge calibrate <study> --jobs N` | runs all remaining rounds on this machine |
+
+Validation and sensitivity results come from `forge results` (DATA-7).
+
+### 8.4 Open questions
+
+1. Several sets of parameter values may meet all targets equally well. Is it
+   enough to report one choice, plus how strongly each target depends on each
+   parameter? Or do papers need the whole range of values that fit (Bayesian
+   calibration)? I suggest starting with the first.
+2. Should targets include whole curves (for example, the softening after the
+   peak), or only values? Curves need an agreed way to measure the distance
+   between two curves; values are simpler.
+3. To measure on the first calibration: is about 10 samples per parameter per
+   round enough for CPM, which has around six parameters to fit?
 
 ## 9. Paper support
 
