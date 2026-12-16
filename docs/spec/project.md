@@ -290,7 +290,9 @@ can break it, so it isn't promised there.
   access during runs.
 - **REPRO-5:** Runs SHOULD be single-threaded; studies get their speed by
   running many runs at once. A run MAY use several threads when its size
-  requires it; it is then covered by R3 only.
+  requires it; it is then covered by R3 only. Verified with YADE 2026.1.0
+  (§4.1): single-threaded runs repeat bit for bit; runs with 4 threads differ
+  from run to run.
 
 ### 3.4 Statistical agreement (R3)
 
@@ -338,9 +340,7 @@ can break it, so it isn't promised there.
 
 1. The defaults in REPRO-6 (1%, 3 standard errors, at least 3 replicates) are a
    starting point. Tune them once the first study shows the real scatter.
-2. To verify early: R2 assumes that single-threaded YADE runs repeat bit for
-   bit. If they don't, R2 becomes best effort only, and REPRO-10 has to change.
-3. How long must results stay reproducible? The working assumption is 10 years,
+2. How long must results stay reproducible? The working assumption is 10 years,
    a common institutional requirement. The answer decides the archive formats
    (§9).
 
@@ -362,6 +362,10 @@ can break it, so it isn't promised there.
 
   1. Debian 13 with YADE 2025.2.0;
   2. YADE built from a release tag inside the image.
+
+  **Verified** (2026-12-16, Apple M4 Pro): the Ubuntu 26.04 package (YADE
+  2026.1.0, Python 3.14) runs natively on arm64 and passes YADE's 97
+  regression tests. A 1,200-particle CPM compression test runs in about 6 s.
 - **ENV-2:** The image holds dependencies only. forge-yade's own code is
   mounted from the repo checkout, so the commit in each provenance record
   identifies it.
@@ -417,13 +421,7 @@ Requirements:
 
 ### 4.4 Open questions
 
-1. To verify before this section is final, with a short test on this Mac:
-   - YADE 2026.1.0 installs and runs natively in an Ubuntu 26.04 arm64
-     container;
-   - a tiny CPM compression test completes;
-   - running it twice gives identical outputs. This also settles question 2 in
-     §3.7.
-2. Which cluster, if any, will we use? SLURM and Apptainer are assumed. Its
+1. Which cluster, if any, will we use? SLURM and Apptainer are assumed. Its
    rules (container support, network access from compute nodes, storage
    quotas) shape §6 and §7.
 
