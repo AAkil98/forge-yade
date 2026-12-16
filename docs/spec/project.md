@@ -427,9 +427,100 @@ Requirements:
 
 ## 5. Architecture & repo layout
 
-_TBD: which code runs inside YADE and which runs outside it; the main parts
-(specimen generation, material models, test procedures, data recording,
-post-processing)._
+### 5.1 Two sides, one interface
+
+All code runs inside the environment (REPRO-1), and it splits into two sides:
+
+- **Simulation side** (`forge_yade.sim`) runs inside YADE. It builds the
+  packing and specimen, applies the material's contact model, runs the test
+  protocol and records the measurements.
+- **Everything else** is plain Python. It loads and checks configs, turns
+  studies into runs, launches YADE, writes provenance, computes metrics and
+  results, and builds exhibits and papers.
+
+The two sides communicate only through **run directories**:
+
+1. The planning code writes a run's resolved inputs into its directory.
+2. YADE reads them, runs, and writes its outputs next to them.
+3. Analysis reads those outputs.
+
+```mermaid
+flowchart LR
+  cfg[(Config files)] --> plan[Plan runs]
+  plan -->|resolved inputs| rundir[(Run directory)]
+  rundir --> sim["Simulate (inside YADE)"]
+  sim -->|outputs and provenance| rundir
+  rundir --> ana[Metrics and results]
+  ana --> exh[Exhibits]
+  exh --> paper[Papers]
+```
+
+- **ARCH-1:** Only `forge_yade.sim` imports YADE. All other code runs in plain
+  Python, so it can be tested without running simulations.
+- **ARCH-2:** A run reads only its resolved inputs, plus any files they
+  reference by ID and checksum (such as a stored packing). It writes only into
+  its own run directory. Run directories are the only interface between the
+  simulation side and the rest.
+- **ARCH-3:** Every parameter that can change a result MUST appear in the run's
+  resolved inputs, so our code has no hidden defaults. YADE's own defaults are
+  fixed by the environment ID (REPRO-1).
+- **ARCH-4:** Each YADE contact model has its own module in
+  `sim/contact_models/`, starting with CPM. Packing generation, test protocols
+  and metrics MUST NOT import these modules (CONCEPT-2). A shared interface is
+  added when a second contact model arrives, not before.
+- **ARCH-5:** Reusable definitions (materials, packings, specimens, test
+  protocols) live in `catalog/` as config files. Studies refer to them by name
+  and MAY override individual values.
+- **ARCH-6:** Notebooks MAY be used for exploration, but results and exhibits
+  MUST NOT depend on them.
+- **ARCH-7:** `./forge` on the host is a short shell script that starts the
+  container and hands over the command. All logic lives in the Python package
+  (ENV-6).
+
+### 5.2 Repo layout
+
+```text
+forge-yade/
+├── forge                     # entry script: starts the container, passes the command on
+├── env/                      # container definition and lock files (§4)
+├── src/forge_yade/
+│   ├── cli.py                # the forge commands
+│   ├── config/               # loading and validating config files
+│   ├── sim/                  # runs inside YADE; the only code that imports it
+│   │   ├── run.py            # entry point YADE executes for one run
+│   │   ├── packing.py
+│   │   ├── structure.py      # pores and other internal structure
+│   │   ├── contact_models/   # one module per contact model: cpm.py first
+│   │   ├── protocols/        # one module per test protocol
+│   │   └── recorders.py      # measurements written to the run directory
+│   ├── orchestration/        # studies into runs, run IDs, launching, skipping done runs (§6)
+│   ├── provenance/           # provenance records (§3)
+│   ├── analysis/             # metrics, results, statistics, R3 agreement
+│   ├── calibration/          # fitting and validation tools (§8)
+│   └── exhibits/             # figures, tables, values and their styles (§9)
+├── catalog/                  # reusable definitions (ARCH-5)
+│   ├── materials/
+│   ├── packings/
+│   ├── specimens/
+│   └── protocols/
+├── studies/<study>/          # one folder per study: config and notes
+├── papers/<paper>/           # manuscript source and the exhibits it cites (§9)
+├── data/lab/                 # publishable lab data; everything else lives outside git (§7)
+├── notebooks/                # exploration only (ARCH-6)
+├── tests/                    # unit, YADE and regression tests (§10)
+├── docs/
+│   ├── spec/                 # this specification and the studies specifications
+│   ├── decisions/            # decision records (§10)
+│   └── guides/               # how-tos
+└── CLAUDE.md                 # instructions for AI agents (§11)
+```
+
+Run directories and their outputs live outside the repo; §7 decides where.
+
+### 5.3 Open questions
+
+1. Will co-authors edit papers outside git, for example in Overleaf? If so,
+   each paper may need its own repo, and `papers/` would hold only links (§9).
 
 ## 6. Defining and running experiments
 
