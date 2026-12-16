@@ -647,8 +647,147 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 
 ## 7. Data management *(provisional)*
 
-_TBD: folders, file formats, handling of large files, a searchable list of all
-runs, importing lab results and CT scans._
+### 7.1 Where data lives
+
+| Place | Holds |
+|---|---|
+| **Repo** (git) | code, configs, catalog, small publishable lab data, papers |
+| **Data store** (a folder on each machine, outside git) | packings, runs, results, lab data that can't go into git |
+| **Archive** (one per paper release, §9) | everything needed to rebuild that paper's exhibits and re-run its studies |
+
+- **DATA-1:** Packings, runs and results MUST NOT go into git; §9 decides about
+  exhibits. Every file in git MUST be smaller than 1 MB (checked in CI, §10).
+
+  **Choice:** no Git LFS. Large files live in the data store and, for
+  releases, in the archive. LFS would add GitHub quotas and a second place to
+  keep data.
+- **DATA-2:** Paths MUST NOT be hardcoded. Each machine sets its data store
+  location in `forge.local.env`, a gitignored file of `NAME=value` lines that
+  the `./forge` shell script can load directly (ARCH-7). The same file holds
+  the machine's cluster settings (EXP-9) and the other machines it exchanges
+  data with (DATA-12).
+
+### 7.2 Data store layout
+
+```text
+<data store>/
+├── packings/<packing-id>/
+│   ├── packing.npz            # particle positions and radii
+│   └── provenance.json
+├── runs/<run-id>/
+│   ├── inputs.json            # resolved inputs (EXP-5)
+│   ├── provenance.json        # REPRO-7
+│   ├── series.csv             # measurements over time
+│   ├── snapshots/<step>.npz   # particle and contact states, at steps the protocol names
+│   ├── checkpoint/            # deleted as the run completes
+│   └── log.txt
+├── results/<study>/           # metrics, statistics and curves, with provenance (DATA-7)
+└── lab/<dataset>/             # lab data that can't go into git (DATA-9)
+```
+
+- **DATA-3:** Packing and run directories are named by their IDs (EXP-6,
+  EXP-8) and MUST NOT change once complete. Copying them between machines is
+  therefore safe: copy what's missing, then verify checksums.
+- **DATA-4:** forge MUST NOT delete anything on its own, except a run's
+  checkpoints as the run completes. Deleting runs or packings (for example,
+  stale or failed ones) takes an explicit command that first lists what it
+  will delete. That command MUST refuse to delete anything a committed exhibit
+  was built from (REPRO-8).
+
+### 7.3 File formats
+
+| Content | Format |
+|---|---|
+| Written by people: configs, lab metadata | TOML (EXP-1) |
+| Written by forge: resolved inputs, provenance, metadata | JSON |
+| Tables: time series, metrics, results, lab curves | CSV |
+| Arrays: packings, snapshots, CT scans | NumPy `.npz` |
+
+- **DATA-5:** Outputs MUST be readable without YADE or forge:
+  - no pickles; YADE's own save files are used only for checkpoints;
+  - numbers are written exactly (the shortest text that reads back as the same
+    value);
+  - values are in SI units (EXP-2). Each table's columns (name, unit, meaning)
+    are defined once in code, which also writes them into a data dictionary
+    for archives (§9).
+
+  **Choice:** CSV and `.npz`. With these, the simulation side needs nothing
+  beyond YADE and NumPy, which YADE already depends on. CSV also opens
+  anywhere (Python, MATLAB, Excel). Fallback: HDF5, for arrays too large to
+  load whole.
+- **DATA-6:** IDs and checksums MUST use SHA-256. IDs are computed from
+  canonical JSON (sorted keys, no whitespace), so they don't depend on key
+  order or formatting.
+
+### 7.4 Results
+
+- **DATA-7:** `forge results <study>` computes each run's metrics and the
+  statistics across replicates. It writes them to `results/<study>/` with a
+  provenance record like an exhibit's (REPRO-8). It MUST NOT run simulations,
+  so results can be rebuilt from runs at any time, for example after a change
+  to analysis code (EXP-7).
+
+### 7.5 Run index
+
+- **DATA-8:** `forge runs` finds runs by study, state, environment, code
+  fingerprint, any resolved input or any metric. It queries an index built
+  from the run directories and results, stored in SQLite (part of Python's
+  standard library). The index MUST be only a cache: it can be deleted and
+  rebuilt at any time (EXP-10). It's kept on local disk, because SQLite is
+  unreliable on network drives.
+
+### 7.6 Lab data and CT scans
+
+- **DATA-9:** Each lab dataset MUST be a folder with:
+  - the raw files as received, never edited;
+  - a metadata file: source (citation or DOI; or lab, operator and date),
+    usage terms, and a description of the specimens and tests;
+  - a canonical copy in SI units, made from the raw files by an import script
+    in the repo, with checksums.
+
+  Publishable datasets small enough for git (DATA-1) live in `data/lab/`. All
+  others live in the data store's `lab/` folder (SCOPE-1).
+- **DATA-10:** Configs MUST refer to lab data by dataset ID and MUST NOT copy
+  its values, so restricted values never enter git.
+- **DATA-11:** A CT scan is a lab dataset whose canonical copy is a 3D array
+  with its voxel size. Turning it into pores is part of building a specimen's
+  structure. The segmentation parameters MUST therefore be run inputs like any
+  other (EXP-5), which also lets studies vary them.
+
+### 7.7 Moving and backing up data
+
+- **DATA-12:** `forge pull` and `forge push` MUST copy a study's packings, runs
+  and results from or to another machine's data store. They skip what's
+  already there and verify checksums (DATA-3). Typical use: run on the
+  cluster, then analyze and build exhibits on a laptop.
+
+  **Choice:** rsync over SSH, run inside the container (ENV-6). Fallback:
+  rclone, if a data store is on cloud or institutional object storage.
+- **DATA-13:** Raw lab data MUST be backed up off the machine that holds it,
+  because it can't be recreated. Runs and results SHOULD be backed up too:
+  they can be recreated, but only by spending the computing time again. Some
+  storage deletes old files automatically, which is common for cluster scratch
+  space. A data store on such storage MUST be copied to permanent storage when
+  a study finishes.
+
+| Command | What it does |
+|---|---|
+| `forge results <study>` | computes metrics and statistics (DATA-7) |
+| `forge runs <query>` | finds runs (DATA-8) |
+| `forge import <dataset>` | imports a lab dataset (DATA-9) |
+| `forge pull <machine> <study>`, `forge push <machine> <study>` | copy a study's data from or to another machine (DATA-12) |
+| `forge clean <study>` | deletes stale or failed runs, after listing them (DATA-4) |
+
+### 7.8 Open questions
+
+1. Where do the data stores live, and where are they backed up? For the Mac I
+   suggest `~/data/forge-yade`, outside `~/code` because it isn't a repo. The
+   cluster side depends on §4.4.
+2. Which lab data and CT scans exist already, in which formats, and under
+   which usage terms? This will come with the studies specifications.
+3. To measure at M1: how much data a run writes. Snapshots and CT scans will
+   take most of the space; if they're too large for `.npz`, we switch to HDF5
+   (DATA-5).
 
 ## 8. Calibration & validation
 
