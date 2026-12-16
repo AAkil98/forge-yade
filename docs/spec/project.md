@@ -346,9 +346,86 @@ can break it, so it isn't promised there.
 
 ## 4. Environment & computing *(provisional)*
 
-_TBD: a container with a fixed YADE version; how it runs on a Mac (Docker), on
-Linux and on a cluster (Apptainer + SLURM); what each machine needs installed;
-how long runs are expected to take._
+### 4.1 Environment
+
+- **ENV-1:** The environment is a container image built from a definition in
+  the repo:
+  - base system pinned by image digest;
+  - system packages, YADE included, installed from a dated snapshot of the
+    distribution's package archive;
+  - Python packages from the distribution where YADE depends on them (e.g.,
+    NumPy), and from a lock file otherwise.
+
+  **Choice:** Ubuntu 26.04 LTS with its YADE 2026.1.0 package, for both
+  architectures. That's the newest YADE release in a stable distribution, on a
+  long-term-support release that lasts until 2031. Fallbacks, in order:
+
+  1. Debian 13 with YADE 2025.2.0;
+  2. YADE built from a release tag inside the image.
+- **ENV-2:** The image holds dependencies only. forge-yade's own code is
+  mounted from the repo checkout, so the commit in each provenance record
+  identifies it.
+- **ENV-3:** Images are built for linux/amd64 and linux/arm64 from the same
+  definition, so Apple-silicon Macs run natively. Each architecture's image has
+  its own ID.
+- **ENV-4:** All runs of a study MUST use the same environment. Changing the
+  environment (for example, upgrading YADE) is a recorded decision. Studies
+  that have already run keep their environment until they are re-run.
+- **ENV-5:** Images are published to the GitHub Container Registry (private
+  while the repo is), so machines download them instead of building them.
+
+### 4.2 Machines
+
+| Machine | Container runtime | Used for |
+|---|---|---|
+| Mac (Apple silicon) | Docker Desktop, or Colima/Podman | development, tests, small studies, exhibit builds |
+| Linux workstation or server | Docker or Podman | studies with many runs |
+| Cluster (Linux, SLURM) | Apptainer, with the image converted to a single SIF file | large studies |
+| CI (GitHub Actions) | Docker | tests, REPRO-10 |
+| Windows | Docker via WSL2 | best effort, untested |
+
+- **ENV-6:** A machine MUST need only git, a container runtime and, on a
+  cluster, its job scheduler. Everything else runs inside the container. This
+  rules out scheduling tools that must be installed on the host (§6).
+
+YADE's mechanical solver runs on CPUs, so no GPUs are needed.
+
+### 4.3 Computing needs
+
+A run's cost grows with the number of particles times the number of time
+steps. The number of steps grows with the ratio of specimen size to particle
+size, and with slower loading. Rough orders of magnitude, to be replaced by
+benchmarks (ENV-8):
+
+- **Homogenized specimens:** about 10⁴–10⁵ particles; minutes to hours per run
+  on one core. A Mac or workstation is enough.
+- **Explicit pores:** particles must be several times smaller than the pores.
+  At full lab size (e.g., a 100 mm cube with sub-millimetre pores), that means
+  hundreds of millions of particles, which is out of reach. Explicit-pore
+  studies therefore use small specimens (millimetres to a few centimetres,
+  sized by RVE checks). That's about 10⁵–10⁶ particles and hours to days per
+  run, on a workstation or cluster.
+
+Requirements:
+
+- **ENV-7:** Every study MUST state its expected computing needs before it runs
+  (core-hours, peak memory per run, disk space) and record the actual figures
+  afterwards. These are "the computing resources it documents" in G2(b).
+- **ENV-8:** A benchmark study MUST measure speed (time steps per second
+  against particle count) on each class of machine we use. It runs at M1 and
+  whenever the environment changes.
+
+### 4.4 Open questions
+
+1. To verify before this section is final, with a short test on this Mac:
+   - YADE 2026.1.0 installs and runs natively in an Ubuntu 26.04 arm64
+     container;
+   - a tiny CPM compression test completes;
+   - running it twice gives identical outputs. This also settles question 2 in
+     §3.7.
+2. Which cluster, if any, will we use? SLURM and Apptainer are assumed. Its
+   rules (container support, network access from compute nodes, storage
+   quotas) shape §6 and §7.
 
 ## 5. Architecture & repo layout
 
