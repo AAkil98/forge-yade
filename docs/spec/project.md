@@ -525,7 +525,7 @@ flowchart LR
 Only the steps that cross this boundary on purpose may use the network
 (ARCH-8).
 
-### 5.2 Two sides, one interface
+### 5.2 Components: two sides, one interface
 
 All code runs inside the environment (REPRO-1), and it splits into two sides:
 
@@ -539,7 +539,8 @@ All code runs inside the environment (REPRO-1), and it splits into two sides:
 The two sides communicate only through **run directories**:
 
 1. The planning code writes a run's resolved inputs into its directory.
-2. YADE reads them, runs, and writes its outputs next to them.
+2. YADE reads them, runs, and writes its outputs next to them. The launcher
+   around it writes the run's provenance record.
 3. Analysis reads those outputs.
 
 ```mermaid
@@ -547,10 +548,43 @@ flowchart LR
   cfg[(Config files)] --> plan[Plan runs]
   plan -->|resolved inputs| rundir[(Run directory)]
   rundir --> sim["Simulate (inside YADE)"]
-  sim -->|outputs and provenance| rundir
+  sim -->|outputs| rundir
   rundir --> ana[Metrics and results]
   ana --> exh[Exhibits]
   exh --> paper[Papers]
+```
+
+Which component does which job:
+
+| Job | Requirements | Component |
+|---|---|---|
+| Start the container and pass the command on | ARCH-7 | `forge`, the host script |
+| Parse commands | the command tables of §6–§10 | `cli.py` |
+| Load and check configs | EXP-1, EXP-2 | `config/` |
+| Turn studies into runs: run IDs, skipping done runs, marking stale ones | EXP-3 to EXP-8 | `orchestration/` |
+| Launch runs locally, write SLURM job arrays, handle checkpoints and failures | EXP-9 to EXP-12 | `orchestration/` |
+| Inside YADE: generate packings, build specimens, apply contact models, run protocols, record measurements | ARCH-2, ARCH-4, CONCEPT-2 | `sim/` |
+| Write provenance records; for runs, the launcher writes them, since only it sees the whole run (timing, exit status, checksums) | REPRO-7, REPRO-8 | `provenance/` |
+| Lay out data stores, keep the run index, import lab data, pull, push and clean; provide readers that record what they read | DATA-1 to DATA-13, PAPER-1 | `store/` |
+| Compute metrics, results and R3 agreement | DATA-7, CAL-2, REPRO-6 | `analysis/` |
+| Calibrate, validate, run sensitivity checks | CAL-1 to CAL-12 | `calibration/` |
+| Build exhibits: figures, tables, values, methods tables, citations | PAPER-1 to PAPER-5 | `exhibits/` |
+| Build and check papers, build archives, release | PAPER-6 to PAPER-12 | `publishing/` |
+| Run tests and code checks, report traceability | QUAL-1 to QUAL-11 | `cli.py`, calling pytest, Ruff, mypy, ShellCheck, gitleaks and the spec checker in `tools/` |
+| Build, test and publish images | ENV-1 to ENV-5, QUAL-8 | `env/` and `.github/workflows/` |
+
+Components depend on each other only along these arrows (ARCH-9):
+
+```mermaid
+flowchart TD
+  cli --> publishing & calibration & exhibits & orchestration & analysis & store & config
+  publishing --> exhibits & store & provenance
+  calibration --> orchestration & analysis
+  exhibits --> analysis & store & provenance
+  orchestration --> config & store & provenance
+  analysis --> store
+  store --> provenance
+  sim["sim (inside YADE)"]
 ```
 
 - **ARCH-1:** Code outside `forge_yade.sim` MUST NOT import YADE. That code
@@ -577,11 +611,19 @@ flowchart LR
 - **ARCH-8:** Only these steps MAY use the network: building and pulling
   images, moving data (DATA-12), importing lab data (DATA-9) and releasing
   (PAPER-9). Runs, exhibit builds and tests MUST NOT (REPRO-4, QUAL-4).
+- **ARCH-9:** Components MUST import each other only along the arrows of the
+  dependency diagram above, so there are no cycles. `sim/` imports no other
+  component; it reads and writes only its run directory (ARCH-2). A unit test
+  checks the imports (QUAL-1).
+
+  **Choice:** import-linter, which checks import rules declared in the
+  project's configuration.
 
 ### 5.3 Repo layout
 
 ```text
 forge-yade/
+├── .github/workflows/        # CI (QUAL-8)
 ├── forge                     # entry script: starts the container, passes the command on
 ├── env/                      # container definition and lock files (§4)
 ├── src/forge_yade/
@@ -596,9 +638,11 @@ forge-yade/
 │   │   └── recorders.py      # measurements written to the run directory
 │   ├── orchestration/        # studies into runs, run IDs, launching, skipping done runs (§6)
 │   ├── provenance/           # provenance records (§3)
+│   ├── store/                # data stores: layout, run index, readers, imports, moving data (§7)
 │   ├── analysis/             # metrics, results, statistics, R3 agreement
 │   ├── calibration/          # fitting and validation tools (§8)
-│   └── exhibits/             # figures, tables, values and their styles (§9)
+│   ├── exhibits/             # figures, tables, values and their styles (§9)
+│   └── publishing/           # building and checking papers, archives, releases (§9)
 ├── catalog/                  # reusable definitions (ARCH-5)
 │   ├── materials/
 │   ├── packings/
@@ -609,6 +653,7 @@ forge-yade/
 ├── data/lab/                 # publishable lab data; everything else lives outside git (§7)
 ├── notebooks/                # exploration only (ARCH-6)
 ├── tests/                    # unit, YADE and regression tests (§10)
+├── tools/                    # the spec checker (QUAL-11)
 ├── docs/
 │   ├── spec/                 # this specification and the studies specifications
 │   ├── decisions/            # decision records (§10)
