@@ -1,0 +1,3 @@
+# Machine settings and secrets (docs/interfaces/host.md)
+forge.local.env
+.secrets.local
