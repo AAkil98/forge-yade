@@ -125,9 +125,9 @@ with nothing to address it is a gap, to be fixed in the spec.
 
 ### 1.5 Constraints
 
-- **SCOPE-1:** The repo is private for now and will become public later.
-  Everything committed MUST be publishable as is: no secrets and no data under
-  usage restrictions. Data that can't be published is kept outside git (§7).
+- **SCOPE-1:** The repo is public (decision 0003). Everything committed MUST
+  be publishable as is: no secrets and no data under usage restrictions. Data
+  that can't be published is kept outside git (§7).
 - **SCOPE-2:** YADE is the DEM engine; replacing it is out of scope. If no
   existing contact model captures a material, a new one MAY be written for
   YADE (RISK-1). It would be built into the environment from source (ENV-1's
@@ -451,10 +451,11 @@ can break it, so it isn't promised there.
   example, upgrading YADE) is a recorded decision. A study that has run keeps
   its environment: adding runs to it after the environment changes means
   re-running the whole study.
-- **ENV-5:** Images are published to the GitHub Container Registry (private
-  while the repo is). The digests of the images forge uses are pinned in
-  `env/images.lock`, one per image and architecture: the environment and dev
-  images we build, and the TeX Live image we take from upstream. Machines
+- **ENV-5:** Images are published to the GitHub Container Registry, public
+  like the repo (decision 0003). The digests of the images forge uses are
+  pinned in `env/images.lock`, one per image and architecture: the
+  environment and dev images we build, and the TeX Live image we take from
+  upstream. Machines
   MUST pull images by these digests instead of building their own, because a
   rebuilt image gets a different digest, and so would its runs (EXP-6). A new
   image is published in three steps:
@@ -560,7 +561,7 @@ flowchart LR
 | Lab data: own tests, partners, literature | datasets, CT scans and published values, with their terms and sources | DATA-9 to DATA-11, CAL-1, SCOPE-1 |
 | TeX Live image | manuscripts in, PDFs out | PAPER-7 |
 | Zenodo | archives out, DOIs back | PAPER-9 to PAPER-12 |
-| Reviewers, readers, industry | archives and publications; nothing else until the repo is public | G2(a), SCOPE-1 |
+| Reviewers, readers, industry | the repo, its images, archives and publications | G2(a), SCOPE-1 |
 
 Only the steps that cross this boundary on purpose may use the network
 (ARCH-8).
@@ -751,8 +752,8 @@ flowchart LR
   - `forge import` also gets the network (ARCH-8), and `forge release` the
     network and the Zenodo token (PAPER-9), which no other command gets;
   - with `--from-archive <path>`, the archive takes the data store's place,
-    and the images are loaded from the archive, since the registry may be
-    private (PAPER-11);
+    and the images are loaded from the archive, so they don't depend on the
+    registry (PAPER-11);
   - on a machine that sets a local cache folder for the run index (DATA-8),
     that folder is mounted too.
 
@@ -1365,9 +1366,10 @@ write the text (NG5).
      the host pushes (§5.5).
 
   forge MUST NOT publish the draft or tag the commit before that test has
-  passed. Zenodo's GitHub integration only works for public repos, so while
-  ours is private, forge uploads through Zenodo's API. The API token is kept
-  in a gitignored file, and only `forge release` receives it (ENV-9).
+  passed. forge uploads through Zenodo's API, not Zenodo's GitHub
+  integration, which publishes as soon as a GitHub release is made, before
+  the fresh-machine test can run. The API token is kept in a gitignored file,
+  and only `forge release` receives it (ENV-9).
 - **PAPER-10:** The archive MUST contain:
   - the repo at the released commit;
   - the results and run outputs the exhibits were built from, and the
@@ -1544,12 +1546,12 @@ keep the code maintainable as it grows.
 
 ### 10.5 Open questions
 
-1. CI on a private repo: GitHub gives private repos a monthly allowance of CI
-   minutes (2,000 on the Free plan, according to its docs). Sources disagree
-   on which plans include arm64 runners. At M1, we measure how many minutes
-   each push uses and check whether our plan has arm64. If CI doesn't fit,
-   the fallback is a self-hosted runner on one of our machines. It would only
-   run tests: published images are still built on GitHub's runners (QUAL-8).
+1. CI on a public repo: according to GitHub's docs, its standard hosted
+   runners, arm64 included, are free for public repos. At M1, we confirm that
+   arm64 runners build and test our images, and measure how long each push
+   takes. If they fall short, the fallback is a self-hosted runner on one of
+   our machines. It would only run tests: published images are still built
+   on GitHub's runners (QUAL-8).
 
 ## 11. Agent setup
 
