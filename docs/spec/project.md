@@ -223,6 +223,8 @@ and exhibit carries a provenance record.
 - **Cellular concrete:** lightweight concrete with a large volume of air voids,
   made with foam (foamed concrete) or a gas-forming agent (aerated concrete,
   often autoclaved). The first material studied.
+- **Complete study:** a study whose planned runs are all done (none new,
+  failed or stale), and whose results are up to date (DATA-7).
 - **Contact model:** in YADE, a material type together with the functors
   (YADE's small plug-in routines) that create contacts between particles and
   compute the contact forces.
@@ -265,8 +267,8 @@ and exhibit carries a provenance record.
   runs.
 - **Seed:** an integer that fixes a sequence of random numbers (packing
   generation, pore placement), so random choices can be repeated exactly.
-- **Stale run:** a run made with simulation code that has changed since
-  (EXP-7).
+- **Stale run:** a run made with simulation code that has changed since. It's
+  kept, and re-run only on request, into a new directory (EXP-7).
 - **Surrogate model:** a fast approximation of how each calibration target
   depends on the fitted parameters, fitted to simulation results (CAL-4).
 - **Time step:** how far the simulation advances in one step. It must stay
@@ -319,7 +321,9 @@ can break it, so it isn't promised there.
 
 - **REPRO-1:** Every run and every exhibit build MUST execute in a pinned
   environment identified by an ID that can't change (§4). Everything that can
-  affect a result runs inside it; the host machine only launches it.
+  affect a result runs inside it; the host machine only launches it. forge
+  refuses to run anywhere else: the environment image carries a marker file,
+  and the dev image one of its own (QUAL-4).
 - **REPRO-2:** The environment's definition lives in the repo with every
   version pinned (base system, YADE, system and Python packages). Rebuilding
   from a definition can fail years later when package servers change. So the
@@ -331,10 +335,14 @@ can break it, so it isn't promised there.
   be derived deterministically from the study's seed and the replicate number,
   so replicate *k* uses the same seeds in every variation. This pairs
   replicates across variations and makes the comparisons between them sharper.
-- **REPRO-4:** Run outputs (apart from the provenance record) MUST depend only
-  on recorded inputs. That means no clock time, no unseeded randomness, no
-  hidden caches (such as YADE's packing cache, `memoizeDb`), and no network
-  access during runs.
+- **REPRO-4:** Run outputs MUST depend only on recorded inputs. That means no
+  clock time (including YADE engines timed by `realPeriod`), no unseeded
+  randomness, no hidden caches (such as YADE's packing cache, `memoizeDb`),
+  and no network access during runs (ENV-9). A run's outputs are the files it
+  writes, apart from its provenance record, its log and its checkpoints. Only
+  outputs are checksummed (REPRO-7) and compared (REPRO-10). The log is left
+  out because YADE writes a random cookie into it: even in batch mode, it
+  starts a local Python server that the cookie protects.
 - **REPRO-5:** Runs SHOULD be single-threaded; studies get their speed by
   running many runs at once. A run MAY use several threads when its size
   requires it; it is then covered by R3 only. Verified with YADE 2026.1.0
@@ -357,18 +365,23 @@ can break it, so it isn't promised there.
 ### 3.5 Provenance
 
 - **REPRO-7:** Every run MUST write a machine-readable provenance record with:
-  - run ID, fully resolved inputs, and seeds;
-  - code version (commit, and whether there were uncommitted changes);
+  - run ID, resolved inputs and their execution settings (EXP-6), and seeds;
+  - code version: the commit, whether there were uncommitted changes
+    (REPRO-9), and the simulation-code fingerprint (EXP-6);
   - environment ID and YADE version;
   - machine: CPU, architecture, operating system, threads, memory;
   - start and end time, duration, number of steps, exit status;
-  - checksums of its outputs.
+  - checksums of its outputs (REPRO-4).
 - **REPRO-8:** Every exhibit MUST record what it was built from (runs and
   results, by ID and checksum), plus the code version and environment that
   built it.
 - **REPRO-9:** Exhibits MUST be built only from runs of committed code. Runs
   with uncommitted changes are allowed for exploration, but they are marked as
-  such and can't feed exhibits.
+  such and can't feed exhibits. Uncommitted changes are changes to tracked
+  files, and untracked files under `src/`, `env/`, `catalog/`, `studies/` or
+  `papers/`. Built exhibits in `papers/*/exhibits/` don't count, since builds
+  write them (PAPER-6). forge reads all this with git, which the image
+  includes.
 
 ### 3.6 Verification
 
@@ -418,14 +431,24 @@ can break it, so it isn't promised there.
   identifies it.
 - **ENV-3:** Images MUST be built for linux/amd64 and linux/arm64 from the
   same definition, so Apple-silicon Macs run natively. Each architecture's
-  image has its own ID.
-- **ENV-4:** All runs of a study MUST use the same environment. Changing the
-  environment (for example, upgrading YADE) is a recorded decision. Studies
-  that have already run keep their environment until they are re-run.
+  image has its own digest, which is its environment ID (ENV-9).
+- **ENV-4:** All runs behind a study's results MUST use the same environment,
+  and so the same architecture (ENV-3). Changing the environment (for
+  example, upgrading YADE) is a recorded decision. A study that has run keeps
+  its environment: adding runs to it after the environment changes means
+  re-running the whole study.
 - **ENV-5:** Images are published to the GitHub Container Registry (private
-  while the repo is). Machines MUST download them instead of building their
-  own, because a rebuilt image gets a different ID, and so would its runs
-  (EXP-6).
+  while the repo is). The digests of the images forge uses are pinned in
+  `env/images.lock`, one per image and architecture: the environment and dev
+  images we build, and the TeX Live image we take from upstream. Machines
+  MUST pull images by these digests instead of building their own, because a
+  rebuilt image gets a different digest, and so would its runs (EXP-6). A new
+  image is published in three steps:
+  1. CI builds candidate images from the definition and pushes them by
+     digest;
+  2. the environment tier passes on both architectures (QUAL-5);
+  3. a commit pins the new digests; for the environment image, with the
+     decision record that ENV-4 requires.
 
 ### 4.2 Machines
 
@@ -700,22 +723,29 @@ flowchart LR
 | Cluster compute nodes | runs, one per array task, and other heavy work as single jobs (ENV-11), all in Apptainer | the image as a SIF file and the data store, both on shared storage; no network assumed |
 | CI runner | the full test tier; building, testing and publishing images (QUAL-8) | the repo and the registry |
 
-- **ENV-9:** The `forge` script MUST start containers by image digest, not by
-  tag, and pass the digest in as the environment ID (REPRO-7). It MUST run
-  them as the host user, mount only the repo and the data store, each at a
-  fixed path inside the container, and cut off their network. Three cases get
-  more:
+- **ENV-9:** The `forge` script MUST start containers by the digest of the
+  image for the machine's architecture, never by a tag or by the
+  multi-architecture index, and pass that digest in as the environment ID
+  (REPRO-7). It MUST run them as the host user, pass in only the environment
+  variables on an allowlist, mount only the repo and the data store, each at
+  a fixed path inside the container, and cut off their network, on every
+  container runtime. Four cases get more:
   - `forge pull` and `forge push` also get the network, the SSH agent, and
     `~/.ssh` read-only (DATA-12);
-  - `forge import` and `forge release` also get the network (ARCH-8);
+  - `forge import` also gets the network (ARCH-8), and `forge release` the
+    network and the Zenodo token (PAPER-9), which no other command gets;
   - with `--from-archive <path>`, the archive takes the data store's place,
     and the images are loaded from the archive, since the registry may be
-    private (PAPER-11).
+    private (PAPER-11);
+  - on a machine that sets a local cache folder for the run index (DATA-8),
+    that folder is mounted too.
 
   That way, no file elsewhere on the host can change a result without being
   recorded, records hold no host paths, and every file written belongs to the
-  user. On Apptainer, whether the network can be cut off depends on the
-  cluster (§4.4).
+  user. Each runtime's flags, the allowlist, and how the script checks that
+  the runtime started the right image are in `docs/interfaces/host.md`. On
+  Apptainer, cutting off the network takes `--net --network none`, which some
+  clusters may not allow; we check when choosing a cluster (§4.4).
 - **ENV-10:** On a cluster, `forge submit` MUST put the image on shared storage
   as a SIF file before it submits anything, once per environment, and refuse
   to submit without it. Compute nodes may have no network (ARCH-8).
@@ -747,11 +777,15 @@ is an interface:
 
 The `forge` script handles what containers can't:
 
+- It pulls images, after the container runtime has logged in to the registry
+  with its own login (ENV-5). Registry credentials stay on the host.
 - `forge test` runs in the dev container.
 - `forge paper build` compiles the manuscript in the TeX container, after the
   exhibits are built.
 - `forge submit` makes the SIF file if it's missing (ENV-10), then runs
   `sbatch` on the job-array scripts the container wrote.
+- `forge release` pushes the release tag with the host's git, once the
+  container has made it (PAPER-9).
 
 The script chooses each command's container and access, and holds no other
 logic (ARCH-7).
@@ -764,10 +798,10 @@ logic (ARCH-7).
   of each contract are tested: what a producer writes is checked against its
   schema, and consumers are tested on example files in `tests/` (QUAL-1).
 
-  **Choice:** pydantic models, which reject unknown keys and wrong types
-  (EXP-1) and generate JSON Schema. Fallback: JSON Schema files checked with
-  the `jsonschema` package, if pydantic doesn't install cleanly in the
-  environment.
+  **Choice:** pydantic models, set to reject unknown keys and wrong types
+  (`extra="forbid"` and strict mode, EXP-1), which also generate JSON Schema.
+  Fallback: JSON Schema files checked with the `jsonschema` package, if
+  pydantic doesn't install cleanly in the environment.
 - **ARCH-11:** Files that people write and keep in git with the code (configs,
   catalog entries, `paper.toml`) carry no version. A change to their schema
   MUST update all of them in the same commit, and a test loads every one.
@@ -849,18 +883,32 @@ This plans 3 variations × 5 replicates = 15 runs.
 
 ### 6.3 Run identity
 
-- **EXP-6:** A run's ID MUST be a hash of its resolved inputs and the
-  environment ID. Runs made in different environments are therefore kept apart
-  and can be compared (R3). A run MUST be skipped if its directory already
-  holds complete outputs that match their checksums.
-- **EXP-7:** Each run records a fingerprint of the code that ran inside YADE.
-  When that code changes, `forge plan` marks older runs as stale. Stale runs
-  are re-run only on request, and changes to analysis code never re-run
-  simulations. All runs behind an exhibit MUST share one environment and one
-  simulation-code fingerprint.
-- **EXP-8:** A packing MUST be generated once per recipe, seed and
-  environment, stored with its checksum, and shared by every run that uses it.
-  Packings follow the same identity and staleness rules as runs.
+- **EXP-6:** A run's ID MUST be a hash of its identity:
+  - its resolved inputs (EXP-5), apart from execution settings;
+  - the environment ID (ENV-9);
+  - the fingerprint of its simulation code: a hash of the files in `sim/` and
+    `schemas/`, leaving out the modules for contact models and protocols that
+    the run doesn't use. Adding a protocol therefore changes no other run's
+    ID.
+
+  Execution settings change how a run is carried out, not its outputs: the
+  checkpoint interval (EXP-12) and the resources a job requests. They're
+  recorded in the provenance record but not hashed, so changing them re-runs
+  nothing. Runs made in different environments, or with different simulation
+  code, therefore never share a directory; those from different environments
+  can be compared (R3). A run MUST be skipped if a directory with its ID
+  already holds complete outputs that match their checksums.
+- **EXP-7:** A run is *stale* when the simulation code it ran has changed
+  since, so its fingerprint is no longer the current one. `forge plan` shows
+  a planned run as stale when only stale runs of it exist. Stale runs are
+  kept (DATA-3), and re-run only on request, into new directories. Changes to
+  analysis code never re-run simulations; results are rebuilt instead
+  (DATA-7). The runs behind an exhibit MUST share one environment, and none
+  of them may be stale.
+- **EXP-8:** A packing MUST be generated once per recipe, seed, environment
+  and fingerprint of the packing code, stored with its checksum, and shared
+  by every run that uses it. Packings follow the same identity and staleness
+  rules as runs.
 
 ### 6.4 Running
 
@@ -934,10 +982,12 @@ Commands for results, exhibits, papers and tests come in §7–§10.
   releases, in the archive. LFS would add GitHub quotas and a second place to
   keep data.
 - **DATA-2:** Paths MUST NOT be hardcoded. Each machine sets its data store
-  location in `forge.local.env`, a gitignored file of `NAME=value` lines that
-  the `./forge` shell script can load directly (ARCH-7). The same file holds
-  the machine's cluster settings (EXP-9) and the other machines it exchanges
-  data with (DATA-12).
+  location in `forge.local.env`, a gitignored file of `NAME=value` lines. The
+  `./forge` shell script reads it as data and never executes it; its grammar
+  and allowed names are in `docs/interfaces/host.md` (ARCH-7). The same file
+  holds the machine's cluster settings (EXP-9), the other machines it
+  exchanges data with (DATA-12) and, if needed, a local cache folder for the
+  run index (DATA-8).
 
 ### 7.2 Data store layout
 
@@ -987,9 +1037,15 @@ Commands for results, exhibits, papers and tests come in §7–§10.
   beyond YADE and NumPy, which YADE already depends on. CSV also opens
   anywhere (Python, MATLAB, Excel). Fallback: HDF5, for arrays too large to
   load whole.
-- **DATA-6:** IDs and checksums MUST use SHA-256. IDs are computed from
-  canonical JSON (sorted keys, no whitespace), so they don't depend on key
-  order or formatting.
+- **DATA-6:** IDs and checksums MUST use SHA-256. An ID is computed from
+  canonical JSON, written from the validated inputs (EXP-1): sorted keys, no
+  whitespace, UTF-8, no NaN or infinity, and numbers in their shortest exact
+  form (DATA-5). Validation first converts each value to its schema's type,
+  so `1` and `1.0` in a float field give the same ID. IDs therefore don't
+  depend on key order, formatting or how a config writes a number.
+
+  **Choice:** Python's `json.dumps` with `sort_keys=True`,
+  `separators=(",", ":")`, `ensure_ascii=False` and `allow_nan=False`.
 
 ### 7.4 Results
 
@@ -1005,8 +1061,9 @@ Commands for results, exhibits, papers and tests come in §7–§10.
   fingerprint, any resolved input or any metric. It queries an index built
   from the run directories and results, stored in SQLite (part of Python's
   standard library). The index MUST be only a cache: it can be deleted and
-  rebuilt at any time (EXP-10). It's kept on local disk, because SQLite is
-  unreliable on network drives.
+  rebuilt at any time (EXP-10). It's kept in the data store or, if that's on
+  a network drive, in a local cache folder set in `forge.local.env` (DATA-2),
+  because SQLite is unreliable on network drives.
 
 ### 7.6 Lab data and CT scans
 
@@ -1060,6 +1117,10 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 3. To measure at M1: how much data a run writes. Snapshots and CT scans will
    take most of the space; if they're too large for `.npz`, we switch to HDF5
    (DATA-5).
+4. A data store can hold a study's runs from two architectures, for example
+   after pulling the cluster's runs to the Mac. Which ones do `forge results`
+   and exhibits use (ENV-4)? I suggest keeping results per environment, with
+   each study naming the architecture its exhibits use.
 
 ## 8. Calibration & validation
 
@@ -1225,13 +1286,15 @@ write the text (NG5).
   store. This answers DATA-1's open point about exhibits.
 - **PAPER-7:** `forge paper build <paper>` rebuilds every exhibit, then the
   manuscript PDF. Before building, it MUST check that:
-  - the cited studies are complete (CAL-12);
-  - the runs behind each exhibit share one environment and one
-    simulation-code fingerprint (EXP-7);
+  - the studies behind each exhibit are complete;
+  - their runs share one environment, and none is stale (EXP-7);
   - all code is committed (REPRO-9).
 
-  Manuscripts compile in a separate, pinned TeX Live image, so the simulation
-  image stays small.
+  Calibration, validation and sensitivity studies (CAL-12) are checked at
+  release, not here, so drafts can be built early. An exhibit built from a
+  material that hasn't been accepted (CAL-4) MUST say so visibly, for
+  example in a note on the figure or table. Manuscripts compile in a
+  separate, pinned TeX Live image, so the simulation image stays small.
 - **PAPER-8:** `forge paper check <paper>` MUST report exhibits that are:
   - stale: their data or code changed since they were built;
   - edited by hand: their checksum doesn't match their provenance record.
@@ -1325,12 +1388,15 @@ keep the code maintainable as it grows.
   runs behind them stay out of git (DATA-1). Updating reference values MUST be
   its own commit, with a decision record explaining why results changed
   (QUAL-10).
-- **QUAL-4:** Tests run in a dev image: the environment image (ENV-1) plus the
-  test and code-check tools, built from the same definition. These tools
-  aren't part of the environment, so updating them changes no environment ID
-  or run ID (EXP-6). Study runs and exhibit builds never use the dev image.
-  Tests MUST NOT need the network or an existing data store: everything they
-  use is in `tests/` or created by the test.
+- **QUAL-4:** Tests run in a dev image, built on top of the environment image
+  by its digest, with the test and code-check tools in their own Python
+  virtual environment. That virtual environment sees the image's packages and
+  MUST NOT replace any of them, so tests use exactly the packages that runs
+  use. The tools aren't part of the environment, so updating them changes no
+  environment ID or run ID (EXP-6). Study runs and exhibit builds never use
+  the dev image: forge refuses them there (REPRO-1). Tests in the quick and
+  full tiers MUST NOT need the network or an existing data store: everything
+  they use is in `tests/` or created by the test.
 - **QUAL-5:** Tests run in tiers, so the frequent ones stay fast (table below).
   A failing tier MUST block its step: a commit, a new image or a release. When
   the full tier fails on main, fixing it SHOULD come before any new work.
@@ -1361,14 +1427,15 @@ keep the code maintainable as it grows.
 
 ### 10.3 Continuous integration
 
-- **QUAL-8:** CI MUST run the full tier on every push, in the dev image from
-  the registry (ENV-5). When the environment definition changes, CI builds the
-  images and runs YADE's own tests in them before publishing them. That way,
-  no published image is built on a personal machine.
+- **QUAL-8:** CI MUST run the full tier on every push, in the dev image pinned
+  in `env/images.lock` (ENV-5). When an image's definition changes, CI builds
+  candidate images and pushes them by digest. They're pinned only after the
+  environment tier passes (ENV-5). That way, no published image is built on a
+  personal machine.
 
   **Choice:** GitHub Actions, on GitHub's hosted Linux runners. Until CI can
-  run on arm64 (§10.5), the full tier also runs on the Mac before each push to
-  main.
+  run on arm64 (§10.5), the Mac runs the arm64 tiers: the full tier before
+  each push to main, and the environment tier on arm64 candidates.
 
 ### 10.4 Documentation and decisions
 
@@ -1410,7 +1477,8 @@ keep the code maintainable as it grows.
    minutes (2,000 on the Free plan, according to its docs). Sources disagree
    on which plans include arm64 runners. At M1, we measure how many minutes
    each push uses and check whether our plan has arm64. If CI doesn't fit,
-   the fallback is a self-hosted runner on one of our machines.
+   the fallback is a self-hosted runner on one of our machines. It would only
+   run tests: published images are still built on GitHub's runners (QUAL-8).
 
 ## 11. Agent setup
 
@@ -1709,7 +1777,7 @@ answers them and when. The full questions stay in their sections.
 | Answered by | When | Questions |
 |---|---|---|
 | Project lead | before M1 | where the Mac's data store lives (§7.8; suggested: `~/data/forge-yade`) |
-| Project lead | before M3 | which cluster (§4.4); where its data store lives and how it's backed up (§7.8) |
+| Project lead | before M3 | which cluster (§4.4); where its data store lives and how it's backed up (§7.8); which architecture's runs a study's results use (§7.8) |
 | Project lead | before M5 | Overleaf (§5.6, §9.4); Word (§9.4); required licenses or repositories (§9.4); how long results must stay reproducible (§3.7) |
 | Project lead | any time | the next materials (§1.6); a deadline for the first paper (§12.7) |
 | Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
@@ -1740,26 +1808,26 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | CONCEPT-1 | I | review of the names used in code, configs and docs |
 | CONCEPT-2 | T, D: M2 | code check: import rules (ARCH-4); a second material runs the M1 study with no change to `src/` (§12.2) |
 | CONCEPT-3 | T | unit: a specimen with no material, or several, is rejected |
-| REPRO-1 | T | unit: forge refuses to run without an environment ID |
+| REPRO-1 | T | unit: forge refuses to run without the environment image's marker file or an environment ID, and refuses runs and exhibit builds in the dev image |
 | REPRO-2 | T | code check: every version in `env/` is pinned; release tier: the archive holds the images |
 | REPRO-3 | T | unit: seeds follow from the study seed and the replicate, the same in every variation |
-| REPRO-4 | T | simulation: the R2 check (REPRO-10); code check: `sim/` never turns on YADE's packing cache; script: the network is cut off (ENV-9) |
+| REPRO-4 | T | simulation: the R2 check (REPRO-10), whose checksums leave out logs and checkpoints; code check: `sim/` never turns on YADE's packing cache, sets `realPeriod` or reads the clock; script: the network is cut off (ENV-9) |
 | REPRO-5 | T | unit: runs use one thread unless the study says otherwise, and record their thread count |
 | REPRO-6 | T, A | unit: the agreement rule, on made-up replicates; analysis: the defaults, tuned at M4 (§3.7) |
 | REPRO-7 | T | simulation: a run's provenance record validates against its schema |
 | REPRO-8 | T | unit: an exhibit's provenance names what it was built from, by ID and checksum |
-| REPRO-9 | T | unit: building an exhibit from a run with uncommitted changes fails |
+| REPRO-9 | T | unit: building an exhibit from a run with uncommitted changes fails; what counts as uncommitted, on a test repo |
 | REPRO-10 | T | simulation: the R2 check itself, in the full tier |
 | REPRO-11 | T | release tier: on a fresh CI runner, or on a clean virtual machine if the archive is too large for CI |
 | ENV-1 | T | environment tier: the images build from the definition, and YADE's own tests pass |
 | ENV-2 | T | environment tier: forge's code isn't in the image |
 | ENV-3 | T | environment tier: both architectures build and pass the full tier |
 | ENV-4 | T, I | unit: planning refuses a study whose runs would mix environments; review: each environment change has a decision record |
-| ENV-5 | T | script: the `forge` script pulls images by digest and never builds them |
+| ENV-5 | T | script: the `forge` script pulls images by the digests in `env/images.lock`, and never builds an image from a definition; code check: `env/images.lock` pins every image for both architectures |
 | ENV-6 | T | script: the `forge` script runs with a PATH holding only git, the container runtime and POSIX tools |
 | ENV-7 | T | unit: `forge check` refuses a study without its expected computing needs; results record the actual ones |
 | ENV-8 | T, D: M1 | environment tier: the benchmark on CI; by hand on the Mac (§12.1), then on the cluster (M3) |
-| ENV-9 | T | script: the user, mounts and network of each command |
+| ENV-9 | T | script: each command's image digest, user, environment variables, mounts and network |
 | ENV-10 | T, D: M3 | script: `forge submit` refuses without a SIF file; the density sweep on the cluster (§12.3) |
 | ENV-11 | T | unit: on a login node, forge refuses everything except planning, submitting, status and moving data |
 | ARCH-1 | T | code check: import rules; unit tests run with YADE blocked |
@@ -1778,9 +1846,9 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | EXP-3 | T | unit: variations, from sweep axes or listed, with stable names |
 | EXP-4 | T | unit: planning waits for the study it depends on, and names it |
 | EXP-5 | T | unit: `forge plan` shows fully explicit inputs and runs nothing |
-| EXP-6 | T | unit: run IDs, and skipping complete runs |
-| EXP-7 | T | unit: stale runs are marked, not re-run; an exhibit refuses runs with mixed fingerprints |
-| EXP-8 | T | unit: one packing per recipe, seed and environment, shared by its runs |
+| EXP-6 | T | unit: run IDs change with the code fingerprint but not with execution settings; complete runs are skipped |
+| EXP-7 | T | unit: stale runs are marked and kept, and re-run into new directories only on request; an exhibit refuses stale runs, and runs from several environments |
+| EXP-8 | T | unit: one packing per recipe, seed, environment and code fingerprint, shared by its runs |
 | EXP-9 | T, D: M3 | unit: the local runner, and job-array scripts; the density sweep on the cluster (§12.3) |
 | EXP-10 | T, I | code check: the runner imports only the standard library; unit: any command can be stopped and run again; review: the runner hasn't grown beyond EXP-10 |
 | EXP-11 | T | simulation: step limits, blow-ups and failed runs |
@@ -1790,7 +1858,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | DATA-3 | T | unit: forge never writes into a complete directory |
 | DATA-4 | T | unit: deleting lists first, and refuses what exhibits were built from |
 | DATA-5 | T | unit: outputs read back exactly with only Python and NumPy; no pickles |
-| DATA-6 | T | unit: IDs don't depend on key order or formatting |
+| DATA-6 | T | unit: IDs don't depend on key order, formatting or how a number is written; NaN and infinity are refused |
 | DATA-7 | T | unit: `forge results` runs no simulation |
 | DATA-8 | T | unit: deleting and rebuilding the index gives the same answers |
 | DATA-9 | T | unit: a dataset's structure, and checksums of its raw files |
@@ -1816,7 +1884,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | PAPER-4 | T | unit: a rendering built from a snapshot |
 | PAPER-5 | T | unit: methods tables and BibTeX entries from resolved inputs |
 | PAPER-6 | T | full tier: the demo paper compiles without the data store |
-| PAPER-7 | T | unit: the three checks before building |
+| PAPER-7 | T | unit: the three checks before building; exhibits from materials not yet accepted are marked |
 | PAPER-8 | T | unit: stale and hand-edited exhibits; numbers with units in the text |
 | PAPER-9 | T, D: M5 | the release flow, against Zenodo's sandbox; the first release (§12.5) |
 | PAPER-10 | T | release tier: the archive holds every part listed |
@@ -1825,7 +1893,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | QUAL-1 | T, I | unit tests run with YADE blocked; review: each plain-Python component has them |
 | QUAL-2 | T | simulation: a test finds a simulation test for every contact model, protocol and recorder |
 | QUAL-3 | T, I | regression tier; review: each change of reference values has a decision record |
-| QUAL-4 | T | script: `forge test` runs in the dev image, with the network cut off and no data store |
+| QUAL-4 | T | script: `forge test` runs in the dev image, with the network cut off and no data store; environment tier: the dev image's tools replace none of the image's packages |
 | QUAL-5 | I | review: the commit hook, CI and releases each stop on a failing tier |
 | QUAL-6 | T, I | code checks, including one that every silenced line says why; review: decision records for rules turned off |
 | QUAL-7 | T | code check: the file-size check and gitleaks, each on a planted file |
