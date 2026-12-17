@@ -16,6 +16,8 @@ run) lives in the companion studies specifications.
   example `REPRO-1: Every run MUST record …`. Keywords are used as in
   [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119). Tests and milestones cite
   requirements by ID.
+- Appendix A says how each requirement is verified: by test, inspection,
+  demonstration or analysis.
 - Each section ends with its open questions, if it has any.
 - Sections marked *(provisional)* depend on the studies specifications and may
   change once those are written.
@@ -1299,6 +1301,7 @@ keep the code maintainable as it grows.
 | Kind | What it checks | Runs YADE | Time |
 |---|---|---|---|
 | Unit | the plain-Python side: configs, planning, run IDs, provenance, metrics, results, exhibits | no | seconds |
+| Script | the `forge` entry script, with a stand-in container runtime | no | seconds |
 | Simulation | the simulation side, with short YADE runs | yes | minutes |
 | Regression | reference studies still give their reference values | yes | minutes |
 
@@ -1334,7 +1337,7 @@ keep the code maintainable as it grows.
 
 | Tier | When | What runs | Command |
 |---|---|---|---|
-| Quick | before each commit | code checks (§10.2) and unit tests, in under a minute | `forge test --quick` |
+| Quick | before each commit | code checks (§10.2), unit and script tests, in under a minute | `forge test --quick` |
 | Full | on every push, in CI | all tests, in under 15 minutes on CI | `forge test` |
 | Environment | before a new image is published | YADE's own tests (`yade --test`) in the new image, the full tier on both architectures, the benchmark (ENV-8) | in the image build |
 | Release | before each paper release | the fresh-machine test (REPRO-11) | before `forge release` uploads (PAPER-9) |
@@ -1389,9 +1392,12 @@ keep the code maintainable as it grows.
 
   Records aren't edited once accepted; a later record replaces an earlier
   one. When a record changes this spec, the spec cites it.
-- **QUAL-11:** Tests SHOULD cite the requirement IDs they check (Conventions).
-  `forge test` lists the requirements that no test cites, so gaps stay
-  visible.
+- **QUAL-11:** Each test MUST cite the requirements it checks:
+  `@pytest.mark.req("EXP-6")` in Python, and a `# req: EXP-6` comment
+  elsewhere. The spec checker in `tools/` fails when a requirement is missing
+  from Appendix A, or when a test cites an ID that isn't a requirement.
+  `forge test` lists the requirements verified by test that no test cites
+  yet, and the tests that cite none, so gaps stay visible.
 
 | Command | What it does |
 |---|---|
@@ -1446,9 +1452,10 @@ yet; M1 will show how fast work goes.
 The cellular-concrete studies specification is written alongside M1–M3.
 
 - **ROAD-1:** A milestone is done when all its pass criteria pass, checked by
-  tests wherever possible. Finishing a milestone MUST include updating this
-  spec: answered open questions become requirements or are removed, and
-  changed Choices get decision records (QUAL-10).
+  tests wherever possible, and the gate review finds every requirement
+  verified by inspection (Appendix A) met. Finishing a milestone MUST include
+  updating this spec: answered open questions become requirements or are
+  removed, and changed Choices get decision records (QUAL-10).
 - **ROAD-2:** Work the current milestone doesn't need SHOULD wait, unless it
   fixes a bug.
 
@@ -1482,7 +1489,7 @@ M1 passes when:
    figure and the value. No step is manual.
 2. `forge paper check` passes, and the figure's provenance names its runs,
    commit and environment (REPRO-8, PAPER-8).
-3. CI passes the full tier, including the R2 check (REPRO-10).
+3. CI passes the full tier, including the R2 check (QUAL-8, REPRO-10).
 4. The same study, run on amd64, agrees with the Mac's results (REPRO-6).
    This is the first check of R3 across architectures.
 5. The following are measured and written into this spec:
@@ -1511,8 +1518,8 @@ M2 passes when:
 2. A run that blows up, or reaches its step limit, ends as failed and is kept
    (EXP-11).
 3. A second material, defined only in `catalog/materials/`, runs the M1 study
-   with no change to `src/` (G5's first criterion). It joins the regression
-   tests (QUAL-3).
+   with no change to `src/` (G5's first criterion, CONCEPT-2). It joins the
+   regression tests (QUAL-3).
 
 ### 12.3 M3: Clusters and data
 
@@ -1526,9 +1533,9 @@ M3 builds:
 M3 passes when:
 
 1. The density sweep runs on the cluster with `forge submit`, and its results
-   agree with the Mac's (REPRO-6).
+   agree with the Mac's (EXP-9, ENV-10, REPRO-6).
 2. Exhibits built on the Mac from runs pulled from the cluster pass
-   `forge paper check` (PAPER-8).
+   `forge paper check` (DATA-12, PAPER-8).
 3. A run stopped by the scheduler resumes from its checkpoint (EXP-12).
 
 ### 12.4 M4: The first calibrated material
@@ -1564,7 +1571,8 @@ M5 builds:
 
 M5 passes when:
 
-1. The acceptance tests in §12.6 pass on the first paper's release.
+1. The acceptance tests in §12.6 pass on the first paper's release
+   (PAPER-9).
 2. Before the release, the open questions of §9.4 are answered, along with
    §3.7's question about how long results must stay reproducible.
 
@@ -1709,3 +1717,122 @@ answers them and when. The full questions stay in their sections.
 | Measurement | at M4 | REPRO-6's defaults (§3.7); samples per parameter (§8.4) |
 | Project lead, with M4's results | at M4 | how to report parameter values when several sets fit (§8.4) |
 | Check | before M5 | license obligations for archived images (§9.4) |
+
+## Appendix A. Verification
+
+Each requirement is verified by one or more methods:
+
+- **T, test:** an automated check in a test tier (QUAL-5). Tests cite the
+  requirements they check (QUAL-11).
+- **I, inspection:** a review of code, configs, documents or records, by a
+  person or a read-only agent (AGENT-1), at each milestone gate (ROAD-1).
+- **D, demonstration:** done once, at the milestone named, which lists it in
+  its pass criteria (§12).
+- **A, analysis:** a calculation or argument, written down in `docs/`.
+
+In the How column, *unit*, *simulation*, *regression* and *script* name kinds
+of tests (§10.1), and *code check* names the checks of §10.2.
+
+| Requirement | Method | How |
+|---|---|---|
+| SCOPE-1 | T, I | code check: gitleaks (QUAL-7); unit: every dataset in `data/lab/` may be published. Before the repo goes public: a review of its history |
+| SCOPE-2 | I | a new contact model has its decision record (QUAL-10) |
+| CONCEPT-1 | I | review of the names used in code, configs and docs |
+| CONCEPT-2 | T, D: M2 | code check: import rules (ARCH-4); a second material runs the M1 study with no change to `src/` (§12.2) |
+| CONCEPT-3 | T | unit: a specimen with no material, or several, is rejected |
+| REPRO-1 | T | unit: forge refuses to run without an environment ID |
+| REPRO-2 | T | code check: every version in `env/` is pinned; release tier: the archive holds the images |
+| REPRO-3 | T | unit: seeds follow from the study seed and the replicate, the same in every variation |
+| REPRO-4 | T | simulation: the R2 check (REPRO-10); code check: `sim/` never turns on YADE's packing cache; script: the network is cut off (ENV-9) |
+| REPRO-5 | T | unit: runs use one thread unless the study says otherwise, and record their thread count |
+| REPRO-6 | T, A | unit: the agreement rule, on made-up replicates; analysis: the defaults, tuned at M4 (§3.7) |
+| REPRO-7 | T | simulation: a run's provenance record validates against its schema |
+| REPRO-8 | T | unit: an exhibit's provenance names what it was built from, by ID and checksum |
+| REPRO-9 | T | unit: building an exhibit from a run with uncommitted changes fails |
+| REPRO-10 | T | simulation: the R2 check itself, in the full tier |
+| REPRO-11 | T | release tier: on a fresh CI runner, or on a clean virtual machine if the archive is too large for CI |
+| ENV-1 | T | environment tier: the images build from the definition, and YADE's own tests pass |
+| ENV-2 | T | environment tier: forge's code isn't in the image |
+| ENV-3 | T | environment tier: both architectures build and pass the full tier |
+| ENV-4 | T, I | unit: planning refuses a study whose runs would mix environments; review: each environment change has a decision record |
+| ENV-5 | T | script: the `forge` script pulls images by digest and never builds them |
+| ENV-6 | T | script: the `forge` script runs with a PATH holding only git, the container runtime and POSIX tools |
+| ENV-7 | T | unit: `forge check` refuses a study without its expected computing needs; results record the actual ones |
+| ENV-8 | T, D: M1 | environment tier: the benchmark on CI; by hand on the Mac (§12.1), then on the cluster (M3) |
+| ENV-9 | T | script: the user, mounts and network of each command |
+| ENV-10 | T, D: M3 | script: `forge submit` refuses without a SIF file; the density sweep on the cluster (§12.3) |
+| ENV-11 | T | unit: on a login node, forge refuses everything except planning, submitting, status and moving data |
+| ARCH-1 | T | code check: import rules; unit tests run with YADE blocked |
+| ARCH-2 | T | simulation: after a run, nothing outside its run directory has changed |
+| ARCH-3 | I | review: no constant in `sim/` that should be an input |
+| ARCH-4 | T | code check: import rules |
+| ARCH-5 | T | unit: catalog references resolve, and overrides apply |
+| ARCH-6 | T | code check: nothing outside `notebooks/` reads it |
+| ARCH-7 | I | review: the `forge` script holds no logic beyond choosing containers and their access |
+| ARCH-8 | T | script: every command that ENV-9 doesn't list runs with the network cut off |
+| ARCH-9 | T | code check: import rules |
+| ARCH-10 | I, T | review: each contract was written before the code behind it; unit: what producers write validates against its schema, and consumers read the example files |
+| ARCH-11 | T, I | unit: every config in the repo loads; readers refuse unknown versions and read the examples of every old version; review: version changes and their decision records |
+| EXP-1 | T | unit: unknown keys and wrong types are errors |
+| EXP-2 | T | unit: every quantity in every schema documents its SI unit |
+| EXP-3 | T | unit: variations, from sweep axes or listed, with stable names |
+| EXP-4 | T | unit: planning waits for the study it depends on, and names it |
+| EXP-5 | T | unit: `forge plan` shows fully explicit inputs and runs nothing |
+| EXP-6 | T | unit: run IDs, and skipping complete runs |
+| EXP-7 | T | unit: stale runs are marked, not re-run; an exhibit refuses runs with mixed fingerprints |
+| EXP-8 | T | unit: one packing per recipe, seed and environment, shared by its runs |
+| EXP-9 | T, D: M3 | unit: the local runner, and job-array scripts; the density sweep on the cluster (§12.3) |
+| EXP-10 | T, I | code check: the runner imports only the standard library; unit: any command can be stopped and run again; review: the runner hasn't grown beyond EXP-10 |
+| EXP-11 | T | simulation: step limits, blow-ups and failed runs |
+| EXP-12 | T | simulation: resuming from a checkpoint (QUAL-2) |
+| DATA-1 | T | code check: file sizes (QUAL-7), and no packing, run or result in git |
+| DATA-2 | T | code check: no absolute paths in code or configs; script: the data store's location comes from `forge.local.env` |
+| DATA-3 | T | unit: forge never writes into a complete directory |
+| DATA-4 | T | unit: deleting lists first, and refuses what exhibits were built from |
+| DATA-5 | T | unit: outputs read back exactly with only Python and NumPy; no pickles |
+| DATA-6 | T | unit: IDs don't depend on key order or formatting |
+| DATA-7 | T | unit: `forge results` runs no simulation |
+| DATA-8 | T | unit: deleting and rebuilding the index gives the same answers |
+| DATA-9 | T | unit: a dataset's structure, and checksums of its raw files |
+| DATA-10 | T, I | unit: configs accept lab data only by ID; review: no lab values in configs |
+| DATA-11 | T | unit: segmentation parameters are run inputs |
+| DATA-12 | T, D: M3 | unit: pull and push between two local data stores; exhibits built from runs pulled from the cluster (§12.3) |
+| DATA-13 | I | review: lab data has a backup off its machine |
+| CAL-1 | T | unit: the calibration schema, and calibration of a fast made-up model in place of YADE |
+| CAL-2 | T, I | unit: one metric function for lab and simulated curves; review: metrics of value-only lab data follow the lab's definition |
+| CAL-3 | T, I | unit: the schema requires each difference and its reason; review: the reasons hold |
+| CAL-4 | T | unit: rounds and acceptance, on a made-up model |
+| CAL-5 | T | unit: one step per call; a calibration stops at its maximum rounds and says why |
+| CAL-6 | T | unit: fitting the same runs again gives the same material |
+| CAL-7 | T | unit: other packing settings without a reason fail planning |
+| CAL-8 | T | unit: calibration results hold every item listed |
+| CAL-9 | T | unit: refused validation targets, the validated range, extrapolation marked |
+| CAL-10 | T, I | unit: tolerances changed after the first validation run are flagged in the report; review: results reported whatever they show |
+| CAL-11 | T | unit: sensitivity results, on a made-up model |
+| CAL-12 | T | unit: `forge check` reports missing or incomplete studies, and releases refuse them |
+| PAPER-1 | T, I | unit: readers record what they read; review: exhibit code reads only through readers |
+| PAPER-2 | T | unit: output formats, with fonts embedded; values with unit, precision and scatter |
+| PAPER-3 | T, I | unit: figure sizes and colors follow the style; review: exhibit code sets no sizes, fonts or colors |
+| PAPER-4 | T | unit: a rendering built from a snapshot |
+| PAPER-5 | T | unit: methods tables and BibTeX entries from resolved inputs |
+| PAPER-6 | T | full tier: the demo paper compiles without the data store |
+| PAPER-7 | T | unit: the three checks before building |
+| PAPER-8 | T | unit: stale and hand-edited exhibits; numbers with units in the text |
+| PAPER-9 | T, D: M5 | the release flow, against Zenodo's sandbox; the first release (§12.5) |
+| PAPER-10 | T | release tier: the archive holds every part listed |
+| PAPER-11 | T | release tier: the fresh-machine test (REPRO-11) |
+| PAPER-12 | T | code check: `CITATION.cff` is valid |
+| QUAL-1 | T, I | unit tests run with YADE blocked; review: each plain-Python component has them |
+| QUAL-2 | T | simulation: a test finds a simulation test for every contact model, protocol and recorder |
+| QUAL-3 | T, I | regression tier; review: each change of reference values has a decision record |
+| QUAL-4 | T | script: `forge test` runs in the dev image, with the network cut off and no data store |
+| QUAL-5 | I | review: the commit hook, CI and releases each stop on a failing tier |
+| QUAL-6 | T, I | code checks, including one that every silenced line says why; review: decision records for rules turned off |
+| QUAL-7 | T | code check: the file-size check and gitleaks, each on a planted file |
+| QUAL-8 | I, D: M1 | review: the CI workflows; CI passes the full tier (§12.1) |
+| QUAL-9 | T, I | code check: generated files are up to date; review: the guides |
+| QUAL-10 | T, I | code check: every decision record has its four parts; review: records exist where required |
+| QUAL-11 | T | the spec checker: every requirement is in this table, and tests cite only requirements |
+| AGENT-1 | I | review of the agent's commits and pull requests |
+| ROAD-1 | I | the gate review |
+| ROAD-2 | I | the gate review |
