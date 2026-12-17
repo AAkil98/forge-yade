@@ -1,6 +1,7 @@
 # forge-yade — Project specification
 
-- **Status:** draft; sections are written one at a time
+- **Status:** complete draft (2026-12-17); updated at the end of each
+  milestone (ROAD-1)
 - **Companion:** studies specifications, starting with cellular concrete (not
   started)
 
@@ -15,7 +16,7 @@ run) lives in the companion studies specifications.
   example `REPRO-1: Every run MUST record …`. Keywords are used as in
   [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119). Tests and milestones cite
   requirements by ID.
-- Each section ends with its open questions.
+- Each section ends with its open questions, if it has any.
 - Sections marked *(provisional)* depend on the studies specifications and may
   change once those are written.
 
@@ -190,6 +191,13 @@ and exhibit carries a provenance record.
 
 ### 2.3 Glossary
 
+- **Acceptance round:** the last round of a calibration. It runs the chosen
+  values, with replicates, on new packings, and decides whether the material
+  is accepted (CAL-4).
+- **Archive:** what a paper release publishes on Zenodo: everything needed to
+  rebuild the paper's exhibits and re-run its studies (PAPER-10).
+- **Catalog:** reusable definitions of materials, packings, specimens and test
+  protocols, which studies refer to by name (ARCH-5).
 - **Cellular concrete:** lightweight concrete with a large volume of air voids,
   made with foam (foamed concrete) or a gas-forming agent (aerated concrete,
   often autoclaved). The first material studied.
@@ -201,12 +209,20 @@ and exhibit carries a provenance record.
 - **Damping (numerical):** artificial energy loss added so a simulation
   settles into quasi-static equilibrium faster. It is not a physical property,
   and its effect on results must be checked.
+- **Data store:** the folder outside git where a machine keeps packings, runs,
+  results and lab data (§7.2).
+- **Decision record:** a short file in `docs/decisions/` that records one
+  decision, with its context, alternatives and consequences (QUAL-10).
 - **DEM (discrete element method):** models a material as particles that
   interact through contact laws; the material's overall behavior emerges from
   those interactions.
+- **Dev image:** the environment image plus test and code-check tools. Tests
+  run in it; study runs never do (QUAL-4).
 - **Explicit vs. homogenized pores:** two ways to model material porosity.
   Explicit pores are carved out of the packing. Homogenized means there are no
   explicit pores, and porosity enters only through calibrated parameters.
+- **Latin hypercube sampling:** a way to choose parameter samples that spreads
+  them evenly across each parameter's range (CAL-4).
 - **Macro-properties:** measurable material behavior (density, elastic
   modulus, strengths); the targets of calibration.
 - **Micro-parameters:** contact model inputs (e.g., contact stiffness, bond
@@ -219,13 +235,22 @@ and exhibit carries a provenance record.
   a packing; it sets the model's resolution.
 - **Quasi-static:** loading slow enough that inertia doesn't change the
   results; checked with loading-rate sensitivity runs.
+- **Run directory:** the folder that holds one run's inputs, outputs and
+  provenance record. It's the only link between the simulation side and the
+  rest (ARCH-2).
 - **RVE (representative volume element):** the smallest specimen whose
   response represents the bulk material; found with specimen-size sensitivity
   runs.
 - **Seed:** an integer that fixes a sequence of random numbers (packing
   generation, pore placement), so random choices can be repeated exactly.
+- **Stale run:** a run made with simulation code that has changed since
+  (EXP-7).
+- **Surrogate model:** a fast approximation of how each calibration target
+  depends on the fitted parameters, fitted to simulation results (CAL-4).
 - **Time step:** how far the simulation advances in one step. It must stay
   below a critical value set by particle stiffness and mass.
+- **Variation:** one combination of parameter values in a study. It runs once
+  per replicate (EXP-3).
 - **YADE (Yet Another Dynamic Engine):** the open-source DEM framework
   forge-yade runs on (C++ core, Python scripting).
 
@@ -348,8 +373,8 @@ can break it, so it isn't promised there.
 
 ### 4.1 Environment
 
-- **ENV-1:** The environment is a container image built from a definition in
-  the repo:
+- **ENV-1:** The environment MUST be a container image built from a
+  definition in the repo:
   - base system pinned by image digest;
   - system packages, YADE included, installed from a dated snapshot of the
     distribution's package archive;
@@ -366,17 +391,19 @@ can break it, so it isn't promised there.
   **Verified** (2026-12-16, Apple M4 Pro): the Ubuntu 26.04 package (YADE
   2026.1.0, Python 3.14) runs natively on arm64 and passes YADE's 97
   regression tests. A 1,200-particle CPM compression test runs in about 6 s.
-- **ENV-2:** The image holds dependencies only. forge-yade's own code is
+- **ENV-2:** The image MUST hold dependencies only. forge-yade's own code is
   mounted from the repo checkout, so the commit in each provenance record
   identifies it.
-- **ENV-3:** Images are built for linux/amd64 and linux/arm64 from the same
-  definition, so Apple-silicon Macs run natively. Each architecture's image has
-  its own ID.
+- **ENV-3:** Images MUST be built for linux/amd64 and linux/arm64 from the
+  same definition, so Apple-silicon Macs run natively. Each architecture's
+  image has its own ID.
 - **ENV-4:** All runs of a study MUST use the same environment. Changing the
   environment (for example, upgrading YADE) is a recorded decision. Studies
   that have already run keep their environment until they are re-run.
 - **ENV-5:** Images are published to the GitHub Container Registry (private
-  while the repo is), so machines download them instead of building them.
+  while the repo is). Machines MUST download them instead of building their
+  own, because a rebuilt image gets a different ID, and so would its runs
+  (EXP-6).
 
 ### 4.2 Machines
 
@@ -455,12 +482,12 @@ flowchart LR
   exh --> paper[Papers]
 ```
 
-- **ARCH-1:** Only `forge_yade.sim` imports YADE. All other code runs in plain
-  Python, so it can be tested without running simulations.
-- **ARCH-2:** A run reads only its resolved inputs, plus any files they
-  reference by ID and checksum (such as a stored packing). It writes only into
-  its own run directory. Run directories are the only interface between the
-  simulation side and the rest.
+- **ARCH-1:** Code outside `forge_yade.sim` MUST NOT import YADE. That code
+  runs in plain Python, so it can be tested without running simulations.
+- **ARCH-2:** A run MUST read only its resolved inputs, plus any files they
+  reference by ID and checksum (such as a stored packing), and MUST write only
+  into its own run directory. Run directories are the only interface between
+  the simulation side and the rest.
 - **ARCH-3:** Every parameter that can change a result MUST appear in the run's
   resolved inputs, so our code has no hidden defaults. YADE's own defaults are
   fixed by the environment ID (REPRO-1).
@@ -473,9 +500,9 @@ flowchart LR
   and MAY override individual values.
 - **ARCH-6:** Notebooks MAY be used for exploration, but results and exhibits
   MUST NOT depend on them.
-- **ARCH-7:** `./forge` on the host is a short shell script that starts the
-  container and hands over the command. All logic lives in the Python package
-  (ENV-6).
+- **ARCH-7:** `./forge` on the host MUST stay a short shell script that starts
+  the container and hands over the command. All logic lives in the Python
+  package (ENV-6).
 
 ### 5.2 Repo layout
 
@@ -526,10 +553,11 @@ Run directories and their outputs live outside the repo; §7 decides where.
 
 ### 6.1 Config files
 
-- **EXP-1:** Configs are TOML files. Each one is checked against a schema
-  before anything runs. Unknown keys and wrong types are errors, not warnings.
-- **EXP-2:** All quantities are in SI units (m, kg, s, Pa), as in YADE. Each
-  schema documents its units.
+- **EXP-1:** Configs are TOML files. Each one MUST be checked against a schema
+  before anything runs. Unknown keys and wrong types MUST be errors, not
+  warnings.
+- **EXP-2:** All quantities MUST be in SI units (m, kg, s, Pa), as in YADE.
+  Each schema documents its units.
 
 Overrides and sweep axes name a parameter by its dotted path, for example
 `protocol.strain_rate`.
@@ -549,7 +577,7 @@ Overrides and sweep axes name a parameter by its dotted path, for example
   because its run inputs must be fully explicit (EXP-5). Until then,
   `forge plan` names the study to run first. forge doesn't chain studies
   automatically.
-- **EXP-5:** Planning turns a study into fully explicit run inputs before
+- **EXP-5:** Planning MUST turn a study into fully explicit run inputs before
   anything runs: catalog references expanded, overrides applied, defaults
   filled in. `forge plan` shows them without running anything.
 
@@ -577,18 +605,18 @@ This plans 3 variations × 5 replicates = 15 runs.
 
 ### 6.3 Run identity
 
-- **EXP-6:** A run's ID is a hash of its resolved inputs and the environment
-  ID. Runs made in different environments are therefore kept apart and can be
-  compared (R3). A run is skipped if its directory already holds complete
-  outputs that match their checksums.
+- **EXP-6:** A run's ID MUST be a hash of its resolved inputs and the
+  environment ID. Runs made in different environments are therefore kept apart
+  and can be compared (R3). A run MUST be skipped if its directory already
+  holds complete outputs that match their checksums.
 - **EXP-7:** Each run records a fingerprint of the code that ran inside YADE.
   When that code changes, `forge plan` marks older runs as stale. Stale runs
   are re-run only on request, and changes to analysis code never re-run
   simulations. All runs behind an exhibit MUST share one environment and one
   simulation-code fingerprint.
-- **EXP-8:** A packing is generated once per recipe, seed and environment,
-  stored with its checksum, and shared by every run that uses it. Packings
-  follow the same identity and staleness rules as runs.
+- **EXP-8:** A packing MUST be generated once per recipe, seed and
+  environment, stored with its checksum, and shared by every run that uses it.
+  Packings follow the same identity and staleness rules as runs.
 
 ### 6.4 Running
 
@@ -1053,8 +1081,8 @@ keep the code maintainable as it grows.
   Tests MUST NOT need the network or an existing data store: everything they
   use is in `tests/` or created by the test.
 - **QUAL-5:** Tests run in tiers, so the frequent ones stay fast (table below).
-  A failing tier blocks its step: a commit, a new image or a release. When the
-  full tier fails on main, fixing it comes before any new work.
+  A failing tier MUST block its step: a commit, a new image or a release. When
+  the full tier fails on main, fixing it SHOULD come before any new work.
 
 | Tier | When | What runs | Command |
 |---|---|---|---|
@@ -1129,9 +1157,6 @@ keep the code maintainable as it grows.
    on which plans include arm64 runners. At M1, we measure how many minutes
    each push uses and check whether our plan has arm64. If CI doesn't fit,
    the fallback is a self-hosted runner on one of our machines.
-2. Will changes made by agents reach main through pull requests reviewed by a
-   person, or be pushed directly? §11 decides. The answer changes when CI
-   runs (QUAL-8).
 
 ## 11. Agent setup
 
