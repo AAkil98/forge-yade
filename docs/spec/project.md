@@ -1135,8 +1135,25 @@ keep the code maintainable as it grows.
 
 ## 11. Agent setup
 
-_TBD, one paragraph: one agent or several, what each agent does, and what it may
-and may not do._
+**AGENT-1:** Only one AI agent changes the repo at a time, and it works one
+unit at a time. It follows the repo's `CLAUDE.md`, which points to this spec.
+Helper agents MAY do read-only work, such as searching or checking a change
+against the spec, but MUST NOT change anything. The agent builds forge to this
+spec (code, tests, docs, configs) and operates it on local machines (running
+studies, building exhibits). If a change would contradict the spec, the agent
+first proposes a change to the spec. The agent MUST propose before acting,
+finish each unit with the quick tier passing (QUAL-5) and one focused commit,
+and report failures plainly. When working with a person, it pushes to main
+once the person approves. When working alone, it uses a branch and a pull
+request, which a person merges after CI passes. Without the person's explicit
+approval, it MUST NOT set or change targets, tolerances or reference values,
+accept a material, change the environment, or switch a Choice to its fallback.
+It drafts these as decision records instead (QUAL-10). Also without approval,
+it MUST NOT submit cluster jobs, delete data or files it didn't create,
+release a paper, or make anything public. Even with approval, it MUST NOT edit
+exhibits or run outputs by hand, weaken a test or check to make it pass, or
+type a result into a manuscript (PAPER-2). The manuscript's text belongs to
+the authors (NG5); the agent edits it only when asked.
 
 ## 12. Roadmap
 
