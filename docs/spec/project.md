@@ -1157,9 +1157,161 @@ the authors (NG5); the agent edits it only when asked.
 
 ## 12. Roadmap
 
-_TBD: milestones with clear pass criteria. The first one is a single
-compression test working end to end, from config file to a figure in a paper
-template._
+Five milestones lead from this spec to the first paper release. M1 builds a
+minimal version of every part, end to end, and later milestones fill it in.
+M3 and M4 both follow M2 and can go in either order. Milestones have no dates
+yet; M1 will show how fast work goes.
+
+| Milestone | Delivers | Waits on |
+|---|---|---|
+| M1 One test, end to end | a compression study, from config files to a figure in a paper | none |
+| M2 Studies | sweeps, replicates and the full local runner | M1 |
+| M3 Clusters and data | runs on a cluster; data moved between machines | M2, and a cluster (§4.4) |
+| M4 First material | a calibrated, validated cellular-concrete material | M2, and the cellular-concrete studies specification with its lab data |
+| M5 First paper | a released paper with its archive | M4, and M3 if the paper's studies need a cluster |
+
+The cellular-concrete studies specification is written alongside M1–M3.
+
+- **ROAD-1:** A milestone is done when all its pass criteria pass, checked by
+  tests wherever possible. Finishing a milestone MUST include updating this
+  spec: answered open questions become requirements or are removed, and
+  changed Choices get decision records (QUAL-10).
+- **ROAD-2:** Work the current milestone doesn't need SHOULD wait, unless it
+  fixes a bug.
+
+### 12.1 M1: One compression test, end to end
+
+M1 builds:
+
+- the repo's `CLAUDE.md` (AGENT-1);
+- the environment, dev and TeX images for both architectures (ENV-1, ENV-3,
+  QUAL-4, PAPER-7);
+- the `forge` entry script and the config schemas (ARCH-7, EXP-1);
+- CPM, one packing method, and uniaxial compression with its recorders
+  (ARCH-4);
+- run IDs, provenance and the Mac's data store (EXP-6, REPRO-7, DATA-2);
+- one result with its scatter, and a demo paper with one figure and one value,
+  which later papers start from (DATA-7, PAPER-2, PAPER-6);
+- the quick and full test tiers in CI (QUAL-1 to QUAL-8), with this study as
+  the first regression reference (QUAL-3).
+
+The material uses CPM values from the literature, with their sources, and is
+marked uncalibrated.
+
+M1 passes when:
+
+1. On the Mac, starting from a fresh clone, `forge run` and
+   `forge paper build` turn the study's config files into a PDF with the
+   figure and the value. No step is manual.
+2. `forge paper check` passes, and the figure's provenance names its runs,
+   commit and environment (REPRO-8, PAPER-8).
+3. CI passes the full tier, including the R2 check (REPRO-10).
+4. The same study, run on amd64, agrees with the Mac's results (REPRO-6).
+   This is the first check of R3 across architectures.
+5. The following are measured and written into this spec:
+   - whether resuming from a checkpoint repeats bit for bit (§6.5);
+   - how much data a run writes (§7.8);
+   - how many CI minutes each push takes, and whether arm64 runners are
+     available (§10.5);
+   - the benchmark (ENV-8).
+
+### 12.2 M2: Studies
+
+M2 builds:
+
+- sweeps and variations (EXP-3);
+- paired seeds (REPRO-3);
+- the packing store (EXP-8);
+- the local runner (EXP-6, EXP-7, EXP-9 to EXP-12);
+- `forge status` and `forge runs` (DATA-8);
+- generated reference documentation (QUAL-9).
+
+M2 passes when:
+
+1. The density sweep of §6.2 (15 runs) runs with `forge run --jobs N`.
+   Running it again runs nothing. Interrupting it and running it again
+   resumes from checkpoints (EXP-12).
+2. A run that blows up, or reaches its step limit, ends as failed and is kept
+   (EXP-11).
+3. A second material, defined only in `catalog/materials/`, runs the M1 study
+   with no change to `src/` (G5's first criterion). It joins the regression
+   tests (QUAL-3).
+
+### 12.3 M3: Clusters and data
+
+M3 builds:
+
+- SLURM job arrays with Apptainer (EXP-9);
+- data stores with `forge pull` and `forge push` (DATA-2, DATA-12);
+- backups (DATA-13);
+- `forge clean` (DATA-4).
+
+M3 passes when:
+
+1. The density sweep runs on the cluster with `forge submit`, and its results
+   agree with the Mac's (REPRO-6).
+2. Exhibits built on the Mac from runs pulled from the cluster pass
+   `forge paper check` (PAPER-8).
+3. A run stopped by the scheduler resumes from its checkpoint (EXP-12).
+
+### 12.4 M4: The first calibrated material
+
+M4 builds:
+
+- lab data import (DATA-9 to DATA-11);
+- calibration (CAL-1 to CAL-8);
+- validation (CAL-9, CAL-10);
+- sensitivity checks (CAL-11, CAL-12);
+- the exhibits for all three.
+
+M4 passes when:
+
+1. A cellular-concrete material is accepted: in the acceptance round, every
+   target's mean is within its tolerance (CAL-4).
+2. Its validation ran against tolerances committed beforehand, and its
+   results are reported whatever they show (CAL-10).
+3. Its sensitivity checks are complete (CAL-11).
+4. Fitting the calibration's runs again gives the same material (CAL-6).
+5. The following are written into this spec:
+   - whether about 10 samples per parameter are enough (§8.4);
+   - REPRO-6's defaults, tuned to the scatter observed (§3.7).
+
+### 12.5 M5: The first paper
+
+M5 builds:
+
+- journal styles (PAPER-3);
+- methods tables (PAPER-5);
+- renderings, if the paper needs them (PAPER-4);
+- releases with their archives (PAPER-9 to PAPER-12).
+
+M5 passes when:
+
+1. The acceptance tests in §12.6 pass on the first paper's release.
+2. Before the release, the open questions of §9.4 are answered, along with
+   §3.7's question about how long results must stay reproducible.
+
+### 12.6 Acceptance tests
+
+These tests turn the goals' success criteria (§1.2) into checks that run on
+each paper release.
+
+| Goal | Passes when |
+|---|---|
+| G1 Full scope | `forge paper check` passes (PAPER-8): no exhibit was edited by hand and no number was typed in. Every exhibit's provenance leads back to config files (REPRO-8). |
+| G2(a) Rebuild | the fresh-machine test rebuilds every exhibit from the archive, on a laptop (REPRO-11 step 3, PAPER-11) |
+| G2(b) Re-run | the fresh-machine test re-runs at least one study, and the results agree (REPRO-11 step 4) |
+| G3 Paper-ready | every figure, table and value has a provenance record naming its runs, code version and environment (REPRO-8) |
+| G4 Defensible | every study in the paper names complete calibration, validation and sensitivity studies (CAL-12), and the paper reports their results |
+| G5 Material-independent | First criterion: M2's second material stays in the regression tests. Second criterion: when a second contact model is added, the change touches no packing, protocol or metric code (ARCH-4). |
+
+### 12.7 Open questions
+
+1. Does the first paper have a deadline, such as a thesis, a grant report or
+   a conference? The answer decides whether M3 or M4 comes first, and how
+   much M5 covers.
+2. Does the first paper need a cluster at all? If its studies fit on the Mac
+   and a workstation (§4.3), M3 can wait until a study needs one.
 
 ## 13. Risks & open questions
 
