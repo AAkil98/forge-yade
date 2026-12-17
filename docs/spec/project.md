@@ -472,9 +472,60 @@ Requirements:
    rules (container support, network access from compute nodes, storage
    quotas) shape §6 and §7.
 
-## 5. Architecture & repo layout
+## 5. Architecture
 
-### 5.1 Two sides, one interface
+### 5.1 Context
+
+forge-yade consists of the repo (code, configs, this spec, built exhibits), the
+`forge` tool, the environment and dev images built from the repo's definition,
+and the data stores that forge manages. Everything else is outside. Every arrow
+that crosses this boundary is an interface (§5.5).
+
+```mermaid
+flowchart LR
+  people["People: project lead, researchers, collaborators, AI agents"]
+  subgraph boundary ["forge-yade"]
+    repo[("Repo: code, configs, spec, exhibits")]
+    tool["forge, in the environment image"]
+    store[("Data stores")]
+  end
+  yade["YADE"]
+  pkgs["Package archives: Ubuntu snapshot, PyPI"]
+  github["GitHub: hosting, CI, container registry"]
+  hpc["SLURM clusters"]
+  lab["Lab data: own tests, partners, literature"]
+  tex["TeX Live image"]
+  zenodo["Zenodo"]
+  readers["Reviewers, readers, industry"]
+  people -->|commands, configs| tool
+  tool -->|results, exhibits| people
+  yade -->|runs inside| tool
+  pkgs -->|packages, when images are built| github
+  github -->|images| tool
+  repo <-->|push, pull| github
+  tool <-->|job arrays out, run directories back| hpc
+  lab -->|datasets, CT scans, values| store
+  tool -->|manuscripts| tex
+  tool -->|archives| zenodo
+  zenodo -->|archives, DOIs| readers
+```
+
+| Outside | What crosses the boundary | Governed by |
+|---|---|---|
+| People: project lead, researchers, collaborators, agents | commands and configs in; results, exhibits and reports out | §6, AGENT-1 |
+| YADE | runs inside the environment: reads a run's inputs, writes its outputs | ARCH-1, ARCH-2, SCOPE-2 |
+| Package archives: Ubuntu's dated snapshot, PyPI | packages, only when an image is built | ENV-1 |
+| GitHub: hosting, CI, container registry | code, test results, images | ENV-5, QUAL-8 |
+| SLURM clusters | job arrays out, run directories back | EXP-9, DATA-12 |
+| Lab data: own tests, partners, literature | datasets, CT scans and published values, with their terms and sources | DATA-9 to DATA-11, CAL-1, SCOPE-1 |
+| TeX Live image | manuscripts in, PDFs out | PAPER-7 |
+| Zenodo | archives out, DOIs back | PAPER-9 to PAPER-12 |
+| Reviewers, readers, industry | archives and publications; nothing else until the repo is public | G2(a), SCOPE-1 |
+
+Only the steps that cross this boundary on purpose may use the network
+(ARCH-8).
+
+### 5.2 Two sides, one interface
 
 All code runs inside the environment (REPRO-1), and it splits into two sides:
 
@@ -523,8 +574,11 @@ flowchart LR
 - **ARCH-7:** `./forge` on the host MUST stay a short shell script that starts
   the container and hands over the command. All logic lives in the Python
   package (ENV-6).
+- **ARCH-8:** Only these steps MAY use the network: building and pulling
+  images, moving data (DATA-12), importing lab data (DATA-9) and releasing
+  (PAPER-9). Runs, exhibit builds and tests MUST NOT (REPRO-4, QUAL-4).
 
-### 5.2 Repo layout
+### 5.3 Repo layout
 
 ```text
 forge-yade/
@@ -564,7 +618,16 @@ forge-yade/
 
 Run directories and their outputs live outside the repo; §7 decides where.
 
-### 5.3 Open questions
+### 5.4 What runs where
+
+_TBD (M1, architecture gate): which parts run on the host, in containers, on
+clusters and in CI._
+
+### 5.5 Interfaces
+
+_TBD (M1, architecture gate): each interface's contract and version._
+
+### 5.6 Open questions
 
 1. Will co-authors edit papers outside git, for example in Overleaf? If so,
    each paper may need its own repo, and `papers/` would hold only links (§9).
@@ -986,7 +1049,8 @@ write the text (NG5).
   numerical settings and software versions. Settings that differ between
   variations are listed per variation. forge MUST also generate the citations
   the methods require, as BibTeX entries: YADE, the source papers of each
-  contact model, and each lab dataset (DATA-9).
+  contact model, each lab dataset (DATA-9), and the sources of fixed parameter
+  values (CAL-1).
 
 ### 9.2 Papers
 
@@ -1054,7 +1118,7 @@ write the text (NG5).
 
 ### 9.4 Open questions
 
-1. (From §5.3) Will co-authors edit manuscripts in Overleaf? If so, each
+1. (From §5.6) Will co-authors edit manuscripts in Overleaf? If so, each
    manuscript moves to its own repo linked to Overleaf, and
    `forge paper build` copies the exhibits into it.
 2. Do some journals or co-authors need Word instead of LaTeX? LaTeX is assumed.
@@ -1478,7 +1542,7 @@ answers them and when. The full questions stay in their sections.
 |---|---|---|
 | Project lead | before M1 | where the Mac's data store lives (§7.8; suggested: `~/data/forge-yade`) |
 | Project lead | before M3 | which cluster (§4.4); where its data store lives and how it's backed up (§7.8) |
-| Project lead | before M5 | Overleaf (§5.3, §9.4); Word (§9.4); required licenses or repositories (§9.4); how long results must stay reproducible (§3.7) |
+| Project lead | before M5 | Overleaf (§5.6, §9.4); Word (§9.4); required licenses or repositories (§9.4); how long results must stay reproducible (§3.7) |
 | Project lead | any time | the next materials (§1.6); a deadline for the first paper (§12.7) |
 | Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
 | Measurement | at M1 | resuming from checkpoints (§6.5); data per run (§7.8); CI minutes and arm64 (§10.5) |
