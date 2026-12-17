@@ -1014,9 +1014,124 @@ write the text (NG5).
 
 ## 10. Quality
 
-_TBD: tests (unit tests, short YADE runs inside the container, checks that
-results still match earlier ones within tolerances), linting and type checks,
-CI, documentation, and a record of design decisions._
+Tests protect two things: that forge works, and that results don't change
+without anyone noticing. Code checks, CI, documentation and decision records
+keep the code maintainable as it grows.
+
+### 10.1 Tests
+
+| Kind | What it checks | Runs YADE | Time |
+|---|---|---|---|
+| Unit | the plain-Python side: configs, planning, run IDs, provenance, metrics, results, exhibits | no | seconds |
+| Simulation | the simulation side, with short YADE runs | yes | minutes |
+| Regression | reference studies still give their reference values | yes | minutes |
+
+- **QUAL-1:** Unit tests MUST cover the plain-Python side without running YADE
+  (ARCH-1). Their test data are small run directories made up for the tests.
+
+  **Choice:** pytest.
+- **QUAL-2:** Simulation tests MUST cover:
+  - building packings and specimens;
+  - each contact model, protocol and recorder;
+  - resuming from a checkpoint (EXP-12).
+
+  Where the right answer is known, they compare against it. For example, a
+  packing reaches its target density, and the stress measured at the
+  boundaries matches the stress computed from the contacts. They include the
+  R2 check of REPRO-10.
+- **QUAL-3:** Regression tests re-run a few small reference studies, starting
+  with M1's compression test. Every metric MUST agree with its reference
+  values (REPRO-6). Reference values are each metric's mean, standard error
+  and number of replicates. They are small enough to live in `tests/`; the
+  runs behind them stay out of git (DATA-1). Updating reference values MUST be
+  its own commit, with a decision record explaining why results changed
+  (QUAL-10).
+- **QUAL-4:** Tests run in a dev image: the environment image (ENV-1) plus the
+  test and code-check tools, built from the same definition. These tools
+  aren't part of the environment, so updating them changes no environment ID
+  or run ID (EXP-6). Study runs and exhibit builds never use the dev image.
+  Tests MUST NOT need the network or an existing data store: everything they
+  use is in `tests/` or created by the test.
+- **QUAL-5:** Tests run in tiers, so the frequent ones stay fast (table below).
+  A failing tier blocks its step: a commit, a new image or a release. When the
+  full tier fails on main, fixing it comes before any new work.
+
+| Tier | When | What runs | Command |
+|---|---|---|---|
+| Quick | before each commit | code checks (§10.2) and unit tests, in under a minute | `forge test --quick` |
+| Full | on every push, in CI | all tests, in under 15 minutes on CI | `forge test` |
+| Environment | before a new image is published | YADE's own tests (`yade --test`) in the new image, the full tier on both architectures, the benchmark (ENV-8) | in the image build |
+| Release | before each paper release | the fresh-machine test (REPRO-11) | before `forge release` uploads (PAPER-9) |
+
+### 10.2 Code checks
+
+- **QUAL-6:** Code checks MUST pass on every commit. They cover formatting,
+  linting and type checks for all Python code except notebooks (ARCH-6), and
+  checks of the `forge` entry script. Findings are fixed, not silenced:
+  - silencing one line needs a comment that says why;
+  - turning off a rule or excluding a file needs a decision record (QUAL-10).
+
+  **Choice:** Ruff for formatting and linting, mypy for type checks, and
+  ShellCheck for the entry script. The entry script is written in POSIX sh,
+  because it runs on the host and macOS ships a very old bash (3.2).
+- **QUAL-7:** Code checks MUST also confirm that:
+  - no file in git is 1 MB or larger (DATA-1);
+  - no secrets are committed (SCOPE-1).
+
+  **Choice:** gitleaks for secrets.
+
+### 10.3 Continuous integration
+
+- **QUAL-8:** CI MUST run the full tier on every push, in the dev image from
+  the registry (ENV-5). When the environment definition changes, CI builds the
+  images and runs YADE's own tests in them before publishing them. That way,
+  no published image is built on a personal machine.
+
+  **Choice:** GitHub Actions, on GitHub's hosted Linux runners. Until CI can
+  run on arm64 (§10.5), the full tier also runs on the Mac before each push to
+  main.
+
+### 10.4 Documentation and decisions
+
+- **QUAL-9:** Documentation is Markdown in `docs/`, read on GitHub. Reference
+  documentation MUST be generated from the code so it can't drift:
+  - the config reference, from the schemas (EXP-1);
+  - the data dictionary (DATA-5);
+  - the command reference, from the command-line interface.
+
+  Code checks fail when a generated file is out of date. Guides in
+  `docs/guides/` cover common tasks, starting with running a first study from
+  a fresh clone.
+- **QUAL-10:** Decisions are recorded in `docs/decisions/`, one short file
+  each, with four parts: context, decision, alternatives considered and
+  consequences. A record MUST be written when:
+  - the environment changes (ENV-4);
+  - a Choice in this spec switches to its fallback (for example, the runner
+    to Snakemake, EXP-10);
+  - reference values change (QUAL-3);
+  - a code-check rule is turned off or a file is excluded (QUAL-6).
+
+  Records aren't edited once accepted; a later record replaces an earlier
+  one. When a record changes this spec, the spec cites it.
+- **QUAL-11:** Tests SHOULD cite the requirement IDs they check (Conventions).
+  `forge test` lists the requirements that no test cites, so gaps stay
+  visible.
+
+| Command | What it does |
+|---|---|
+| `forge test --quick` | code checks and unit tests (QUAL-5) |
+| `forge test` | all tests (QUAL-5) |
+
+### 10.5 Open questions
+
+1. CI on a private repo: GitHub gives private repos a monthly allowance of CI
+   minutes (2,000 on the Free plan, according to its docs). Sources disagree
+   on which plans include arm64 runners. At M1, we measure how many minutes
+   each push uses and check whether our plan has arm64. If CI doesn't fit,
+   the fallback is a self-hosted runner on one of our machines.
+2. Will changes made by agents reach main through pull requests reviewed by a
+   person, or be pushed directly? §11 decides. The answer changes when CI
+   runs (QUAL-8).
 
 ## 11. Agent setup
 
