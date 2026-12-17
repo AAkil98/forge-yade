@@ -117,7 +117,7 @@ with nothing to address it is a gap, to be fixed in the spec.
 | **Lab data providers** | their usage terms respected; credit in papers | SCOPE-1, DATA-9, DATA-10, PAPER-5 |
 | **Journals** | figure formats; data and code availability; licenses | PAPER-2, PAPER-3, PAPER-9 to PAPER-12 |
 | **Institution and funders** | how long data is kept; open access; licenses | PAPER-9, PAPER-10, §3.7, §9.4 |
-| **Computing providers** | nothing left running on login nodes; fair use of allocations; their container and storage rules | EXP-9, EXP-10, ENV-7, §4.4 |
+| **Computing providers** | nothing left running on login nodes; fair use of allocations; their container and storage rules | EXP-9, EXP-10, ENV-7, ENV-10, ENV-11, §4.4 |
 | **YADE developers** | YADE cited in papers; its license respected | PAPER-5, §9.4 |
 
 ### 1.5 Constraints
@@ -469,8 +469,9 @@ Requirements:
 ### 4.4 Open questions
 
 1. Which cluster, if any, will we use? SLURM and Apptainer are assumed. Its
-   rules (container support, network access from compute nodes, storage
-   quotas) shape §6 and §7.
+   rules shape §5.4, §6 and §7: container support, network access from
+   compute nodes, storage quotas, whether SIF files may be built on login
+   nodes (ENV-10), and whether Apptainer may cut off the network (ENV-9).
 
 ## 5. Architecture
 
@@ -558,9 +559,10 @@ Which component does which job:
 
 | Job | Requirements | Component |
 |---|---|---|
-| Start the container and pass the command on | ARCH-7 | `forge`, the host script |
+| Start the right container with the right access, pass the command on, and run the host-side steps (§5.5) | ARCH-7, ENV-9 | `forge`, the host script |
 | Parse commands | the command tables of §6–§10 | `cli.py` |
 | Load and check configs | EXP-1, EXP-2 | `config/` |
+| Define the formats that cross components or outlive the code, with their versions | ARCH-10, ARCH-11 | `schemas/` |
 | Turn studies into runs: run IDs, skipping done runs, marking stale ones | EXP-3 to EXP-8 | `orchestration/` |
 | Launch runs locally, write SLURM job arrays, handle checkpoints and failures | EXP-9 to EXP-12 | `orchestration/` |
 | Inside YADE: generate packings, build specimens, apply contact models, run protocols, record measurements | ARCH-2, ARCH-4, CONCEPT-2 | `sim/` |
@@ -612,8 +614,9 @@ flowchart TD
   images, moving data (DATA-12), importing lab data (DATA-9) and releasing
   (PAPER-9). Runs, exhibit builds and tests MUST NOT (REPRO-4, QUAL-4).
 - **ARCH-9:** Components MUST import each other only along the arrows of the
-  dependency diagram above, so there are no cycles. `sim/` imports no other
-  component; it reads and writes only its run directory (ARCH-2). A unit test
+  dependency diagram above, so there are no cycles. Any component MAY also
+  import `schemas/`, which imports none (ARCH-10). `sim/` imports nothing
+  else; it reads and writes only its run directory (ARCH-2). A unit test
   checks the imports (QUAL-1).
 
   **Choice:** import-linter, which checks import rules declared in the
@@ -629,6 +632,7 @@ forge-yade/
 ├── src/forge_yade/
 │   ├── cli.py                # the forge commands
 │   ├── config/               # loading and validating config files
+│   ├── schemas/              # every format forge reads or writes (§5.5)
 │   ├── sim/                  # runs inside YADE; the only code that imports it
 │   │   ├── run.py            # entry point YADE executes for one run
 │   │   ├── packing.py
@@ -656,6 +660,7 @@ forge-yade/
 ├── tools/                    # the spec checker (QUAL-11)
 ├── docs/
 │   ├── spec/                 # this specification and the studies specifications
+│   ├── interfaces/           # contracts that aren't schemas (§5.5)
 │   ├── decisions/            # decision records (§10)
 │   └── guides/               # how-tos
 └── CLAUDE.md                 # instructions for AI agents (§11)
@@ -687,17 +692,28 @@ flowchart LR
 | Where | What runs there | What it sees |
 |---|---|---|
 | Host | the `forge` script and git; `sbatch` on a cluster's login node | the repo, the data store, the container runtime |
-| Environment container | everything forge does: planning, runs, analysis, calibration, exhibits, publishing, moving data | the repo and the data store, nothing else of the host |
+| Environment container | everything forge does: planning, runs, analysis, calibration, exhibits, publishing, moving data | the repo and the data store; some commands get more (ENV-9) |
 | Dev container | tests and code checks (QUAL-4) | the repo, and a temporary data store made by the tests |
 | TeX container | compiling manuscripts (PAPER-7) | the paper's folder |
 | Cluster compute nodes | runs, one per array task, and other heavy work as single jobs (ENV-11), all in Apptainer | the image as a SIF file and the data store, both on shared storage; no network assumed |
 | CI runner | the full test tier; building, testing and publishing images (QUAL-8) | the repo and the registry |
 
 - **ENV-9:** The `forge` script MUST start containers by image digest, not by
-  tag, and pass the digest in as the environment ID (REPRO-7). It MUST mount
-  only the repo and the data store, and run the container as the host user.
+  tag, and pass the digest in as the environment ID (REPRO-7). It MUST run
+  them as the host user, mount only the repo and the data store, each at a
+  fixed path inside the container, and cut off their network. Three cases get
+  more:
+  - `forge pull` and `forge push` also get the network, the SSH agent, and
+    `~/.ssh` read-only (DATA-12);
+  - `forge import` and `forge release` also get the network (ARCH-8);
+  - with `--from-archive <path>`, the archive takes the data store's place,
+    and the images are loaded from the archive, since the registry may be
+    private (PAPER-11).
+
   That way, no file elsewhere on the host can change a result without being
-  recorded, and every file written belongs to the user.
+  recorded, records hold no host paths, and every file written belongs to the
+  user. On Apptainer, whether the network can be cut off depends on the
+  cluster (§4.4).
 - **ENV-10:** On a cluster, `forge submit` MUST put the image on shared storage
   as a SIF file before it submits anything, once per environment, and refuse
   to submit without it. Compute nodes may have no network (ARCH-8).
@@ -707,7 +723,68 @@ flowchart LR
 
 ### 5.5 Interfaces
 
-_TBD (M1, architecture gate): each interface's contract and version._
+Every arrow in §5.1 and §5.4, and every file passed between components (§5.2),
+is an interface:
+
+| Interface | Between | Contract | Version |
+|---|---|---|---|
+| Commands | people and agents → `cli.py` | command reference, generated (QUAL-9); exit codes: 0 success, 1 failure, 2 usage error | none: same commit |
+| Host and containers | `forge` script → environment, dev and TeX containers | ENV-9, and `docs/interfaces/host.md` | none: same checkout |
+| Configs and catalog | people → `config/` | schemas (EXP-1) | none: in git with the code |
+| Run and packing directories | `orchestration/` → `sim/` → `analysis/`, `store/` | schemas; tables in the data dictionary (DATA-5) | versioned; old versions stay readable |
+| Provenance records | `provenance/` → every reader, archives | schema (REPRO-7, REPRO-8) | versioned; old versions stay readable |
+| Results | `analysis/` → `calibration/`, `exhibits/` | schemas; data dictionary | versioned; rebuilt when old (DATA-7) |
+| Lab datasets | people and import scripts → `store/` | schema of the metadata file (DATA-9) | versioned, since many live outside git |
+| Exhibits and manuscripts | `exhibits.py` → LaTeX | file and macro names; if one is missing, the manuscript fails to compile | none: same commit |
+| Clusters | `orchestration/` → `sbatch` on the host → compute nodes | job-array scripts and SIF files (EXP-9, ENV-10); `docs/interfaces/cluster.md`, at M3 | scripts: same commit; SLURM and Apptainer: the cluster's |
+| Other data stores | `store/` ↔ another machine | rsync over SSH; checksums verify every copy (DATA-12) | the data's own (ARCH-11) |
+| Archives | `publishing/` → reviewers | `docs/interfaces/archive.md`, at M5 (PAPER-10) | versioned manifest; read by the code inside the archive |
+| YADE and packages | environment → all code | pinned by the environment (ENV-1) | changes only with the environment (ENV-4) |
+| GitHub | repo ↔ CI and registry | `.github/workflows/`; images by digest (ENV-9) | GitHub's |
+| Zenodo | `publishing/` ↔ Zenodo's API | Zenodo's API, tested on its sandbox, at M5 | Zenodo's |
+
+The `forge` script handles what containers can't:
+
+- `forge test` runs in the dev container.
+- `forge paper build` compiles the manuscript in the TeX container, after the
+  exhibits are built.
+- `forge submit` makes the SIF file if it's missing (ENV-10), then runs
+  `sbatch` on the job-array scripts the container wrote.
+
+The script chooses each command's container and access, and holds no other
+logic (ARCH-7).
+
+- **ARCH-10:** Every interface above MUST have a written contract before the
+  code on either side of it is built. Formats that forge reads or writes are
+  defined once, as schemas in `schemas/`. Their reference documentation is
+  generated from these schemas (QUAL-9), and archives include them
+  (PAPER-10). The other contracts are pages in `docs/interfaces/`. Both sides
+  of each contract are tested: what a producer writes is checked against its
+  schema, and consumers are tested on example files in `tests/` (QUAL-1).
+
+  **Choice:** pydantic models, which reject unknown keys and wrong types
+  (EXP-1) and generate JSON Schema. Fallback: JSON Schema files checked with
+  the `jsonschema` package, if pydantic doesn't install cleanly in the
+  environment.
+- **ARCH-11:** Files that people write and keep in git with the code (configs,
+  catalog entries, `paper.toml`) carry no version. A change to their schema
+  MUST update all of them in the same commit, and a test loads every one.
+  Every other format forge writes can outlive the code that wrote it, so it
+  MUST carry a format version. Provenance records name their own version and
+  that of the files they describe. Lab metadata files and archive manifests
+  name their own.
+  - A change that a reader of the previous version would misread MUST
+    increase the version.
+  - Readers MUST refuse a version they don't know, naming the file and the
+    version.
+  - forge MUST keep reading every earlier version of run and packing
+    directories, because they never change (DATA-3) and redoing them costs
+    computing time. Dropping a version needs a decision record (QUAL-10).
+    Results are rebuilt instead (DATA-7), and lab metadata is updated by
+    hand.
+  - A run's resolved inputs are its identity (EXP-6). Changing how they're
+    written changes every run ID, so every run would be redone. Such a change
+    MUST have a decision record.
 
 ### 5.6 Open questions
 
@@ -1385,7 +1462,8 @@ M1 builds:
 - the repo's `CLAUDE.md` (AGENT-1);
 - the environment, dev and TeX images for both architectures (ENV-1, ENV-3,
   QUAL-4, PAPER-7);
-- the `forge` entry script and the config schemas (ARCH-7, EXP-1);
+- the `forge` entry script (ARCH-7, ENV-9) and the schemas of M1's formats
+  (ARCH-10, EXP-1);
 - CPM, one packing method, and uniaxial compression with its recorders
   (ARCH-4);
 - run IDs, provenance and the Mac's data store (EXP-6, REPRO-7, DATA-2);
