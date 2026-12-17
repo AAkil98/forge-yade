@@ -116,7 +116,7 @@ with nothing to address it is a gap, to be fixed in the spec.
 | **Collaborator or student:** re-runs or extends a study on their own machine | few prerequisites; getting started quickly | ENV-6, REPRO-1, QUAL-9 |
 | **Reviewer or reader:** checks a published result from its archive, usually on a laptop | rebuilding exhibits without a cluster; understanding the methods | G2(a), PAPER-5, PAPER-11, REPRO-11 |
 | **Industry:** producers and users of cellular concrete | results from standard tests they recognize; the limits within which results hold; their own data kept confidential | CAL-2, CAL-9, SCOPE-1, DATA-9, DATA-12 |
-| **AI agents:** build and operate forge under §11 | clear, testable requirements; quick checks; clear limits | Conventions, QUAL-5, AGENT-1 |
+| **AI agents:** build and operate forge under §11 | clear, testable requirements; quick checks; clear limits | Conventions, QUAL-5, AGENT-1, AGENT-2 |
 | **Lab data providers** | their usage terms respected; credit in papers | SCOPE-1, DATA-9, DATA-10, DATA-12, PAPER-5 |
 | **Journals** | figure formats; data and code availability; licenses | PAPER-2, PAPER-3, PAPER-9 to PAPER-12 |
 | **Institution and funders** | how long data is kept; open access; licenses | PAPER-9, PAPER-10, §3.7, §9.4 |
@@ -1573,6 +1573,16 @@ check to make it pass, or type a result into a manuscript (PAPER-2). The
 manuscript's text belongs to the authors (NG5); the agent edits it only when
 asked.
 
+**AGENT-2:** The project's state between sessions lives in `docs/handoff.md`:
+`main` and the latest spec tag by hash, the milestone, the work in flight,
+what waits on the project lead, the next step, and what git doesn't show
+(decisions taken in conversation, approaches dropped, surprises). An agent
+MUST open each session by reading it, checking it against the repo (new
+commits, branches, pull requests) and reporting any drift before it proposes
+work. It MUST close each session, and hand over before its context runs out,
+by leaving no uncommitted work and rewriting the handoff with the hashes as
+they are then (decision 0002).
+
 ## 12. Roadmap
 
 Five milestones lead from this spec to the first paper release. M1 builds a
@@ -2011,6 +2021,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | QUAL-11 | T | the spec checker: every requirement is in this table, and tests cite only requirements |
 | QUAL-12 | T, I | script: the hook refuses pushes to `main`; review: `main`'s history holds only squash merges |
 | AGENT-1 | I | review of the agent's commits and pull requests |
+| AGENT-2 | T, I | code check: the hashes in the handoff exist in the repo; review: each session opened and closed with the handoff |
 | ROAD-1 | I | the gate review, with the spec checker's traceability report (QUAL-11) |
 | ROAD-2 | I | the gate review |
 | ROAD-3 | T, I | code check: after the last spec tag, each commit that changes the spec adds or names a decision record, or says it's editorial; review: the records were approved |
