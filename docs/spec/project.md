@@ -114,9 +114,9 @@ with nothing to address it is a gap, to be fixed in the spec.
 | **Researcher** (primary user): defines and runs studies, analyzes results, writes papers; knows DEM and Python, but not forge's internals | starting a new study with existing features; quick feedback; numbers they can trust | EXP-1 to EXP-5, PAPER-1 to PAPER-8, QUAL-9 |
 | **Collaborator or student:** re-runs or extends a study on their own machine | few prerequisites; getting started quickly | ENV-6, REPRO-1, QUAL-9 |
 | **Reviewer or reader:** checks a published result from its archive, usually on a laptop | rebuilding exhibits without a cluster; understanding the methods | G2(a), PAPER-5, PAPER-11, REPRO-11 |
-| **Industry:** producers and users of cellular concrete | results from standard tests they recognize; the limits within which results hold; their own data kept confidential | CAL-2, CAL-9, SCOPE-1, DATA-9 |
+| **Industry:** producers and users of cellular concrete | results from standard tests they recognize; the limits within which results hold; their own data kept confidential | CAL-2, CAL-9, SCOPE-1, DATA-9, DATA-12 |
 | **AI agents:** build and operate forge under §11 | clear, testable requirements; quick checks; clear limits | Conventions, QUAL-5, AGENT-1 |
-| **Lab data providers** | their usage terms respected; credit in papers | SCOPE-1, DATA-9, DATA-10, PAPER-5 |
+| **Lab data providers** | their usage terms respected; credit in papers | SCOPE-1, DATA-9, DATA-10, DATA-12, PAPER-5 |
 | **Journals** | figure formats; data and code availability; licenses | PAPER-2, PAPER-3, PAPER-9 to PAPER-12 |
 | **Institution and funders** | how long data is kept; open access; licenses | PAPER-9, PAPER-10, §3.7, §9.4 |
 | **Computing providers** | nothing left running on login nodes; fair use of allocations; their container and storage rules | EXP-9, EXP-10, ENV-7, ENV-10, ENV-11, §4.4 |
@@ -215,7 +215,7 @@ and exhibit carries a provenance record.
 
 - **Acceptance round:** the last round of a calibration. It runs the chosen
   values, with replicates, on new packings, and decides whether the material
-  is accepted (CAL-4).
+  can be accepted (CAL-4).
 - **Archive:** what a paper release publishes on Zenodo: everything needed to
   rebuild the paper's exhibits and re-run its studies (PAPER-10).
 - **Catalog:** reusable definitions of materials, packings, specimens and test
@@ -260,8 +260,8 @@ and exhibit carries a provenance record.
 - **Quasi-static:** loading slow enough that inertia doesn't change the
   results; checked with loading-rate sensitivity runs.
 - **Run directory:** the folder that holds one run's inputs, outputs and
-  provenance record. It's the only link between the simulation side and the
-  rest (ARCH-2).
+  provenance record. With packing directories, run directories are the only
+  link between the simulation side and the rest (ARCH-2).
 - **RVE (representative volume element):** the smallest specimen whose
   response represents the bulk material; found with specimen-size sensitivity
   runs.
@@ -385,8 +385,8 @@ can break it, so it isn't promised there.
   - start and end time, duration, number of steps, exit status;
   - checksums of its outputs (REPRO-4).
 - **REPRO-8:** Every exhibit MUST record what it was built from (runs and
-  results, by ID and checksum), plus the code version and environment that
-  built it.
+  results, by ID and checksum), plus the code version, the fingerprint of the
+  exhibit code (PAPER-8) and the environment that built it.
 - **REPRO-9:** Exhibits MUST be built only from runs of committed code. Runs
   with uncommitted changes are allowed for exploration, but they are marked as
   such and can't feed exhibits. Uncommitted changes are changes to tracked
@@ -555,7 +555,7 @@ flowchart LR
 | YADE | runs inside the environment: reads a run's inputs, writes its outputs | ARCH-1, ARCH-2, SCOPE-2 |
 | Package archives: Ubuntu's dated snapshot, PyPI | packages, only when an image is built | ENV-1 |
 | GitHub: hosting, CI, container registry | code, test results, images | ENV-5, QUAL-8 |
-| SLURM clusters | job arrays out, run directories back | EXP-9, DATA-12 |
+| SLURM clusters | job arrays out, run directories back | EXP-9, DATA-13 |
 | Lab data: own tests, partners, literature | datasets, CT scans and published values, with their terms and sources | DATA-9 to DATA-11, CAL-1, SCOPE-1 |
 | TeX Live image | manuscripts in, PDFs out | PAPER-7 |
 | Zenodo | archives out, DOIs back | PAPER-9 to PAPER-12 |
@@ -575,7 +575,8 @@ All code runs inside the environment (REPRO-1), and it splits into two sides:
   studies into runs, launches YADE, writes provenance, computes metrics and
   results, and builds exhibits and papers.
 
-The two sides communicate only through **run directories**:
+The two sides communicate only through **run and packing directories**
+(ARCH-2). For a run:
 
 1. The planning code writes a run's resolved inputs into its directory.
 2. YADE reads them, runs, and writes its outputs next to them. The launcher
@@ -605,7 +606,7 @@ Which component does which job:
 | Launch runs locally, write SLURM job arrays, handle checkpoints and failures | EXP-9 to EXP-12 | `orchestration/` |
 | Inside YADE: generate packings, build specimens, apply contact models, run protocols, record measurements | ARCH-2, ARCH-4, CONCEPT-2 | `sim/` |
 | Write provenance records; for runs, the launcher writes them, since only it sees the whole run (timing, exit status, checksums) | REPRO-7, REPRO-8 | `provenance/` |
-| Lay out data stores, keep the run index, import lab data, pull, push and clean; provide readers that record what they read | DATA-1 to DATA-13, PAPER-1 | `store/` |
+| Lay out data stores, keep the run index, import lab data, pull, push and clean; provide readers that record what they read | DATA-1 to DATA-14, PAPER-1 | `store/` |
 | Compute metrics, results and R3 agreement | DATA-7, CAL-2, REPRO-6 | `analysis/` |
 | Calibrate, validate, run sensitivity checks | CAL-1 to CAL-12 | `calibration/` |
 | Build exhibits: figures, tables, values, methods tables, citations | PAPER-1 to PAPER-5 | `exhibits/` |
@@ -631,8 +632,9 @@ flowchart TD
   runs in plain Python, so it can be tested without running simulations.
 - **ARCH-2:** A run MUST read only its resolved inputs, plus any files they
   reference by ID and checksum (such as a stored packing), and MUST write only
-  into its own run directory. Run directories are the only interface between
-  the simulation side and the rest.
+  into its own run directory. Packing generation, likewise, writes only into
+  its packing directory. Run and packing directories are the only interface
+  between the simulation side and the rest.
 - **ARCH-3:** Every parameter that can change a result MUST appear in the run's
   resolved inputs, so our code has no hidden defaults. YADE's own defaults are
   fixed by the environment ID (REPRO-1).
@@ -649,13 +651,13 @@ flowchart TD
   the container and hands over the command. All logic lives in the Python
   package (ENV-6).
 - **ARCH-8:** Only these steps MAY use the network: building and pulling
-  images, moving data (DATA-12), importing lab data (DATA-9) and releasing
+  images, moving data (DATA-13), importing lab data (DATA-9) and releasing
   (PAPER-9). Runs, exhibit builds and tests MUST NOT (REPRO-4, QUAL-4).
 - **ARCH-9:** Components MUST import each other only along the arrows of the
   dependency diagram above, so there are no cycles. Any component MAY also
   import `schemas/`, which imports none (ARCH-10). `sim/` imports nothing
-  else; it reads and writes only its run directory (ARCH-2). A unit test
-  checks the imports (QUAL-1).
+  else; it reads and writes only run and packing directories (ARCH-2). A
+  unit test checks the imports (QUAL-1).
 
   **Choice:** import-linter, which checks import rules declared in the
   project's configuration.
@@ -733,7 +735,7 @@ flowchart LR
 | Environment container | everything forge does: planning, runs, analysis, calibration, exhibits, publishing, moving data | the repo and the data store; some commands get more (ENV-9) |
 | Dev container | tests and code checks (QUAL-4) | the repo, and a temporary data store made by the tests |
 | TeX container | compiling manuscripts (PAPER-7) | the paper's folder |
-| Cluster compute nodes | runs, one per array task, and other heavy work as single jobs (ENV-11), all in Apptainer | the image as a SIF file and the data store, both on shared storage; no network assumed |
+| Cluster compute nodes | runs, one per array task, and other heavy work as single jobs (ENV-11), all in Apptainer | the image as a SIF file, the repo and the data store, all on shared storage; no network assumed |
 | CI runner | the full test tier; building, testing and publishing images (QUAL-8) | the repo and the registry |
 
 - **ENV-9:** The `forge` script MUST start containers by the digest of the
@@ -744,7 +746,7 @@ flowchart LR
   a fixed path inside the container, and cut off their network, on every
   container runtime. Four cases get more:
   - `forge pull` and `forge push` also get the network, the SSH agent, and
-    `~/.ssh` read-only (DATA-12);
+    `~/.ssh` read-only (DATA-13);
   - `forge import` also gets the network (ARCH-8), and `forge release` the
     network and the Zenodo token (PAPER-9), which no other command gets;
   - with `--from-archive <path>`, the archive takes the data store's place,
@@ -779,10 +781,10 @@ is an interface:
 | Run and packing directories | `orchestration/` → `sim/` → `analysis/`, `store/` | schemas; tables in the data dictionary (DATA-5) | versioned; old versions stay readable |
 | Provenance records | `provenance/` → every reader, archives | schema (REPRO-7, REPRO-8) | versioned; old versions stay readable |
 | Results | `analysis/` → `calibration/`, `exhibits/` | schemas; data dictionary | versioned; rebuilt when old (DATA-7) |
-| Lab datasets | people and import scripts → `store/` | schema of the metadata file (DATA-9) | versioned, since many live outside git |
+| Lab datasets | people and import scripts → `store/` | schema of the metadata file (DATA-9, DATA-12) | versioned, since many live outside git |
 | Exhibits and manuscripts | `exhibits.py` → LaTeX | file and macro names; if one is missing, the manuscript fails to compile | none: same commit |
 | Clusters | `orchestration/` → `sbatch` on the host → compute nodes | job-array scripts and SIF files (EXP-9, ENV-10); `docs/interfaces/cluster.md`, at M3 | scripts: same commit; SLURM and Apptainer: the cluster's |
-| Other data stores | `store/` ↔ another machine | rsync over SSH; checksums verify every copy (DATA-12) | the data's own (ARCH-11) |
+| Other data stores | `store/` ↔ another machine | rsync over SSH; checksums verify every copy (DATA-13) | the data's own (ARCH-11) |
 | Archives | `publishing/` → reviewers | `docs/interfaces/archive.md`, at M5 (PAPER-10) | versioned manifest; read by the code inside the archive |
 | YADE and packages | environment → all code | pinned by the environment (ENV-1) | changes only with the environment (ENV-4) |
 | GitHub | repo ↔ CI and registry | `.github/workflows/`; images by digest (ENV-9) | GitHub's |
@@ -991,8 +993,10 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 | **Data store** (a folder on each machine, outside git) | packings, runs, results, lab data that can't go into git |
 | **Archive** (one per paper release, §9) | everything needed to rebuild that paper's exhibits and re-run its studies |
 
-- **DATA-1:** Packings, runs and results MUST NOT go into git; §9 decides about
-  exhibits. Every file in git MUST be smaller than 1 MB (checked in CI, §10).
+- **DATA-1:** Packings, runs and results MUST NOT go into git, with two small
+  exceptions: the reference values of regression tests (QUAL-3) and built
+  exhibits (PAPER-6). Every file in git MUST be smaller than 1 MB (checked in
+  CI, §10).
 
   **Choice:** no Git LFS. Large files live in the data store and, for
   releases, in the archive. LFS would add GitHub quotas and a second place to
@@ -1002,7 +1006,7 @@ Commands for results, exhibits, papers and tests come in §7–§10.
   `./forge` shell script reads it as data and never executes it; its grammar
   and allowed names are in `docs/interfaces/host.md` (ARCH-7). The same file
   holds the machine's cluster settings (EXP-9), the other machines it
-  exchanges data with (DATA-12) and, if needed, a local cache folder for the
+  exchanges data with (DATA-13) and, if needed, a local cache folder for the
   run index (DATA-8).
 
 ### 7.2 Data store layout
@@ -1098,17 +1102,24 @@ Commands for results, exhibits, papers and tests come in §7–§10.
   with its voxel size. Turning it into pores is part of building a specimen's
   structure. The segmentation parameters MUST therefore be run inputs like any
   other (EXP-5), which also lets studies vary them.
+- **DATA-12:** Each lab dataset's metadata MUST say what may be published
+  from it: nothing; values derived from it, such as a peak stress; plots of
+  it as well; or everything, raw data included. Readers carry this mark into
+  every result and exhibit built from the dataset (PAPER-1). The code checks
+  (QUAL-7) and `forge release` MUST refuse an exhibit that publishes more of a
+  dataset than its mark allows. Archives include a dataset only if it may be
+  published whole, and list the others by ID and checksum (PAPER-10).
 
 ### 7.7 Moving and backing up data
 
-- **DATA-12:** `forge pull` and `forge push` MUST copy a study's packings, runs
+- **DATA-13:** `forge pull` and `forge push` MUST copy a study's packings, runs
   and results from or to another machine's data store. They skip what's
   already there and verify checksums (DATA-3). Typical use: run on the
   cluster, then analyze and build exhibits on a laptop.
 
   **Choice:** rsync over SSH, run inside the container (ENV-6). Fallback:
   rclone, if a data store is on cloud or institutional object storage.
-- **DATA-13:** Raw lab data MUST be backed up off the machine that holds it,
+- **DATA-14:** Raw lab data MUST be backed up off the machine that holds it,
   because it can't be recreated. Runs and results SHOULD be backed up too:
   they can be recreated, but only by spending the computing time again. Some
   storage deletes old files automatically, which is common for cluster scratch
@@ -1121,7 +1132,7 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 | `forge compare <study> --against <path>` | checks that the study's results agree with another set: an archive's, another machine's or a reference (REPRO-6) |
 | `forge runs <query>` | finds runs (DATA-8) |
 | `forge import <dataset>` | imports a lab dataset (DATA-9) |
-| `forge pull <machine> <study>`, `forge push <machine> <study>` | copy a study's data from or to another machine (DATA-12) |
+| `forge pull <machine> <study>`, `forge push <machine> <study>` | copy a study's data from or to another machine (DATA-13) |
 | `forge clean <study>` | deletes stale or failed runs, after listing them (DATA-4) |
 
 ### 7.8 Open questions
@@ -1170,8 +1181,11 @@ targets and tolerances live in the studies specifications.
   approximation of how each target depends on the fitted parameters. The
   surrogate proposes either the next round's ranges or the final values. A
   last round, the acceptance round, runs the final values with replicates on
-  new packings. A material MUST NOT be accepted unless every target's mean is
-  within its tolerance.
+  new packings. The material is eligible when every target's mean in that
+  round is within its tolerance. A person accepts it by committing a catalog
+  entry that names the calibration study and the checksum of its results
+  (ARCH-5). forge MUST refuse such an entry for a material that isn't
+  eligible.
 
   **Choice:** Latin hypercube sampling, which spreads the samples evenly
   across each range, with a Gaussian process surrogate (scikit-learn). Each
@@ -1186,16 +1200,17 @@ targets and tolerances live in the studies specifications.
   maximum number of rounds its config sets. If no material was accepted by
   then, it MUST report why.
 - **CAL-6:** Sampling, fitting and packing seeds MUST derive from the study
-  seed and the round number (REPRO-3). Given the same runs, a calibration then
-  repeats exactly.
+  seed and the round number (REPRO-3). Fitting MUST run its numerical
+  libraries (such as BLAS) on one thread. Given the same runs, a calibration
+  then repeats exactly, in the same environment and on the same architecture.
 - **CAL-7:** A calibration study's output is a material: the chosen values,
   the packing settings it was calibrated with, and how well each target was
   met. The packing settings are the particle size distribution, the
   generation method and the packing density. The specimen's shape and size
-  are covered by sensitivity checks instead. Once the material is accepted,
-  other studies use it by the calibration study's name (EXP-4). A study that
-  uses it with other packing settings MUST say so in its config and give a
-  reason; otherwise planning fails.
+  are covered by sensitivity checks instead. Once a person has accepted the
+  material (CAL-4), other studies use it by its catalog name (ARCH-5). A
+  study that uses it with other packing settings MUST say so in its config
+  and give a reason; otherwise planning fails.
 - **CAL-8:** Calibration results MUST include, for exhibits (§9):
   - each target's simulated value (mean and scatter) beside the lab's;
   - the chosen values;
@@ -1208,11 +1223,13 @@ targets and tolerances live in the studies specifications.
 - **CAL-9:** A validation study runs a calibrated material in tests its
   calibration didn't use. It compares each validation target with the lab
   result, using the same metric code (CAL-2). forge MUST refuse a validation
-  target that was also a calibration target of the same material (same
-  dataset and metric). A validated material MUST record the range of
-  conditions its validation covered (for example, densities, loading rates
-  and specimen sizes). A study that uses it outside that range MUST say so in
-  its config, and its results are marked as extrapolated.
+  target whose dataset the material's calibration used, unless the
+  validation study records why they don't overlap (for example, different
+  tests in the same dataset). A validated material MUST record the range of
+  conditions its validation covered: the smallest and largest value of each
+  input that varied, by dotted path (for example, density, loading rate and
+  specimen size). A study that uses it outside that range MUST say so in its
+  config, and its results are marked as extrapolated.
 - **CAL-10:** Validation tolerances MUST be committed before the validation
   runs start. Results MUST be reported whatever they show. If the tolerances
   change after the runs, or the material changes after its validation results
@@ -1223,11 +1240,12 @@ targets and tolerances live in the studies specifications.
 
 - **CAL-11:** A sensitivity check is a study that varies one numerical setting
   around another study's base configuration: particle size, specimen size,
-  loading rate, damping or time step. For each metric, its results MUST show
-  how much the metric changes across the range, and whether the change stays
-  within the metric's tolerance. For example: does loading ten times slower
-  change peak stress by less than its tolerance? Every study's replicates
-  already measure the effect of packing randomness.
+  loading rate, damping or time step. Each check MUST state, for each metric,
+  how much change it tolerates, committed before its runs start (as in
+  CAL-10). Its results MUST show how much each metric changes across the
+  range, and whether the change stays within that tolerance. For example:
+  does loading ten times slower change peak stress by less than 2%? Every
+  study's replicates already measure the effect of packing randomness.
 - **CAL-12:** A study whose results go into a paper MUST name its calibration,
   validation and sensitivity studies. `forge check` reports any that are
   missing or incomplete. A paper release requires them all to be complete.
@@ -1251,6 +1269,11 @@ Validation and sensitivity results come from `forge results` (DATA-7).
    between two curves; values are simpler.
 3. To measure on the first calibration: is about 10 samples per parameter per
    round enough for CPM, which has around six parameters to fit?
+4. What does R3 mean for a calibration? Re-run elsewhere, its runs differ,
+   so its surrogates and later rounds differ too. Either the re-run repeats
+   the archived rounds' parameter samples and compares each round's results,
+   or it re-runs only the acceptance round with the archived values. I
+   suggest the second: it checks the material that other studies use.
 
 ## 9. Paper support
 
@@ -1277,7 +1300,8 @@ write the text (NG5).
 
   **Choice:** Matplotlib, with one style file per journal.
 - **PAPER-4:** Animations and 3D renderings MUST be built by code from
-  snapshots (DATA-5). They go to the archive, not git (DATA-1).
+  snapshots (DATA-5). Animations go to the archive, not git (DATA-1). A still
+  rendering used as a figure is an exhibit like any other (PAPER-6).
 
   **Choice:** PyVista, a Python interface to the VTK visualization library,
   rendering off-screen inside the container. It still needs to be verified on
@@ -1300,7 +1324,8 @@ write the text (NG5).
 
   Built exhibits and their provenance records MUST be committed in
   `papers/<paper>/exhibits/`, so the manuscript compiles without the data
-  store. This answers DATA-1's open point about exhibits.
+  store (an exception to DATA-1). The compiled PDF isn't committed; builds
+  recreate it.
 - **PAPER-7:** `forge paper build <paper>` rebuilds every exhibit, then the
   manuscript PDF. Before building, it MUST check that:
   - the studies behind each exhibit are complete;
@@ -1313,7 +1338,9 @@ write the text (NG5).
   example in a note on the figure or table. Manuscripts compile in a
   separate, pinned TeX Live image, so the simulation image stays small.
 - **PAPER-8:** `forge paper check <paper>` MUST report exhibits that are:
-  - stale: their data or code changed since they were built;
+  - stale: what they were built from, or the code that builds them, changed
+    since. That code's fingerprint covers the paper's `exhibits.py`,
+    `forge_yade.exhibits`, `forge_yade.analysis` and the journal's style file;
   - edited by hand: their checksum doesn't match their provenance record.
 
   It MUST also flag numbers with units typed into the manuscript, since they
@@ -1323,12 +1350,21 @@ write the text (NG5).
 ### 9.3 Releases and archives
 
 - **PAPER-9:** A paper release (submission, revision or final) is a git tag
-  plus a new version of the paper's archive on Zenodo, with its own DOI.
-  `forge release <paper>` builds the archive first. It MUST upload the archive
-  and tag the commit only after `forge paper check` passes and the
-  fresh-machine test (REPRO-11) has passed on that archive. Zenodo's GitHub
-  integration only works for public repos, so while ours is private, forge
-  uploads through Zenodo's API. The API token is kept in a gitignored file.
+  plus a new version of the paper's archive on Zenodo, with its own DOI. It
+  goes through a Zenodo draft, one step per call of `forge release <paper>`:
+  1. create the draft, which reserves the DOI, and write the DOI into
+     `paper.toml` for the authors to commit (PAPER-12);
+  2. on a clean tree, built exhibits included, check the paper
+     (`forge paper check`) and its studies (CAL-12), then build the archive
+     and upload it to the draft;
+  3. once the fresh-machine test (REPRO-11) has passed on the archive as
+     downloaded from the draft, publish the draft and tag the commit, which
+     the host pushes (§5.5).
+
+  forge MUST NOT publish the draft or tag the commit before that test has
+  passed. Zenodo's GitHub integration only works for public repos, so while
+  ours is private, forge uploads through Zenodo's API. The API token is kept
+  in a gitignored file, and only `forge release` receives it (ENV-9).
 - **PAPER-10:** The archive MUST contain:
   - the repo at the released commit;
   - the results and run outputs the exhibits were built from, and the
@@ -1340,8 +1376,9 @@ write the text (NG5).
     (ENV-7).
 
   Data is packed into one file per study, since Zenodo limits the number of
-  files per record. Restricted lab data (SCOPE-1) is listed by ID and checksum
-  only. The README names the exhibits that need it, and how to request access.
+  files per record. Lab data that may not be published whole (DATA-12) is
+  listed by ID and checksum only. The README names the exhibits that need it,
+  and how to request access.
 - **PAPER-11:** A reviewer MUST be able to rebuild every exhibit from the
   downloaded archive, on a laptop, with one command,
   `forge paper build <paper> --from-archive <path>`, as G2(a) requires.
@@ -1356,7 +1393,7 @@ write the text (NG5).
 |---|---|
 | `forge paper build <paper>` | builds the exhibits, then the manuscript (PAPER-7) |
 | `forge paper check <paper>` | finds stale or hand-edited exhibits (PAPER-8) |
-| `forge release <paper>` | builds the archive; after the checks pass, uploads it and tags the commit (PAPER-9) |
+| `forge release <paper>` | takes the release one step further: reserves the DOI; checks the paper and uploads its archive to a Zenodo draft; or, once the fresh-machine test has passed, publishes the draft and tags the commit (PAPER-9) |
 
 ### 9.4 Open questions
 
@@ -1427,7 +1464,7 @@ keep the code maintainable as it grows.
 | Full | on every push, in CI | all tests, in under 15 minutes on CI | `forge test` |
 | Environment | before a candidate image is pinned (ENV-5) | YADE's own tests (`yade --test`) in the new image, the full tier on both architectures, the benchmark (ENV-8) | in the image build |
 | Integration | at each milestone gate, and before each release | the `forge` script with each real container runtime we use: pulling images, user, mounts and network (ENV-9); compiling through the TeX container; the release flow against Zenodo's sandbox (PAPER-9) | `forge test --integration` |
-| Release | before each paper release | the fresh-machine test (REPRO-11) | before `forge release` uploads (PAPER-9) |
+| Release | before each paper release | the fresh-machine test (REPRO-11), on the archive in the Zenodo draft | between `forge release`'s upload and publishing steps (PAPER-9) |
 
 ### 10.2 Code checks
 
@@ -1442,7 +1479,9 @@ keep the code maintainable as it grows.
   because it runs on the host and macOS ships a very old bash (3.2).
 - **QUAL-7:** Code checks MUST also confirm that:
   - no file in git is 1 MB or larger (DATA-1);
-  - no secrets are committed (SCOPE-1).
+  - no secrets are committed (SCOPE-1);
+  - no committed exhibit publishes more of a lab dataset than it allows
+    (DATA-12).
 
   **Choice:** gitleaks for secrets.
 
@@ -1630,8 +1669,8 @@ M2 passes when:
 M3 builds:
 
 - SLURM job arrays with Apptainer (EXP-9);
-- data stores with `forge pull` and `forge push` (DATA-2, DATA-12);
-- backups (DATA-13);
+- data stores with `forge pull` and `forge push` (DATA-2, DATA-13);
+- backups (DATA-14);
 - `forge clean` (DATA-4).
 
 M3 passes when:
@@ -1639,14 +1678,14 @@ M3 passes when:
 1. The density sweep runs on the cluster with `forge submit`, and its results
    pass `forge compare` against the Mac's (EXP-9, ENV-10, REPRO-6).
 2. Exhibits built on the Mac from runs pulled from the cluster pass
-   `forge paper check` (DATA-12, PAPER-8).
+   `forge paper check` (DATA-13, PAPER-8).
 3. A run stopped by the scheduler resumes from its checkpoint (EXP-12).
 
 ### 12.4 M4: The first calibrated material
 
 M4 builds:
 
-- lab data import (DATA-9 to DATA-11);
+- lab data import (DATA-9 to DATA-12);
 - calibration (CAL-1 to CAL-8);
 - validation (CAL-9, CAL-10);
 - sensitivity checks (CAL-11, CAL-12);
@@ -1655,7 +1694,8 @@ M4 builds:
 M4 passes when:
 
 1. A cellular-concrete material is accepted: in the acceptance round, every
-   target's mean is within its tolerance (CAL-4).
+   target's mean is within its tolerance, and its catalog entry is committed
+   (CAL-4).
 2. Its validation ran against tolerances committed beforehand, and its
    results are reported whatever they show (CAL-10).
 3. Its sensitivity checks are complete (CAL-11).
@@ -1832,7 +1872,7 @@ answers them and when. The full questions stay in their sections.
 | Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
 | Measurement | at M1 | resuming from checkpoints (§6.5); data per run (§7.8); CI minutes and arm64 (§10.5) |
 | Measurement | at M4 | REPRO-6's default margin (§3.7); samples per parameter (§8.4) |
-| Project lead, with M4's results | at M4 | how to report parameter values when several sets fit (§8.4) |
+| Project lead, with M4's results | at M4 | how to report parameter values when several sets fit (§8.4); what R3 means for a calibration (§8.4) |
 | Check | before M5 | license obligations for archived images (§9.4) |
 
 ## Appendix A. Verification
@@ -1864,7 +1904,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | REPRO-5 | T | unit: runs use one thread unless the study says otherwise, and record their thread count |
 | REPRO-6 | T, A | unit: the equivalence test, its report per variation and the warning about too few runs, on made-up replicates; analysis: the default margin, tuned at M4 (§3.7) |
 | REPRO-7 | T | simulation: a run's provenance record validates against its schema |
-| REPRO-8 | T | unit: an exhibit's provenance names what it was built from, by ID and checksum |
+| REPRO-8 | T | unit: an exhibit's provenance names what it was built from, by ID and checksum, and the exhibit code's fingerprint |
 | REPRO-9 | T | unit: building an exhibit from a run with uncommitted changes fails; what counts as uncommitted, on a test repo |
 | REPRO-10 | T | simulation: the R2 check itself, in the full tier |
 | REPRO-11 | T | release tier: on a fresh CI runner, or on a clean virtual machine if the archive is too large for CI |
@@ -1913,19 +1953,20 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | DATA-9 | T | unit: a dataset's structure, and checksums of its raw files |
 | DATA-10 | T, I | unit: configs accept lab data only by ID; review: no lab values in configs |
 | DATA-11 | T | unit: segmentation parameters are run inputs |
-| DATA-12 | T, D: M3 | unit: pull and push between two local data stores; exhibits built from runs pulled from the cluster (§12.3) |
-| DATA-13 | I | review: lab data has a backup off its machine |
+| DATA-12 | T | unit: the mark carries from a dataset to everything built from it, and releases refuse an exhibit that publishes too much; code check: the same for committed exhibits (QUAL-7) |
+| DATA-13 | T, D: M3 | unit: pull and push between two local data stores; exhibits built from runs pulled from the cluster (§12.3) |
+| DATA-14 | I | review: lab data has a backup off its machine |
 | CAL-1 | T | unit: the calibration schema, and calibration of a fast made-up model in place of YADE |
 | CAL-2 | T, I | unit: one metric function for lab and simulated curves; review: metrics of value-only lab data follow the lab's definition |
 | CAL-3 | T, I | unit: the schema requires each difference and its reason; review: the reasons hold |
-| CAL-4 | T | unit: rounds and acceptance, on a made-up model |
+| CAL-4 | T | unit: rounds and eligibility, on a made-up model; a catalog entry for a material that isn't eligible is refused |
 | CAL-5 | T | unit: one step per call; a calibration stops at its maximum rounds and says why |
-| CAL-6 | T | unit: fitting the same runs again gives the same material |
+| CAL-6 | T | unit: fitting the same runs again gives the same material, with numerical libraries on one thread |
 | CAL-7 | T | unit: other packing settings without a reason fail planning |
 | CAL-8 | T | unit: calibration results hold every item listed |
-| CAL-9 | T | unit: refused validation targets, the validated range, extrapolation marked |
+| CAL-9 | T | unit: validation targets refused when the calibration used their dataset, unless a reason is recorded; the validated range; extrapolation marked |
 | CAL-10 | T, I | unit: tolerances changed after the first validation run are flagged in the report; review: results reported whatever they show |
-| CAL-11 | T | unit: sensitivity results, on a made-up model |
+| CAL-11 | T | unit: the schema requires a tolerance per metric; sensitivity results, on a made-up model |
 | CAL-12 | T | unit: `forge check` reports missing or incomplete studies, and releases refuse them |
 | PAPER-1 | T, I | unit: readers record what they read; review: exhibit code reads only through readers |
 | PAPER-2 | T | unit: output formats, with fonts embedded; values with unit, precision and scatter |
@@ -1934,8 +1975,8 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | PAPER-5 | T | unit: methods tables and BibTeX entries from resolved inputs |
 | PAPER-6 | T | full tier: the demo paper compiles without the data store |
 | PAPER-7 | T | unit: the three checks before building; exhibits from materials not yet accepted are marked |
-| PAPER-8 | T | unit: stale and hand-edited exhibits; numbers with units in the text, apart from those on the allowlist |
-| PAPER-9 | T, D: M5 | integration tier: the release flow, against Zenodo's sandbox; the first release (§12.5) |
+| PAPER-8 | T | unit: stale exhibits, from changed inputs or exhibit code; hand-edited exhibits; numbers with units in the text, apart from those on the allowlist |
+| PAPER-9 | T, D: M5 | unit: nothing is published or tagged before the fresh-machine test has passed; integration tier: the release flow, against Zenodo's sandbox; the first release (§12.5) |
 | PAPER-10 | T | release tier: the archive holds every part listed |
 | PAPER-11 | T | release tier: the fresh-machine test (REPRO-11) |
 | PAPER-12 | T | code check: `CITATION.cff` is valid |
@@ -1945,7 +1986,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | QUAL-4 | T | script: `forge test` runs in the dev image, with the network cut off and no data store; environment tier: the dev image's tools replace none of the image's packages |
 | QUAL-5 | I | review: the commit hook, CI, gates and releases each stop on a failing tier |
 | QUAL-6 | T, I | code checks, including one that every silenced line says why; review: decision records for rules turned off |
-| QUAL-7 | T | code check: the file-size check and gitleaks, each on a planted file |
+| QUAL-7 | T | code check: the file-size, secrets and lab-data checks, each on a planted file |
 | QUAL-8 | I, D: M1 | review: the CI workflows; CI passes the full tier (§12.1) |
 | QUAL-9 | T, I | code check: generated files are up to date; review: the guides |
 | QUAL-10 | T, I | code check: every decision record has its four parts; review: records exist where required |
