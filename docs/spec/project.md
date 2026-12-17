@@ -1,8 +1,8 @@
 # forge-yade — Project specification
 
-- **Status:** draft for the architecture gate (2026-12-17). Once agreed, it's
-  tagged `spec-v1` and changes only as ROAD-3 says. Updated at the end of
-  each milestone (ROAD-1).
+- **Status:** agreed at the architecture gate (`spec-v1`, 2026-12-17); it
+  changes only as ROAD-3 says, and is updated at the end of each milestone
+  (ROAD-1).
 - **Companion:** studies specifications, starting with cellular concrete (not
   started)
 
