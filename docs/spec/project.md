@@ -1315,6 +1315,118 @@ each paper release.
 
 ## 13. Risks & open questions
 
-_TBD: whether YADE runs on Apple silicon, whether results match across
-machines, access to computing power, where data is stored, how actively YADE is
-maintained._
+This section lists what could stop the project, and collects the open
+questions from every section in one place. Both are updated at the end of
+each milestone (ROAD-1). The likelihood and impact ratings are judgment calls,
+revised as evidence comes in.
+
+### 13.1 Risks
+
+The most serious risks come first.
+
+- **RISK-1: CPM may not reproduce cellular concrete** (likelihood medium,
+  impact high). CPM was designed for ordinary concrete. Cellular concrete is
+  highly porous, and its pores collapse progressively under compression. If
+  CPM can't capture that, we need either explicit pores, which take far more
+  particles (§4.3), or a new contact model, possibly in C++ (NG1).
+
+  *Mitigation:* as soon as lab data is available, fit CPM by hand to one lab
+  curve, before building calibration (M4). *We'll know:* from that fit.
+- **RISK-2: Not enough computing power** (likelihood medium; impact high for
+  explicit-pore studies, low for homogenized ones). Explicit-pore runs take
+  hours to days each (§4.3), and calibration multiplies the number of runs.
+
+  *Mitigation:*
+  - every study estimates its computing needs before it runs (ENV-7);
+  - the benchmark at M1 (ENV-8);
+  - homogenized studies come first;
+  - we ask for cluster access early (§4.4).
+
+  *We'll know:* at M1, and when the studies specification sizes its studies.
+- **RISK-3: Lab data is missing, too thin or restricted** (likelihood unknown,
+  impact high for M4). Calibration needs measured results with known test
+  conditions (CAL-1, CAL-3). Restricted data can't go into archives
+  (PAPER-10).
+
+  *Mitigation:* the studies specification establishes which lab data exists
+  and on what terms (§7.8). Published values from the literature are the
+  fallback. *We'll know:* when the studies specification is written.
+- **RISK-4: Results disagree between machines** (likelihood low, impact
+  high). Different CPUs round numbers differently, so runs on different
+  machines diverge (§3.1). R3 assumes the differences stay within the scatter
+  between replicates. If they don't, R3 and G2(b) fail.
+
+  *Mitigation:* M1 checks results across architectures (criterion 4), and
+  every release runs the fresh-machine test (REPRO-11). *We'll know:* at M1.
+- **RISK-5: Several sets of parameter values fit equally well** (likelihood
+  high, impact medium). This is common in DEM calibration, and reviewers may
+  doubt that the chosen values mean anything.
+
+  *Mitigation:* we report how strongly each target depends on each parameter
+  (CAL-8), and use Bayesian calibration if papers need it (§8.4).
+  *We'll know:* at M4.
+- **RISK-6: forge grows beyond what one person can maintain** (likelihood
+  medium, impact medium). It's a full-scope framework built mostly by AI
+  agents, and only one person knows all of it.
+
+  *Mitigation:*
+  - scope limits (EXP-10, ROAD-2);
+  - a person approves every unit of work (AGENT-1);
+  - tests, generated docs and decision records (§10);
+  - standard tools as fallbacks (Snakemake, HDF5, rclone).
+
+  *We'll know:* we check at each milestone.
+- **RISK-7: Data outgrows our storage or Zenodo's limits** (likelihood medium,
+  impact medium). Snapshots and CT scans can be large. By default, a Zenodo
+  record holds at most 50 GB in 100 files.
+
+  *Mitigation:*
+  - measure how much data a run writes, at M1 (§7.8);
+  - set snapshot intervals per study;
+  - HDF5 as the fallback format (DATA-5);
+  - archives hold only what the exhibits need, plus provenance (PAPER-10);
+  - ask Zenodo for more space if needed.
+
+  *We'll know:* at M1 for runs, and from the studies specification for CT
+  scans.
+- **RISK-8: YADE stops being developed, or is dropped from Linux
+  distributions** (likelihood low, impact medium). A small academic team
+  maintains YADE. It had releases in 2025 and 2026, and Debian and Ubuntu
+  package it. Archived images keep published results reproducible (REPRO-2),
+  but new work could get stuck on an old version.
+
+  *Mitigation:* build YADE from a release tag (ENV-1's fallback).
+  *We'll know:* we check at each environment change.
+- **RISK-9: Archives stop working within 10 years** (likelihood low, impact
+  medium). Package snapshot services, container tools or CPU architectures
+  may change.
+
+  *Mitigation:*
+  - images are archived in the standard OCI format, with their source
+    packages (§9.4);
+  - data is kept in plain formats (DATA-5);
+  - every release runs the fresh-machine test (REPRO-11).
+
+  *We'll know:* the 10-year horizon itself is still an open question (§3.7).
+
+**Retired: YADE on Apple silicon.** Verified on 2026-12-16 (ENV-1): the
+Ubuntu 26.04 package runs natively on arm64 and passes YADE's regression
+tests. Other packages, such as PyVista (PAPER-4), still need checking on arm64
+when we first use them.
+
+### 13.2 All open questions
+
+This table collects the open questions from all sections, grouped by who
+answers them and when. The full questions stay in their sections.
+
+| Answered by | When | Questions |
+|---|---|---|
+| Project lead | before M1 | where the Mac's data store lives (§7.8; suggested: `~/data/forge-yade`) |
+| Project lead | before M3 | which cluster (§4.4); where its data store lives and how it's backed up (§7.8) |
+| Project lead | before M5 | Overleaf (§5.3, §9.4); Word (§9.4); required licenses or repositories (§9.4); how long results must stay reproducible (§3.7) |
+| Project lead | any time | the next materials (§1.6); a deadline for the first paper (§12.7) |
+| Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
+| Measurement | at M1 | resuming from checkpoints (§6.5); data per run (§7.8); CI minutes and arm64 (§10.5) |
+| Measurement | at M4 | REPRO-6's defaults (§3.7); samples per parameter (§8.4) |
+| Project lead, with M4's results | at M4 | how to report parameter values when several sets fit (§8.4) |
+| Check | before M5 | license obligations for archived images (§9.4) |
