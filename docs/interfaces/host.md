@@ -1,0 +1,125 @@
+# Host contract: the `forge` script and its containers
+
+- **Between:** the `forge` script on the host → the environment, dev and TeX
+  containers (§5.5)
+- **Requirements:** ARCH-7, ENV-5, ENV-6, ENV-9, ENV-10, DATA-2, REPRO-1,
+  PAPER-9
+- **Version:** none; the script and the code it starts come from the same
+  checkout
+
+The script is POSIX `sh`. On the host it needs only git, a container runtime,
+`uname`, `id` and, on a cluster, the scheduler (ENV-6). It chooses a
+container and the container's access, then hands the command over. It holds
+no other logic (ARCH-7).
+
+## 1. Machine settings: `forge.local.env`
+
+A gitignored file at the repo's root. The script reads it as data and never
+executes it (no `.`, `source` or `eval`).
+
+- **Grammar:** UTF-8 text, one `NAME=value` per line. No spaces around `=`.
+  The value runs to the end of the line and is taken as is: no quotes,
+  escapes or `$` expansion. Empty lines and lines starting with `#` are
+  ignored.
+- **Errors:** any other line, a repeated name, or a name not listed below
+  stops the script, which names the file, the line and the problem.
+
+| Name | Required | Meaning |
+|---|---|---|
+| `FORGE_DATA_STORE` | yes | absolute path of this machine's data store (DATA-2) |
+| `FORGE_INDEX_CACHE` | no | absolute path of a local folder for the run index, when the data store is on a network drive (DATA-8) |
+| `FORGE_RUNTIME` | no | `docker`, `podman` or `apptainer`; by default, the first of `docker` and `podman` found on the PATH |
+| `FORGE_REMOTE_<NAME>` | no | another machine's data store, as `user@host:/absolute/path` (DATA-13) |
+| `FORGE_CLUSTER_*` | no | cluster settings, defined in `cluster.md` at M3 (EXP-9) |
+
+Secrets don't go in this file. The Zenodo token lives in `.secrets.local`
+(gitignored, same grammar, one name: `ZENODO_TOKEN`). The script reads it
+only for `forge release` (PAPER-9).
+
+## 2. Which image, and the environment ID
+
+- `env/images.lock` pins the images (ENV-5). Each line reads
+  `<image> <arch> <repository>@sha256:<digest>`, where `<image>` is
+  `environment`, `dev` or `tex`, and `<arch>` is `amd64` or `arm64`.
+- The machine's architecture comes from `uname -m`: `x86_64` gives `amd64`;
+  `arm64` and `aarch64` give `arm64`. Any other value stops the script.
+- The script starts the image by its full reference, `repository@sha256:…`,
+  never by tag. The runtime checks content against the digest when it
+  pulls, so starting by digest is the check that the right image runs.
+- The **environment ID** is the environment image's `sha256:…` digest for
+  this architecture (ENV-9). It's passed in as `FORGE_ENVIRONMENT_ID`.
+- **Marker files (REPRO-1):** the environment image contains
+  `/etc/forge-yade/environment`, and the dev image adds `/etc/forge-yade/dev`.
+  forge refuses to run without the first, and refuses runs and exhibit
+  builds when the second is there.
+- **Apptainer (ENV-10):** the SIF file is built from
+  `docker://repository@sha256:<digest>` and stored as `<digest>.sif` on
+  shared storage, with the SIF's own SHA-256 next to it. Before submitting,
+  the script checks that checksum. *To verify at M3.*
+
+## 3. Commands, containers and access
+
+Unless the table says otherwise, a command runs in the environment container
+with no network.
+
+| Command | Container | Extra access |
+|---|---|---|
+| `forge test` | dev | none |
+| `forge paper build` | environment, then TeX for the manuscript | the TeX container sees only `papers/<paper>/` |
+| `forge pull`, `forge push` | environment | network; SSH agent; `~/.ssh` read-only (DATA-13) |
+| `forge import` | environment | network (ARCH-8) |
+| `forge release` | environment | network; the token, mounted read-only at `/run/secrets/zenodo_token` (PAPER-9) |
+| `forge submit` | environment writes the job scripts; then `sbatch` runs on the host | none in the container (ENV-10) |
+| any command with `--from-archive <path>` | environment, with images loaded from the archive | the archive instead of the data store, read-only (PAPER-11) |
+
+Host-side steps (§5.5): pulling images (after the runtime's own registry
+login), compiling in the TeX container, `sbatch`, building SIF files, and
+pushing the release tag with the host's git.
+
+## 4. What every container gets
+
+| Aspect | Contract |
+|---|---|
+| Mounts | the repo at `/forge/repo` (also the working directory) and the data store at `/forge/store`. With `FORGE_INDEX_CACHE` set, that folder goes at `/forge/cache`. Nothing else. |
+| User | the host user. Docker: `--user "$(id -u):$(id -g)"`. Podman (rootless): `--userns=keep-id`. Apptainer: the default. |
+| Temporary storage | `HOME=/tmp/home` and `TMPDIR=/tmp`, on a tmpfs (`--tmpfs /tmp`). Apptainer: `--containall`. Nothing written there outlives the container. |
+| Network | cut off: `--network none` on Docker and Podman; `--net --network none` on Apptainer (*to verify per cluster*, §4.4) |
+| Environment variables | the container starts with none from the host (Apptainer: `--cleanenv`). The script then sets exactly the variables below. |
+
+Variables set inside every container:
+
+| Variable | Value |
+|---|---|
+| `FORGE_ENVIRONMENT_ID` | the digest (§2) |
+| `FORGE_ARCH` | `amd64` or `arm64` |
+| `FORGE_DATA_STORE`, `FORGE_INDEX_CACHE` | the paths inside the container (`/forge/store`, `/forge/cache`) |
+| `HOME`, `TMPDIR` | as above |
+| `LANG=C.UTF-8`, `TZ=UTC` | fixed, so the host's locale and time zone can't change how numbers or times are written |
+| `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1` | fixed (REPRO-5, CAL-6); a run that the study allows more threads sets its own |
+| `TERM` | passed from the host, for display only |
+| `SSH_AUTH_SOCK` | only for pull and push. Docker Desktop on macOS needs its own socket, `/run/host-services/ssh-auth.sock`. *To verify.* |
+
+## 5. Exit codes and errors
+
+The script passes the container's exit code through (0 success, 1 failure,
+2 usage error; §5.5). Its own failures (a bad `forge.local.env`, a missing
+digest, a runtime not found) exit with 1 and a message starting `forge:`.
+
+## 6. How it's tested
+
+- **Script tests** (quick tier) run the script against a stand-in runtime on
+  the PATH, which records the arguments it receives. For each command they
+  check the image reference, user, mounts, variables, network flag and exit
+  code (ENV-9, ARCH-8). They also check the parsing of `forge.local.env`,
+  including every error case.
+- **Integration tier:** the same checks with real Docker and Podman on the
+  Mac, and Apptainer on the cluster at M3. Inside the container: no network,
+  only the allowed variables, and files written belong to the host user.
+
+## 7. To verify
+
+1. The SSH agent socket on Docker Desktop for macOS (§4).
+2. Apptainer's `--net --network none` as an unprivileged user, on our
+   cluster (§4.4).
+3. That SIF checksums are stable when the same digest is converted twice;
+   if not, keep the first SIF and treat it as the copy of record (M3).
