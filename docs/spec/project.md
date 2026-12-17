@@ -665,8 +665,45 @@ Run directories and their outputs live outside the repo; §7 decides where.
 
 ### 5.4 What runs where
 
-_TBD (M1, architecture gate): which parts run on the host, in containers, on
-clusters and in CI._
+Only the `forge` script runs on the host; everything else runs in a container
+(ENV-6). The machines are those listed in §4.2.
+
+```mermaid
+flowchart LR
+  subgraph host ["Host: Mac, Linux machine, cluster login node or CI runner"]
+    script["forge script, git"]
+  end
+  env["Environment container: everything forge does"]
+  dev["Dev container: tests and code checks"]
+  tex["TeX container: manuscripts"]
+  nodes["Cluster compute nodes: jobs, in Apptainer"]
+  script -->|image digest, command| env
+  env -->|job-array scripts| script
+  script -->|sbatch| nodes
+  script --> dev
+  script --> tex
+```
+
+| Where | What runs there | What it sees |
+|---|---|---|
+| Host | the `forge` script and git; `sbatch` on a cluster's login node | the repo, the data store, the container runtime |
+| Environment container | everything forge does: planning, runs, analysis, calibration, exhibits, publishing, moving data | the repo and the data store, nothing else of the host |
+| Dev container | tests and code checks (QUAL-4) | the repo, and a temporary data store made by the tests |
+| TeX container | compiling manuscripts (PAPER-7) | the paper's folder |
+| Cluster compute nodes | runs, one per array task, and other heavy work as single jobs (ENV-11), all in Apptainer | the image as a SIF file and the data store, both on shared storage; no network assumed |
+| CI runner | the full test tier; building, testing and publishing images (QUAL-8) | the repo and the registry |
+
+- **ENV-9:** The `forge` script MUST start containers by image digest, not by
+  tag, and pass the digest in as the environment ID (REPRO-7). It MUST mount
+  only the repo and the data store, and run the container as the host user.
+  That way, no file elsewhere on the host can change a result without being
+  recorded, and every file written belongs to the user.
+- **ENV-10:** On a cluster, `forge submit` MUST put the image on shared storage
+  as a SIF file before it submits anything, once per environment, and refuse
+  to submit without it. Compute nodes may have no network (ARCH-8).
+- **ENV-11:** On a cluster's login node, forge MUST NOT run simulations or
+  other heavy work. There it plans, submits, reports status and moves data.
+  Everything else runs as a job, or on another machine after `forge pull`.
 
 ### 5.5 Interfaces
 
