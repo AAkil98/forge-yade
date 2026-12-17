@@ -1490,17 +1490,17 @@ keep the code maintainable as it grows.
 
 ### 10.3 Continuous integration
 
-- **QUAL-8:** CI MUST run the full tier on every push, in the dev image pinned
-  in `env/images.lock` (ENV-5). When an image's definition changes, CI builds
-  candidate images and pushes them by digest. They're pinned only after the
-  environment tier passes (ENV-5). That way, no published image is built on a
-  personal machine.
+- **QUAL-8:** CI MUST run the full tier on every push and every pull request,
+  in the dev image pinned in `env/images.lock` (ENV-5). When an image's
+  definition changes, CI builds candidate images and pushes them by digest.
+  They're pinned only after the environment tier passes (ENV-5). That way, no
+  published image is built on a personal machine.
 
   **Choice:** GitHub Actions, on GitHub's hosted Linux runners. Until CI can
   run on arm64 (§10.5), the Mac runs the arm64 tiers: the full tier before
-  each push to main, and the environment tier on arm64 candidates.
+  each pull request is merged, and the environment tier on arm64 candidates.
 
-### 10.4 Documentation and decisions
+### 10.4 Documentation, decisions and branches
 
 - **QUAL-9:** Documentation is Markdown in `docs/`, read on GitHub. Reference
   documentation MUST be generated from the code so it can't drift:
@@ -1530,6 +1530,11 @@ keep the code maintainable as it grows.
   from Appendix A, or when a test cites an ID that isn't a requirement.
   `forge test` lists the requirements verified by test that no test cites
   yet, and the tests that cite none, so gaps stay visible.
+- **QUAL-12:** `main` MUST change only through pull requests that are
+  squash-merged after the full tier passes and the project lead approves.
+  Each unit has its own short-lived branch. A `pre-push` hook in
+  `tools/hooks/` refuses pushes to `main`; the documented one-time machine
+  setup turns it on (decision 0001).
 
 | Command | What it does |
 |---|---|
@@ -1555,18 +1560,18 @@ against the spec, but MUST NOT change anything. The agent builds forge to this
 spec (code, tests, docs, configs) and operates it on local machines (running
 studies, building exhibits). If a change would contradict the spec, the agent
 first proposes a spec change (ROAD-3). The agent MUST propose before acting,
-finish each unit with the quick tier passing (QUAL-5) and one focused commit,
-and report failures plainly. When working with a person, it pushes to main
-once the person approves. When working alone, it uses a branch and a pull
-request, which a person merges after CI passes. Without the person's explicit
-approval, it MUST NOT set or change targets, tolerances or reference values,
-accept a material, change the environment, or switch a Choice to its fallback.
-It drafts these as decision records instead (QUAL-10). Also without approval,
-it MUST NOT submit cluster jobs, delete data or files it didn't create,
-release a paper, or make anything public. Even with approval, it MUST NOT edit
-exhibits or run outputs by hand, weaken a test or check to make it pass, or
-type a result into a manuscript (PAPER-2). The manuscript's text belongs to
-the authors (NG5); the agent edits it only when asked.
+finish each unit with the quick tier passing (QUAL-5) and one focused pull
+request, and report failures plainly. It works on a branch per unit and opens a
+pull request, which the person merges after CI passes (QUAL-12, decision 0001).
+Without the person's explicit approval, it MUST NOT set or change targets,
+tolerances or reference values, accept a material, change the environment, or
+switch a Choice to its fallback. It drafts these as decision records instead
+(QUAL-10). Also without approval, it MUST NOT submit cluster jobs, delete data
+or files it didn't create, release a paper, or make anything public. Even with
+approval, it MUST NOT edit exhibits or run outputs by hand, weaken a test or
+check to make it pass, or type a result into a manuscript (PAPER-2). The
+manuscript's text belongs to the authors (NG5); the agent edits it only when
+asked.
 
 ## 12. Roadmap
 
@@ -2004,6 +2009,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | QUAL-9 | T, I | code check: generated files are up to date; review: the guides |
 | QUAL-10 | T, I | code check: every decision record has its four parts; review: records exist where required |
 | QUAL-11 | T | the spec checker: every requirement is in this table, and tests cite only requirements |
+| QUAL-12 | T, I | script: the hook refuses pushes to `main`; review: `main`'s history holds only squash merges |
 | AGENT-1 | I | review of the agent's commits and pull requests |
 | ROAD-1 | I | the gate review, with the spec checker's traceability report (QUAL-11) |
 | ROAD-2 | I | the gate review |
