@@ -351,16 +351,28 @@ can break it, so it isn't promised there.
 
 ### 3.4 Statistical agreement (R3)
 
-- **REPRO-6:** Two sets of replicates of the same variation agree on a metric
-  when the difference between their means is at most the larger of:
-  - (a) a relative tolerance, by default 1% of the original mean;
-  - (b) 3 standard errors of the difference between the means.
+- **REPRO-6:** A study reproduces when each of its key metrics passes an
+  equivalence test against the original results. Each study names its key
+  metrics, the ones its conclusions rest on, with a margin for each, before
+  any comparison runs. The default margin is 2% of the original value; any
+  other needs a reason in the config. For each key metric, forge takes the
+  relative difference between the two sets' means in each variation, and
+  averages it over the variations. The metric passes when the 90% confidence
+  interval of that average lies within the margin, on both sides. forge MUST
+  also report each variation's difference with its interval, and flag those
+  that reach beyond the margin. Other metrics are reported, not tested.
 
-  Margin (b) follows the scatter between replicates: noisy metrics get a wider
-  margin, and more replicates make it narrower. A study reproduces when every
-  metric agrees for every variation. A study MAY set other tolerances per
-  metric, recording why. Variations with fewer than 3 replicates are checked
-  against (a) only.
+  An equivalence test puts the burden of proof on agreement: with too few
+  runs, it fails rather than passes. How many runs a study needs follows from
+  its margins and the scatter between replicates. For example, if replicates
+  scatter by 3% (standard deviation over mean), a 2% margin needs about 40
+  runs in each set, counted over all variations, for sets that truly agree to
+  pass four times out of five. `forge plan` MUST warn when a study has fewer
+  runs than its margins need, from the scatter of its runs so far. When a
+  metric fails, `forge compare` says whether the difference was too large or
+  the interval too wide for lack of runs. Since every key metric must pass,
+  testing several needs no correction: the chance of wrongly declaring
+  agreement stays at most 5%.
 
 ### 3.5 Provenance
 
@@ -398,8 +410,9 @@ can break it, so it isn't promised there.
 
 ### 3.7 Open questions
 
-1. The defaults in REPRO-6 (1%, 3 standard errors, at least 3 replicates) are a
-   starting point. Tune them once the first study shows the real scatter.
+1. REPRO-6's default margin of 2% is a starting point. If replicates scatter
+   by 3%, it takes about 40 runs per set. Tune it once the first studies show
+   the real scatter, and what runs cost.
 2. How long must results stay reproducible? The working assumption is 10 years,
    a common institutional requirement. The answer decides the archive formats
    (§9).
@@ -843,7 +856,8 @@ Overrides and sweep axes name a parameter by its dotted path, for example
 ### 6.2 Studies
 
 - **EXP-3:** A study config defines:
-  - a question, a seed and the number of replicates;
+  - a question, a seed, the number of replicates, and the key metrics, with
+    their margins where they aren't the default (REPRO-6);
   - a base configuration: catalog names plus overrides;
   - sweep axes.
 
@@ -866,7 +880,8 @@ Example:
 [study]
 question = "How do strength and stiffness change with density?"
 seed = 20261216
-replicates = 5
+replicates = 14
+key_metrics = ["peak_stress", "elastic_modulus"]   # margins: 2% by default (REPRO-6)
 
 [base]
 specimen = "cube-50mm"              # catalog/specimens/: packing, structure, material
@@ -879,7 +894,8 @@ protocol = "uniaxial-compression"   # catalog/protocols/
 "specimen.material" = ["cc-400-cpm", "cc-600-cpm", "cc-800-cpm"]
 ```
 
-This plans 3 variations × 5 replicates = 15 runs.
+This plans 3 variations × 14 replicates = 42 runs, enough for REPRO-6's
+default margin if replicates scatter by 3% or less.
 
 ### 6.3 Run identity
 
@@ -1102,6 +1118,7 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 | Command | What it does |
 |---|---|
 | `forge results <study>` | computes metrics and statistics (DATA-7) |
+| `forge compare <study> --against <path>` | checks that the study's results agree with another set: an archive's, another machine's or a reference (REPRO-6) |
 | `forge runs <query>` | finds runs (DATA-8) |
 | `forge import <dataset>` | imports a lab dataset (DATA-9) |
 | `forge pull <machine> <study>`, `forge push <machine> <study>` | copy a study's data from or to another machine (DATA-12) |
@@ -1299,8 +1316,9 @@ write the text (NG5).
   - stale: their data or code changed since they were built;
   - edited by hand: their checksum doesn't match their provenance record.
 
-  It SHOULD also flag numbers with units typed into the manuscript, since they
-  may be copied results.
+  It MUST also flag numbers with units typed into the manuscript, since they
+  may be copied results, unless the allowlist in `paper.toml` names them (for
+  example, a test standard's specimen size).
 
 ### 9.3 Releases and archives
 
@@ -1382,12 +1400,13 @@ keep the code maintainable as it grows.
   boundaries matches the stress computed from the contacts. They include the
   R2 check of REPRO-10.
 - **QUAL-3:** Regression tests re-run a few small reference studies, starting
-  with M1's compression test. Every metric MUST agree with its reference
-  values (REPRO-6). Reference values are each metric's mean, standard error
-  and number of replicates. They are small enough to live in `tests/`; the
-  runs behind them stay out of git (DATA-1). Updating reference values MUST be
-  its own commit, with a decision record explaining why results changed
-  (QUAL-10).
+  with M1's compression test. Their key metrics MUST agree with their
+  reference values (REPRO-6). Reference values are each key metric's mean,
+  standard error and number of replicates, per variation. They are small
+  enough to live in `tests/`; the runs behind them stay out of git (DATA-1).
+  Reference studies use specimens small enough that the runs their margins
+  need fit in the full tier's time. Updating reference values MUST be its own
+  commit, with a decision record explaining why results changed (QUAL-10).
 - **QUAL-4:** Tests run in a dev image, built on top of the environment image
   by its digest, with the test and code-check tools in their own Python
   virtual environment. That virtual environment sees the image's packages and
@@ -1398,14 +1417,16 @@ keep the code maintainable as it grows.
   full tiers MUST NOT need the network or an existing data store: everything
   they use is in `tests/` or created by the test.
 - **QUAL-5:** Tests run in tiers, so the frequent ones stay fast (table below).
-  A failing tier MUST block its step: a commit, a new image or a release. When
-  the full tier fails on main, fixing it SHOULD come before any new work.
+  A failing tier MUST block its step: a commit, a new image, a milestone gate
+  or a release. When the full tier fails on main, fixing it SHOULD come before
+  any new work.
 
 | Tier | When | What runs | Command |
 |---|---|---|---|
 | Quick | before each commit | code checks (§10.2), unit and script tests, in under a minute | `forge test --quick` |
 | Full | on every push, in CI | all tests, in under 15 minutes on CI | `forge test` |
-| Environment | before a new image is published | YADE's own tests (`yade --test`) in the new image, the full tier on both architectures, the benchmark (ENV-8) | in the image build |
+| Environment | before a candidate image is pinned (ENV-5) | YADE's own tests (`yade --test`) in the new image, the full tier on both architectures, the benchmark (ENV-8) | in the image build |
+| Integration | at each milestone gate, and before each release | the `forge` script with each real container runtime we use: pulling images, user, mounts and network (ENV-9); compiling through the TeX container; the release flow against Zenodo's sandbox (PAPER-9) | `forge test --integration` |
 | Release | before each paper release | the fresh-machine test (REPRO-11) | before `forge release` uploads (PAPER-9) |
 
 ### 10.2 Code checks
@@ -1468,8 +1489,9 @@ keep the code maintainable as it grows.
 
 | Command | What it does |
 |---|---|
-| `forge test --quick` | code checks and unit tests (QUAL-5) |
-| `forge test` | all tests (QUAL-5) |
+| `forge test --quick` | code checks, unit and script tests (QUAL-5) |
+| `forge test` | the full tier (QUAL-5) |
+| `forge test --integration` | tests with real container runtimes, the network and Zenodo's sandbox (QUAL-5) |
 
 ### 10.5 Open questions
 
@@ -1519,11 +1541,15 @@ yet; M1 will show how fast work goes.
 
 The cellular-concrete studies specification is written alongside M1–M3.
 
-- **ROAD-1:** A milestone is done when all its pass criteria pass, checked by
-  tests wherever possible, and the gate review finds every requirement
-  verified by inspection (Appendix A) met. Finishing a milestone MUST include
-  updating this spec: answered open questions become requirements or are
-  removed, and changed Choices get decision records (QUAL-10).
+- **ROAD-1:** A milestone is done when:
+  - all its pass criteria pass, checked by tests wherever possible;
+  - every requirement verified by test (Appendix A) whose code exists has a
+    passing test that cites it (QUAL-11);
+  - the gate review finds every requirement verified by inspection met.
+
+  Finishing a milestone MUST include updating this spec: answered open
+  questions become requirements or are removed, and changed Choices get
+  decision records (QUAL-10).
 - **ROAD-2:** Work the current milestone doesn't need SHOULD wait, unless it
   fixes a bug.
 
@@ -1543,25 +1569,30 @@ M1 builds:
   (ARCH-4);
 - run IDs, provenance and the Mac's data store (EXP-6, REPRO-7, DATA-2);
 - one result with its scatter, and a demo paper with one figure and one value,
-  which later papers start from (DATA-7, PAPER-2, PAPER-6);
+  which later papers start from (DATA-7, PAPER-1, PAPER-2, PAPER-6);
+- exhibit provenance, `forge paper check` and `forge compare` (REPRO-8,
+  PAPER-8, REPRO-6);
 - the quick and full test tiers in CI (QUAL-1 to QUAL-8), with this study as
-  the first regression reference (QUAL-3).
+  the first regression reference (QUAL-3). QUAL-2's resume test comes at M2,
+  with checkpoints.
 
 The material uses CPM values from the literature, with their sources, and is
 marked uncalibrated.
 
 M1 passes when:
 
-1. On the Mac, starting from a fresh clone, `forge run` and
-   `forge paper build` turn the study's config files into a PDF with the
-   figure and the value. No step is manual.
+1. On the Mac, starting from a fresh clone after the documented one-time
+   machine setup, `forge run` and `forge paper build` turn the study's config
+   files into a PDF with the figure and the value. No other step is manual.
 2. `forge paper check` passes, and the figure's provenance names its runs,
    commit and environment (REPRO-8, PAPER-8).
 3. CI passes the full tier, including the R2 check (QUAL-8, REPRO-10).
-4. The same study, run on amd64, agrees with the Mac's results (REPRO-6).
-   This is the first check of R3 across architectures.
+4. The same study, run on amd64, passes `forge compare` against the Mac's
+   results, with as many runs as its margins need (REPRO-6). This is the
+   first check of R3 across architectures.
 5. The following are measured and written into this spec:
-   - whether resuming from a checkpoint repeats bit for bit (§6.5);
+   - whether resuming from a checkpoint repeats bit for bit, tried with a
+     throwaway script (§6.5);
    - how much data a run writes (§7.8);
    - how many CI minutes each push takes, and whether arm64 runners are
      available (§10.5);
@@ -1574,13 +1605,14 @@ M2 builds:
 - sweeps and variations (EXP-3);
 - paired seeds (REPRO-3);
 - the packing store (EXP-8);
-- the local runner (EXP-6, EXP-7, EXP-9 to EXP-12);
+- the local runner (EXP-6, EXP-7, EXP-9 to EXP-12), with QUAL-2's resume
+  test;
 - `forge status` and `forge runs` (DATA-8);
 - generated reference documentation (QUAL-9).
 
 M2 passes when:
 
-1. The density sweep of §6.2 (15 runs) runs with `forge run --jobs N`.
+1. The density sweep of §6.2 (42 runs) runs with `forge run --jobs N`.
    Running it again runs nothing. Interrupting it and running it again
    resumes from checkpoints (EXP-12).
 2. A run that blows up, or reaches its step limit, ends as failed and is kept
@@ -1588,6 +1620,10 @@ M2 passes when:
 3. A second material, defined only in `catalog/materials/`, runs the M1 study
    with no change to `src/` (G5's first criterion, CONCEPT-2). It joins the
    regression tests (QUAL-3).
+4. CPM, fitted by hand to a published compression curve of cellular
+   concrete, is compared with it. Whether it follows the curve after the
+   peak, where the pores collapse, is written into this spec, and RISK-1 is
+   re-rated (§13.1).
 
 ### 12.3 M3: Clusters and data
 
@@ -1601,7 +1637,7 @@ M3 builds:
 M3 passes when:
 
 1. The density sweep runs on the cluster with `forge submit`, and its results
-   agree with the Mac's (EXP-9, ENV-10, REPRO-6).
+   pass `forge compare` against the Mac's (EXP-9, ENV-10, REPRO-6).
 2. Exhibits built on the Mac from runs pulled from the cluster pass
    `forge paper check` (DATA-12, PAPER-8).
 3. A run stopped by the scheduler resumes from its checkpoint (EXP-12).
@@ -1626,7 +1662,7 @@ M4 passes when:
 4. Fitting the calibration's runs again gives the same material (CAL-6).
 5. The following are written into this spec:
    - whether about 10 samples per parameter are enough (§8.4);
-   - REPRO-6's defaults, tuned to the scatter observed (§3.7).
+   - REPRO-6's default margin, tuned to the scatter observed (§3.7).
 
 ### 12.5 M5: The first paper
 
@@ -1651,12 +1687,12 @@ each paper release.
 
 | Goal | Passes when |
 |---|---|
-| G1 Full scope | `forge paper check` passes (PAPER-8): no exhibit was edited by hand and no number was typed in. Every exhibit's provenance leads back to config files (REPRO-8). |
+| G1 Full scope | `forge paper check` passes (PAPER-8): no exhibit was edited by hand, and every number with a unit in the manuscript comes from a value macro or is on the paper's allowlist. Every exhibit's provenance leads back to config files (REPRO-8). |
 | G2(a) Rebuild | the fresh-machine test rebuilds every exhibit from the archive, on a laptop (REPRO-11 step 3, PAPER-11) |
 | G2(b) Re-run | the fresh-machine test re-runs at least one study, and the results agree (REPRO-11 step 4) |
 | G3 Ready to publish | every figure, table and value has a provenance record naming its runs, code version and environment (REPRO-8) |
 | G4 Defensible | every study in the paper names complete calibration, validation and sensitivity studies (CAL-12), and the paper reports their results and the validated range (CAL-9) |
-| G5 Material-independent | First criterion: M2's second material stays in the regression tests. Second criterion: when a second contact model is added, the change touches no packing, protocol or metric code (ARCH-4). |
+| G5 Material-independent | First criterion: M2's second material stays in the regression tests. Second criterion: not applicable until a second contact model exists; then, adding it touched no packing, protocol or metric code (ARCH-4). |
 
 ### 12.7 Open questions
 
@@ -1683,10 +1719,11 @@ The most serious risks come first.
   CPM can't capture that, we need either explicit pores, which take far more
   particles (§4.3), or a new contact model, possibly in C++ (NG1).
 
-  *Mitigation:* as soon as lab data is available, fit CPM by hand to one lab
-  curve, before building calibration (M4). If CPM can't follow the curve, plan
-  a new contact model for cellular concrete (SCOPE-2).
-  *We'll know:* from that fit.
+  *Mitigation:* at M2, fit CPM by hand to a published compression curve of
+  cellular concrete (§12.2), long before calibration is built (M4), and again
+  to our own lab data when it arrives. If CPM can't follow the curve after
+  the peak, plan a new contact model for cellular concrete (SCOPE-2).
+  *We'll know:* at M2, from that fit.
 - **RISK-2: Not enough computing power** (likelihood medium; impact high for
   explicit-pore studies, low for homogenized ones). Explicit-pore runs take
   hours to days each (§4.3), and calibration multiplies the number of runs.
@@ -1708,11 +1745,13 @@ The most serious risks come first.
   fallback. *We'll know:* when the studies specification is written.
 - **RISK-4: Results disagree between machines** (likelihood low, impact
   high). Different CPUs round numbers differently, so runs on different
-  machines diverge (§3.1). R3 assumes the differences stay within the scatter
-  between replicates. If they don't, R3 and G2(b) fail.
+  machines diverge (§3.1). R3 assumes this shifts no key metric by more than
+  its margin (REPRO-6). If it does, R3 and G2(b) fail.
 
   *Mitigation:* M1 checks results across architectures (criterion 4), and
-  every release runs the fresh-machine test (REPRO-11). *We'll know:* at M1.
+  every release runs the fresh-machine test (REPRO-11). *We'll know:* at M1
+  for a small specimen; for larger studies, when each is first re-run on
+  another machine (M3, and each release).
 - **RISK-5: Several sets of parameter values fit equally well** (likelihood
   high, impact medium). This is common in DEM calibration, and reviewers may
   doubt that the chosen values mean anything.
@@ -1744,7 +1783,17 @@ The most serious risks come first.
 
   *We'll know:* at M1 for runs, and from the studies specification for CT
   scans.
-- **RISK-8: YADE stops being developed, or is dropped from Linux
+- **RISK-8: Showing R3 takes too many runs** (likelihood medium, impact
+  medium). An equivalence test needs enough runs to pass (REPRO-6). If
+  replicates scatter by 3%, a 2% margin takes about 40 runs per set. That's
+  cheap for small specimens, but may cost too much for explicit-pore studies,
+  whose runs take hours to days (§4.3).
+
+  *Mitigation:* each study sets its margins, with reasons (REPRO-6); the
+  default margin is tuned at M4 (§3.7); the fresh-machine test can re-run the
+  cheapest study (REPRO-11). *We'll know:* at M1, from the scatter of the
+  compression study.
+- **RISK-9: YADE stops being developed, or is dropped from Linux
   distributions** (likelihood low, impact medium). A small academic team
   maintains YADE. It had releases in 2025 and 2026, and Debian and Ubuntu
   package it. Archived images keep published results reproducible (REPRO-2),
@@ -1752,7 +1801,7 @@ The most serious risks come first.
 
   *Mitigation:* build YADE from a release tag (ENV-1's fallback).
   *We'll know:* we check at each environment change.
-- **RISK-9: Archives stop working within 10 years** (likelihood low, impact
+- **RISK-10: Archives stop working within 10 years** (likelihood low, impact
   medium). Package snapshot services, container tools or CPU architectures
   may change.
 
@@ -1782,7 +1831,7 @@ answers them and when. The full questions stay in their sections.
 | Project lead | any time | the next materials (§1.6); a deadline for the first paper (§12.7) |
 | Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
 | Measurement | at M1 | resuming from checkpoints (§6.5); data per run (§7.8); CI minutes and arm64 (§10.5) |
-| Measurement | at M4 | REPRO-6's defaults (§3.7); samples per parameter (§8.4) |
+| Measurement | at M4 | REPRO-6's default margin (§3.7); samples per parameter (§8.4) |
 | Project lead, with M4's results | at M4 | how to report parameter values when several sets fit (§8.4) |
 | Check | before M5 | license obligations for archived images (§9.4) |
 
@@ -1813,7 +1862,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | REPRO-3 | T | unit: seeds follow from the study seed and the replicate, the same in every variation |
 | REPRO-4 | T | simulation: the R2 check (REPRO-10), whose checksums leave out logs and checkpoints; code check: `sim/` never turns on YADE's packing cache, sets `realPeriod` or reads the clock; script: the network is cut off (ENV-9) |
 | REPRO-5 | T | unit: runs use one thread unless the study says otherwise, and record their thread count |
-| REPRO-6 | T, A | unit: the agreement rule, on made-up replicates; analysis: the defaults, tuned at M4 (§3.7) |
+| REPRO-6 | T, A | unit: the equivalence test, its report per variation and the warning about too few runs, on made-up replicates; analysis: the default margin, tuned at M4 (§3.7) |
 | REPRO-7 | T | simulation: a run's provenance record validates against its schema |
 | REPRO-8 | T | unit: an exhibit's provenance names what it was built from, by ID and checksum |
 | REPRO-9 | T | unit: building an exhibit from a run with uncommitted changes fails; what counts as uncommitted, on a test repo |
@@ -1826,8 +1875,8 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | ENV-5 | T | script: the `forge` script pulls images by the digests in `env/images.lock`, and never builds an image from a definition; code check: `env/images.lock` pins every image for both architectures |
 | ENV-6 | T | script: the `forge` script runs with a PATH holding only git, the container runtime and POSIX tools |
 | ENV-7 | T | unit: `forge check` refuses a study without its expected computing needs; results record the actual ones |
-| ENV-8 | T, D: M1 | environment tier: the benchmark on CI; by hand on the Mac (§12.1), then on the cluster (M3) |
-| ENV-9 | T | script: each command's image digest, user, environment variables, mounts and network |
+| ENV-8 | A, D: M1 | analysis: the benchmark's results for each class of machine, written into §4.3 and redone when the environment changes; the benchmark on the Mac (§12.1), then on the cluster (M3) |
+| ENV-9 | T | script: each command's image digest, user, environment variables, mounts and network; integration tier: the same with each real runtime |
 | ENV-10 | T, D: M3 | script: `forge submit` refuses without a SIF file; the density sweep on the cluster (§12.3) |
 | ENV-11 | T | unit: on a login node, forge refuses everything except planning, submitting, status and moving data |
 | ARCH-1 | T | code check: import rules; unit tests run with YADE blocked |
@@ -1885,8 +1934,8 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | PAPER-5 | T | unit: methods tables and BibTeX entries from resolved inputs |
 | PAPER-6 | T | full tier: the demo paper compiles without the data store |
 | PAPER-7 | T | unit: the three checks before building; exhibits from materials not yet accepted are marked |
-| PAPER-8 | T | unit: stale and hand-edited exhibits; numbers with units in the text |
-| PAPER-9 | T, D: M5 | the release flow, against Zenodo's sandbox; the first release (§12.5) |
+| PAPER-8 | T | unit: stale and hand-edited exhibits; numbers with units in the text, apart from those on the allowlist |
+| PAPER-9 | T, D: M5 | integration tier: the release flow, against Zenodo's sandbox; the first release (§12.5) |
 | PAPER-10 | T | release tier: the archive holds every part listed |
 | PAPER-11 | T | release tier: the fresh-machine test (REPRO-11) |
 | PAPER-12 | T | code check: `CITATION.cff` is valid |
@@ -1894,7 +1943,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | QUAL-2 | T | simulation: a test finds a simulation test for every contact model, protocol and recorder |
 | QUAL-3 | T, I | regression tier; review: each change of reference values has a decision record |
 | QUAL-4 | T | script: `forge test` runs in the dev image, with the network cut off and no data store; environment tier: the dev image's tools replace none of the image's packages |
-| QUAL-5 | I | review: the commit hook, CI and releases each stop on a failing tier |
+| QUAL-5 | I | review: the commit hook, CI, gates and releases each stop on a failing tier |
 | QUAL-6 | T, I | code checks, including one that every silenced line says why; review: decision records for rules turned off |
 | QUAL-7 | T | code check: the file-size check and gitleaks, each on a planted file |
 | QUAL-8 | I, D: M1 | review: the CI workflows; CI passes the full tier (§12.1) |
@@ -1902,5 +1951,5 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | QUAL-10 | T, I | code check: every decision record has its four parts; review: records exist where required |
 | QUAL-11 | T | the spec checker: every requirement is in this table, and tests cite only requirements |
 | AGENT-1 | I | review of the agent's commits and pull requests |
-| ROAD-1 | I | the gate review |
+| ROAD-1 | I | the gate review, with the spec checker's traceability report (QUAL-11) |
 | ROAD-2 | I | the gate review |
