@@ -1,0 +1,124 @@
+# Run-directory contract: claims, completion and retries
+
+- **Between:** `orchestration/` (launchers) → `sim/` (inside YADE) →
+  `analysis/`, `store/` (§5.5)
+- **Requirements:** ARCH-2, ARCH-11, DATA-3, DATA-4, EXP-6, EXP-7, EXP-8,
+  EXP-10, EXP-11, EXP-12, REPRO-4, REPRO-7
+- **Version:** run and packing directories carry a format version in their
+  provenance record (`"format": "run-directory/1"`). Readers refuse versions
+  they don't know, and forge keeps reading every earlier one (ARCH-11).
+
+A run directory is `<store>/runs/<run-id>/`, where `<run-id>` is the run ID
+in lowercase hex SHA-256 (EXP-6, DATA-6). Packing directories,
+`<store>/packings/<packing-id>/`, follow the same contract; their output is
+`packing.npz`. Several launchers may share one data store: processes on one
+machine, or jobs on a cluster's shared storage. The contract keeps them from
+running the same run twice and from leaving half-written directories that
+look complete. It needs no state outside the directories (EXP-10).
+
+## 1. Contents
+
+```text
+runs/<run-id>/
+├── .claim/            # present only while a launcher holds the run (§3)
+├── inputs.json        # resolved inputs, identity and execution parts (EXP-5, EXP-6)
+├── series.csv         # outputs (REPRO-4)
+├── snapshots/<step>.npz
+├── log.txt
+├── checkpoint/        # present only until the run completes (EXP-12)
+├── failure.json       # present only if the last attempt failed (§5)
+├── attempts/<n>/      # earlier failed attempts, kept until `forge clean` (§5)
+└── provenance.json    # written last: its presence means complete (§2)
+```
+
+The run's **outputs** are every file it writes apart from `provenance.json`,
+`log.txt`, `checkpoint/`, `failure.json`, `attempts/` and `.claim/`
+(REPRO-4).
+
+## 2. States, read from the directory alone
+
+| State | What the directory holds |
+|---|---|
+| absent | no directory |
+| running | a live claim (§3) |
+| interrupted | no live claim, no `provenance.json`, no `failure.json`: the launcher stopped (crash, job time limit) |
+| failed | `failure.json` and no `provenance.json` (EXP-11) |
+| complete | `provenance.json`, whose output checksums match the files |
+
+*Stale* isn't stored. `forge plan` derives it by comparing the run's code
+fingerprint with the current one (EXP-7).
+
+Every reader (results, exhibits, the run index, `forge pull` and
+`forge push`) MUST treat a directory without `provenance.json` as not there.
+Only complete directories are copied between data stores (DATA-3).
+
+## 3. Claims
+
+- A launcher **claims** a run by creating `.claim/` with `mkdir`, which
+  succeeds for exactly one caller, on local disks and on NFS. If `mkdir`
+  fails, someone else holds the run, and the launcher moves on.
+- Inside the claim, `owner.json` records the host, process ID, SLURM job
+  and array task (if any), and the time of the claim.
+- While the run goes on, the launcher touches `.claim/heartbeat` every 60 s.
+- A claim whose heartbeat is older than 15 minutes is **abandoned**. Age is
+  measured against a file the checking launcher touches in the same folder,
+  so both times come from the same file system, not from two machines'
+  clocks.
+- To take over an abandoned claim, a launcher renames `.claim/` to
+  `.claim-broken-<time>/`. Rename is atomic, so only one launcher wins. It
+  then claims the run as usual. Broken claims are deleted when the run
+  completes.
+
+## 4. Completion, in this order
+
+1. The launcher writes `inputs.json` right after claiming. Planning itself
+   (`forge plan`) writes nothing.
+2. YADE runs and writes outputs and `log.txt`. Checkpoints go in
+   `checkpoint/` (EXP-12).
+3. YADE exits successfully. The launcher checks that the protocol's outputs
+   are all there, and computes their checksums.
+4. The launcher writes `provenance.json` (REPRO-7) **atomically**: it writes
+   to `provenance.json.tmp-<random>` in the same folder, flushes it to disk,
+   then renames it. From that rename on, the run is complete.
+5. It deletes `checkpoint/` and any broken claims, then `.claim/` (DATA-4).
+
+After step 4, nothing in the directory changes except the removals in
+step 5 (DATA-3). A crash between steps 4 and 5 leaves leftovers that the
+next launcher removes. Every other file is written in step 2 or earlier.
+
+## 5. Failure, interruption and retries
+
+- **Failure** (EXP-11): a step limit, non-finite values, or an error. The
+  launcher writes `failure.json` atomically: the reason, the step, the
+  times, and the same machine and code fields as a provenance record. It
+  keeps every file and releases the claim. A failed run is re-run only on
+  request (`forge run --retry-failed`).
+- **Retry:** after claiming, the launcher moves everything except `.claim/`
+  and `attempts/` into `attempts/<n>/`, then runs from scratch. Attempts
+  stay until `forge clean` (DATA-4). The run's provenance counts them.
+- **Interruption:** the next launcher that finds the claim abandoned takes
+  it over (§3) and resumes from the last checkpoint. The provenance marks
+  the run as resumed (EXP-12). Without a checkpoint, the attempt is moved
+  to `attempts/` and the run starts over.
+
+## 6. How it's tested
+
+- **Unit tests** (quick tier) cover the states of §2 on directories made up
+  for the tests. They also cover:
+  - two launchers racing for one claim, with exactly one winning;
+  - an abandoned claim taken over by exactly one of two launchers;
+  - a crash simulated after each step of §4: the run is never complete
+    without its outputs, and is never redone once complete;
+  - retries keeping their attempts;
+  - readers ignoring directories that aren't complete.
+- **Simulation test:** a run killed mid-way and resumed (QUAL-2, M2).
+- **Integration tier at M3:** the same races and crashes on the cluster's
+  shared storage.
+
+## 7. To verify
+
+1. That `mkdir` and `rename` are atomic on the cluster's shared storage (NFS
+   or Lustre), and that touching a file there takes the server's time, not
+   the client's (M3).
+2. The heartbeat and abandonment intervals (60 s, 15 min), once real job
+   lengths and storage latency are known (M3).
