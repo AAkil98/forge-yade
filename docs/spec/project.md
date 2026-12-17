@@ -1,7 +1,8 @@
 # forge-yade — Project specification
 
-- **Status:** complete draft (2026-12-17); updated at the end of each
-  milestone (ROAD-1)
+- **Status:** draft for the architecture gate (2026-12-17). Once agreed, it's
+  tagged `spec-v1` and changes only as ROAD-3 says. Updated at the end of
+  each milestone (ROAD-1).
 - **Companion:** studies specifications, starting with cellular concrete (not
   started)
 
@@ -776,16 +777,16 @@ is an interface:
 | Interface | Between | Contract | Version |
 |---|---|---|---|
 | Commands | people and agents → `cli.py` | command reference, generated (QUAL-9); exit codes: 0 success, 1 failure, 2 usage error | none: same commit |
-| Host and containers | `forge` script → environment, dev and TeX containers | ENV-9, and `docs/interfaces/host.md` | none: same checkout |
+| Host and containers | `forge` script → environment, dev and TeX containers | ENV-9, and `docs/interfaces/host.md`, written at M1 before the script: each runtime's flags (such as `--userns=keep-id` on Podman, `--containall --cleanenv` on Apptainer); HOME and TMPDIR on temporary storage; the allowed environment variables; how the script checks that the runtime started the right image; the grammar of `forge.local.env` (DATA-2) | none: same checkout |
 | Configs and catalog | people → `config/` | schemas (EXP-1) | none: in git with the code |
-| Run and packing directories | `orchestration/` → `sim/` → `analysis/`, `store/` | schemas; tables in the data dictionary (DATA-5) | versioned; old versions stay readable |
+| Run and packing directories | `orchestration/` → `sim/` → `analysis/`, `store/` | schemas; tables in the data dictionary (DATA-5); `docs/interfaces/run-directory.md`, at M1: how a launcher claims a run, so no other launcher runs it at the same time; how a run is marked complete in one atomic step; how a failed run is retried with its logs kept (EXP-11) | versioned; old versions stay readable |
 | Provenance records | `provenance/` → every reader, archives | schema (REPRO-7, REPRO-8) | versioned; old versions stay readable |
 | Results | `analysis/` → `calibration/`, `exhibits/` | schemas; data dictionary | versioned; rebuilt when old (DATA-7) |
 | Lab datasets | people and import scripts → `store/` | schema of the metadata file (DATA-9, DATA-12) | versioned, since many live outside git |
 | Exhibits and manuscripts | `exhibits.py` → LaTeX | file and macro names; if one is missing, the manuscript fails to compile | none: same commit |
-| Clusters | `orchestration/` → `sbatch` on the host → compute nodes | job-array scripts and SIF files (EXP-9, ENV-10); `docs/interfaces/cluster.md`, at M3 | scripts: same commit; SLURM and Apptainer: the cluster's |
+| Clusters | `orchestration/` → `sbatch` on the host → compute nodes | job-array scripts and SIF files (EXP-9, ENV-10); `docs/interfaces/cluster.md`, at M3: jobs run a snapshot of the repo taken at submit, so later edits can't reach them; arrays split and chained to fit the cluster's limits (MaxArraySize); single jobs for other heavy work (ENV-11); SSH access from the container, or rsync run on the host (DATA-13) | scripts: same commit; SLURM and Apptainer: the cluster's |
 | Other data stores | `store/` ↔ another machine | rsync over SSH; checksums verify every copy (DATA-13) | the data's own (ARCH-11) |
-| Archives | `publishing/` → reviewers | `docs/interfaces/archive.md`, at M5 (PAPER-10) | versioned manifest; read by the code inside the archive |
+| Archives | `publishing/` → reviewers | `docs/interfaces/archive.md`, at M5 (PAPER-10): the manifest; whether the archive holds the TeX image, publishable lab data, and the repo as a git bundle; the reference laptop for the fresh-machine test, and which study it re-runs (REPRO-11) | versioned manifest; read by the code inside the archive |
 | YADE and packages | environment → all code | pinned by the environment (ENV-1) | changes only with the environment (ENV-4) |
 | GitHub | repo ↔ CI and registry | `.github/workflows/`; images by digest (ENV-9) | GitHub's |
 | Zenodo | `publishing/` ↔ Zenodo's API | Zenodo's API, tested on its sandbox, at M5 | Zenodo's |
@@ -841,6 +842,8 @@ logic (ARCH-7).
 
 1. Will co-authors edit papers outside git, for example in Overleaf? If so,
    each paper may need its own repo, and `papers/` would hold only links (§9).
+   One more reason: a paper's archive holds the repo (PAPER-10), and with it
+   the drafts of every other paper in `papers/`.
 
 ## 6. Defining and running experiments
 
@@ -1515,7 +1518,9 @@ keep the code maintainable as it grows.
   - a Choice in this spec switches to its fallback (for example, the runner
     to Snakemake, EXP-10);
   - reference values change (QUAL-3);
-  - a code-check rule is turned off or a file is excluded (QUAL-6).
+  - a code-check rule is turned off or a file is excluded (QUAL-6);
+  - a requirement, its verification method or an interface of the agreed
+    spec changes (ROAD-3).
 
   Records aren't edited once accepted; a later record replaces an earlier
   one. When a record changes this spec, the spec cites it.
@@ -1549,7 +1554,7 @@ Helper agents MAY do read-only work, such as searching or checking a change
 against the spec, but MUST NOT change anything. The agent builds forge to this
 spec (code, tests, docs, configs) and operates it on local machines (running
 studies, building exhibits). If a change would contradict the spec, the agent
-first proposes a change to the spec. The agent MUST propose before acting,
+first proposes a spec change (ROAD-3). The agent MUST propose before acting,
 finish each unit with the quick tier passing (QUAL-5) and one focused commit,
 and report failures plainly. When working with a person, it pushes to main
 once the person approves. When working alone, it uses a branch and a pull
@@ -1591,6 +1596,12 @@ The cellular-concrete studies specification is written alongside M1–M3.
   decision records (QUAL-10).
 - **ROAD-2:** Work the current milestone doesn't need SHOULD wait, unless it
   fixes a bug.
+- **ROAD-3:** The spec agreed at the architecture gate is tagged `spec-v1`.
+  From then on, a change to a requirement, its verification method or an
+  interface MUST come with a decision record (QUAL-10) that the project lead
+  approves, and the spec cites the record. Changes in wording that don't
+  change the meaning need no record. Each milestone's update (ROAD-1) is
+  tagged `spec-v2`, `spec-v3` and so on.
 
 ### 12.1 M1: One compression test, end to end
 
@@ -1602,8 +1613,8 @@ M1 builds:
 - the repo's `CLAUDE.md` (AGENT-1);
 - the environment, dev and TeX images for both architectures (ENV-1, ENV-3,
   QUAL-4, PAPER-7);
-- the `forge` entry script (ARCH-7, ENV-9) and the schemas of M1's formats
-  (ARCH-10, EXP-1);
+- the host and run-directory contracts (§5.5), then the `forge` entry script
+  (ARCH-7, ENV-9) and the schemas of M1's formats (ARCH-10, EXP-1);
 - CPM, one packing method, and uniaxial compression with its recorders
   (ARCH-4);
 - run IDs, provenance and the Mac's data store (EXP-6, REPRO-7, DATA-2);
@@ -1668,6 +1679,7 @@ M2 passes when:
 
 M3 builds:
 
+- the cluster contract (§5.5);
 - SLURM job arrays with Apptainer (EXP-9);
 - data stores with `forge pull` and `forge push` (DATA-2, DATA-13);
 - backups (DATA-14);
@@ -1708,6 +1720,7 @@ M4 passes when:
 
 M5 builds:
 
+- the archive contract (§5.5);
 - journal styles (PAPER-3);
 - methods tables (PAPER-5);
 - renderings, if the paper needs them (PAPER-4);
@@ -1994,3 +2007,4 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | AGENT-1 | I | review of the agent's commits and pull requests |
 | ROAD-1 | I | the gate review, with the spec checker's traceability report (QUAL-11) |
 | ROAD-2 | I | the gate review |
+| ROAD-3 | T, I | code check: after the last spec tag, each commit that changes the spec adds or names a decision record, or says it's editorial; review: the records were approved |
