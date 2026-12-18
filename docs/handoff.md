@@ -21,9 +21,7 @@ history is the session log.
     counts; whether to remove the 3 GB spike image
     `forge-yade-spike:ubuntu26.04`;
   - around 2027-01-17, when the first candidates turn 30 days old: one more
-    dry-run report, then a one-line PR so the weekly run deletes;
-  - whether to copy this session's three cross-project lessons to the
-    knowledge base (in the closing message; nothing copied yet)
+    dry-run report, then a one-line PR so the weekly run deletes
 - **Next:**
   1. Podman, postponed by the lead from this unit: check that
      `podman machine list` shows the VM, then `podman machine start` and
@@ -71,6 +69,10 @@ history is the session log.
   in the container's command. Worth doing at the next environment change:
   put `/forge/repo/src` on the image's `PYTHONPATH`, then drop the `sh -c`
   wrapper (decision 0007).
+- **Copied to the knowledge base**, with the lead's approval (decision
+  0004): Docker's `--tmpfs` noexec default, `--mount` vs `-v`, and a
+  pytest recipe for testing POSIX sh scripts (its commits 6110ca4,
+  6afe392, 7b2d708).
 - **For the gate review (ARCH-7, by inspection):** the script is 183 lines,
   about half of them reading `forge.local.env` and checking the lock.
 - **Leftovers on the Mac:** the spike image (above); local builds
