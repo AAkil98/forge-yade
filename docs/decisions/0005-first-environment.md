@@ -3,7 +3,7 @@
 - **Status:** accepted (merging this record is the approval)
 - **Date:** 2026-12-18
 - **Changes:** pins the first environment (ENV-4, ENV-5); amends QUAL-8's
-  Choice, §10.5 and §13 (ROAD-3)
+  Choice, §10.5 and §13; adds ENV-12 (ROAD-3)
 
 ## Context
 
@@ -45,6 +45,18 @@ also the first on GitHub's arm64 runners, which §10.5 asked about.
   both architectures.
 - §10.5's question is answered and removed, along with its row in §13.
 
+## Decision 3: which images the registry keeps (ENV-12)
+
+- An image whose digest has ever been pinned in `env/images.lock` on
+  `main` is never deleted. Studies keep their environment (ENV-4), and their
+  runs record its ID, so every pinned environment must stay pullable.
+- Candidates that were never pinned are deleted after 30 days, unless an
+  open pull request pins them. Every change to an image's definition pushes
+  new candidates, and most are never pinned.
+- A scheduled workflow does the deleting, and logs each deletion. Its first
+  runs only list what they would delete, until the project lead has seen
+  the list. Until it exists, nothing is deleted.
+
 ## Alternatives considered
 
 - **Wait for the full tier and the benchmark before pinning:** keeps the
@@ -52,11 +64,17 @@ also the first on GitHub's arm64 runners, which §10.5 asked about.
 - **Keep the Mac's arm64 tiers as well as CI:** a second check on real
   Apple hardware, but it would run by hand, on one machine, and leave no
   record in CI.
+- **Never delete candidates:** public packages cost nothing to store, and
+  nothing is ever lost. But most versions in the registry would be dead
+  candidates, which makes the pinned ones harder to find and check.
 
 ## Consequences
 
 - Runs can start: every run records its environment ID (ENV-9).
-- Any change to `env/` now produces candidates that differ from the pins.
-  Pinning them needs a new record.
+- A rebuild from the same definition gives new digests: file times, apt's
+  logs and Python's compiled files differ. Only the pinned images are the
+  environment, which is why machines pull and never build (ENV-5).
+- Any change to an image's definition produces candidates that differ from
+  the pins. Pinning them needs a new record.
 - The Mac stays the arm64 machine for the integration tier (Docker Desktop
   and Podman, §10.1). CI doesn't cover that.

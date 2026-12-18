@@ -769,6 +769,10 @@ flowchart LR
 - **ENV-11:** On a cluster's login node, forge MUST NOT run simulations or
   other heavy work. There it plans, submits, reports status and moves data.
   Everything else runs as a job, or on another machine after `forge pull`.
+- **ENV-12:** An image whose digest has ever been pinned in `env/images.lock`
+  on `main` MUST NOT be deleted from the registry (ENV-5). Candidates that
+  were never pinned are deleted after 30 days, unless an open pull request
+  pins them (decision 0005).
 
 ### 5.5 Interfaces
 
@@ -1945,6 +1949,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | ENV-9 | T | script: each command's image digest, user, environment variables, mounts and network; integration tier: the same with each real runtime |
 | ENV-10 | T, D: M3 | script: `forge submit` refuses without a SIF file; the density sweep on the cluster (§12.3) |
 | ENV-11 | T | unit: on a login node, forge refuses everything except planning, submitting, status and moving data |
+| ENV-12 | T | script: the pruning keeps every digest ever pinned on `main` or pinned in an open pull request, and deletes only unpinned candidates older than 30 days |
 | ARCH-1 | T | code check: import rules; unit tests run with YADE blocked |
 | ARCH-2 | T | simulation: after a run, nothing outside its run directory has changed |
 | ARCH-3 | I | review: no constant in `sim/` that should be an input |
