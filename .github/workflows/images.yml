@@ -5,11 +5,13 @@
 name: images
 
 on:
+  # Only the files that define the images: a change to images.lock or a
+  # README builds nothing, so no unpinned candidates pile up (ENV-12).
   pull_request:
-    paths: ["env/**", ".github/workflows/images.yml"]
+    paths: ["env/environment/**", "env/dev/**", ".github/workflows/images.yml"]
   push:
     branches: [main]
-    paths: ["env/**", ".github/workflows/images.yml"]
+    paths: ["env/environment/**", "env/dev/**", ".github/workflows/images.yml"]
   workflow_dispatch:
 
 permissions: {}

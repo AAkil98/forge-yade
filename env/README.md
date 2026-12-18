@@ -10,6 +10,19 @@ builds and publishes them (QUAL-8).
 | dev | `dev/Dockerfile` | the environment image, plus the test and code-check tools (QUAL-4): pytest, Ruff, mypy, import-linter, ShellCheck, gitleaks |
 | TeX | none: upstream `texlive/texlive`, pinned by digest | TeX Live, for manuscripts (PAPER-7) |
 
+## `images.lock`
+
+The images forge uses, one line per image and architecture:
+`<image> <arch> <repository>@sha256:<digest>`, where `<image>` is
+`environment`, `dev` or `tex` and `<arch>` is `amd64` or `arm64` (the host
+contract, `docs/interfaces/host.md` §2). The environment digest is the
+environment ID (ENV-9).
+
+Pins change only in a commit with a decision record (ENV-4, ENV-5), after
+the `images` workflow has built the candidates and passed the environment
+tier on both architectures. Its run summary gives the lines to paste. The
+first pins are decision 0005's.
+
 ## What pins the environment
 
 - **The base image**, by digest (`FROM ubuntu:26.04@sha256:…`).
