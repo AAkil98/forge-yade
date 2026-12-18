@@ -1498,9 +1498,8 @@ keep the code maintainable as it grows.
   They're pinned only after the environment tier passes (ENV-5). That way, no
   published image is built on a personal machine.
 
-  **Choice:** GitHub Actions, on GitHub's hosted Linux runners. Until CI can
-  run on arm64 (§10.5), the Mac runs the arm64 tiers: the full tier before
-  each pull request is merged, and the environment tier on arm64 candidates.
+  **Choice:** GitHub Actions, on GitHub's hosted Linux runners, which build
+  and test natively on amd64 and arm64 (decision 0005).
 
 ### 10.4 Documentation, decisions and branches
 
@@ -1546,12 +1545,8 @@ keep the code maintainable as it grows.
 
 ### 10.5 Open questions
 
-1. CI on a public repo: according to GitHub's docs, its standard hosted
-   runners, arm64 included, are free for public repos. At M1, we confirm that
-   arm64 runners build and test our images, and measure how long each push
-   takes. If they fall short, the fallback is a self-hosted runner on one of
-   our machines. It would only run tests: published images are still built
-   on GitHub's runners (QUAL-8).
+None at present. Whether CI could run on arm64 was answered at M1 (decision
+0005).
 
 ## 11. Agent setup
 
@@ -1901,7 +1896,7 @@ answers them and when. The full questions stay in their sections.
 | Project lead | before M5 | Overleaf (§5.6, §9.4); Word (§9.4); required licenses or repositories (§9.4); how long results must stay reproducible (§3.7) |
 | Project lead | any time | the next materials (§1.6); a deadline for the first paper (§12.7) |
 | Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
-| Measurement | at M1 | resuming from checkpoints (§6.5); data per run (§7.8); CI minutes and arm64 (§10.5) |
+| Measurement | at M1 | resuming from checkpoints (§6.5); data per run (§7.8) |
 | Measurement | at M4 | REPRO-6's default margin (§3.7); samples per parameter (§8.4) |
 | Project lead, with M4's results | at M4 | how to report parameter values when several sets fit (§8.4); what R3 means for a calibration (§8.4) |
 | Check | before M5 | license obligations for archived images (§9.4) |

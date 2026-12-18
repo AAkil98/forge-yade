@@ -1,0 +1,6 @@
+environment amd64 ghcr.io/aakil98/forge-yade-environment@sha256:96f34fb6be5b8cf683581786d43f0021e11faaafcdf6d05d28329ff552b6acb7
+environment arm64 ghcr.io/aakil98/forge-yade-environment@sha256:09e02f6286b0ef6ea5e90145268b73a23c67ca7ef6481d4d882666c5dfc439ed
+dev amd64 ghcr.io/aakil98/forge-yade-dev@sha256:7150cd589780aae7a4428d30aec20fb70568af9aefeca91bbd4e0fad1a6396b6
+dev arm64 ghcr.io/aakil98/forge-yade-dev@sha256:ee769c19e0306660e47a740692278cb59a6a9539846ceb7816288af3e5bf2ef5
+tex amd64 docker.io/texlive/texlive@sha256:eb82a407cb4a8bb92ac4fcb3b60fd965f2f35f81bb26f6a2a0d0b866fe5685dc
+tex arm64 docker.io/texlive/texlive@sha256:7ba3cc5269503d71fcb1e859c99239b2b66f6fd13fd9a1bf16eea60413778a9c
