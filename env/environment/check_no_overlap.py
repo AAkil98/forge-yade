@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Fail the image build if a locked package shadows one that Ubuntu installed.
 
 forge's locked packages live in their own folder on PYTHONPATH (ENV-1), which

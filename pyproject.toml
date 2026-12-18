@@ -1,0 +1,34 @@
+# Configuration of the code checks (QUAL-6). Every rule is on; the rules
+# turned off below are listed, with their reasons, in decision 0006.
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+# The spec checker runs on the host's Python, not in the image (CLAUDE.md).
+per-file-target-version = { "tools/check_spec.py" = "py39" }
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "D203",   # contradicts D211: no blank line before a class docstring
+  "D213",   # contradicts D212: the summary starts on the first line
+  "COM812", # conflicts with the formatter
+  "ISC001", # conflicts with the formatter
+  "T201",   # command-line tools print their output
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"] # pytest checks with assert statements
+
+[tool.ruff.lint.flake8-copyright]
+notice-rgx = "SPDX-License-Identifier: MIT"
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+files = ["tools/check_spec.py", "env/environment/check_no_overlap.py", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "-p", "no:cacheprovider"]
+markers = ["req(*ids): the requirements this test checks (QUAL-11)"]
