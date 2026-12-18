@@ -2,9 +2,9 @@
 # tools. Tests run here; study runs and exhibit builds never do (REPRO-1).
 # Build context: env/ (so the build can reuse environment/check_no_overlap.py).
 
-# The environment image, by digest in CI (ghcr.io/...@sha256:...). Locally,
-# a tag of an image built from env/environment.
-ARG ENVIRONMENT
+# The environment image. CI always passes its digest (ghcr.io/...@sha256:...);
+# the default is the local tag that env/README.md's build command gives it.
+ARG ENVIRONMENT=forge-yade-environment:dev
 FROM ${ENVIRONMENT}
 
 ARG TARGETARCH
