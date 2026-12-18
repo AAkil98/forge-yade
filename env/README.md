@@ -23,6 +23,20 @@ the `images` workflow has built the candidates and passed the environment
 tier on both architectures. Its run summary gives the lines to paste. The
 first pins are decision 0005's.
 
+Found while pinning them (2026-12-18):
+
+- **A rebuild gives new digests**, even from the same definition, unless
+  every layer comes from cache. The Actions cache is per branch: a branch
+  reads its own and `main`'s. So a new branch's first run, or one that
+  starts before `main`'s run has saved its cache, builds from scratch and
+  gets new digests. Pin the digests of the run that passed, never "the
+  same image again".
+- **One version can carry several `candidate-` tags.** When a cached build
+  gives a digest that's already in the registry, GHCR adds the new tag to
+  the existing version. The pruning rule ("every tag starts with
+  `candidate-`") handles that; a pinned version stays pinned whatever its
+  tags.
+
 ## What pins the environment
 
 - **The base image**, by digest (`FROM ubuntu:26.04@sha256:…`).
@@ -111,6 +125,10 @@ Found while writing the first environment (2026-12-17, Ubuntu 26.04, apt
   PYTHONPATH=/opt/forge/site:/opt/forge/tools/lib/python3.14/site-packages \
     yade -n -x <script>
   ```
+- **pytest loads a plugin from Ubuntu:** `python3-typeguard`, installed for
+  YADE, registers itself with pytest (`plugins: typeguard-…` in pytest's
+  header). It does nothing unless asked, but it's an image package that
+  changes how tests run: suspect it first if tests behave oddly.
 
 When the environment image changes, regenerate `dev/environment.txt` from
 it, then `dev/requirements.lock`:
