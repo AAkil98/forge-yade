@@ -7,6 +7,8 @@ builds and publishes them (QUAL-8).
 | Image | Definition | Holds |
 |---|---|---|
 | environment | `environment/Dockerfile` | Ubuntu 26.04, YADE and every dependency of runs and exhibit builds (ENV-1); no forge code (ENV-2) |
+| dev | `dev/Dockerfile` | the environment image, plus the test and code-check tools (QUAL-4): pytest, Ruff, mypy, import-linter, ShellCheck, gitleaks |
+| TeX | none: upstream `texlive/texlive`, pinned by digest | TeX Live, for manuscripts (PAPER-7) |
 
 ## What pins the environment
 
@@ -71,6 +73,66 @@ Found while writing the first environment (2026-12-17, Ubuntu 26.04, apt
    - When `SNAPSHOT` changes, update `ubuntu.txt` from `apt-cache policy` in
      the new image, and regenerate the lock.
 
+## The dev image
+
+- **Base:** the environment image, passed as the `ENVIRONMENT` build
+  argument: its digest reference in CI, a local tag on a Mac. The build
+  context is `env/`, so the build reuses `environment/check_no_overlap.py`.
+- **Python tools** live in a virtual environment at `/opt/forge/tools`,
+  which sees the image's packages (QUAL-4). `dev/requirements.lock` is
+  resolved against `dev/environment.txt`, which lists every Python package
+  of the environment image, and leaves them all out. The build fails if a
+  tool would replace one of them.
+- **ShellCheck** comes from the environment's snapshot. **gitleaks** is the
+  upstream release, checked against the SHA-256 that its release published:
+  Ubuntu's is from 2023. Upstream publishes no build attestation, so the
+  checksums only pin what was downloaded on 2026-12-18.
+- **Tests that use YADE** run with pytest started *inside* YADE, not as
+  plain `pytest`. YADE's Python package lives in an architecture-specific
+  folder (`/usr/lib/<triplet>/yade-double/py`) that only the `yade` launcher
+  puts on the path, and the launcher uses the system Python, which doesn't
+  see the tools. What works, where `<script>` calls `pytest.main()` and
+  exits with its result, so a failing test exits with 1:
+
+  ```sh
+  PYTHONPATH=/opt/forge/site:/opt/forge/tools/lib/python3.14/site-packages \
+    yade -n -x <script>
+  ```
+
+When the environment image changes, regenerate `dev/environment.txt` from
+it, then `dev/requirements.lock`:
+
+```sh
+docker run --rm --network none <environment image> python3 -I -c '
+import os, sys
+sys.path[:0] = os.environ["PYTHONPATH"].split(":")
+from importlib.metadata import distributions
+seen = {}
+for d in distributions():
+    seen.setdefault(d.metadata["Name"].lower().replace("_", "-"), d.version)
+for n in sorted(seen): print(f"{n}=={seen[n]}")'
+```
+
+Its output replaces the lines of `dev/environment.txt` below the header.
+Then:
+
+```sh
+docker run --rm -v "$PWD/env/dev":/work -w /work python:3.14-slim sh -c '
+  pip install -q uv && uv pip compile requirements.in -c environment.txt \
+    $(grep -v "^#" environment.txt | sed "s/==.*//; s/^/--no-emit-package /") \
+    --universal --python-version 3.14 --generate-hashes --no-header -q \
+    -o requirements.lock'
+```
+
+## The TeX image
+
+Upstream `texlive/texlive:latest`: the full scheme, TeX Live 2026 (`tlmgr`
+revision 80687), about 2.8 GB, for amd64 and arm64. Upstream only keeps
+dated tags for past TeX Live years, so the digest alone pins it; the
+digests go in `images.lock`. Checked on 2026-12-18: a test document using
+amsmath, booktabs, siunitx, graphicx and hyperref compiles with `latexmk`,
+with the network cut and as the host user.
+
 ## Regenerating the lock file
 
 Edit `environment/requirements.in` (or `ubuntu.txt`), then run, from the
@@ -91,4 +153,6 @@ For development only; published images come from CI (QUAL-8):
 
 ```sh
 docker build --platform linux/arm64 -t forge-yade-environment:dev env/environment
+docker build --platform linux/arm64 --build-arg ENVIRONMENT=forge-yade-environment:dev \
+  -f env/dev/Dockerfile -t forge-yade-dev:dev env
 ```
