@@ -1,0 +1,4 @@
+# Versions of Python packages that Ubuntu's snapshot already installs (for
+# YADE), which requirements.lock must respect and must not contain. Update
+# them when SNAPSHOT changes: `apt-cache policy python3-<name>` in the image.
+typing-extensions==4.15.0
