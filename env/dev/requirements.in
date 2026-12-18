@@ -1,0 +1,6 @@
+# Test and code-check tools for the dev image (QUAL-4, QUAL-6).
+# Regenerate requirements.lock with the command in env/README.md.
+pytest
+ruff
+mypy
+import-linter
