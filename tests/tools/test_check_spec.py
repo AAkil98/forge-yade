@@ -1,17 +1,13 @@
 # SPDX-License-Identifier: MIT
 """Tests of the spec checker, tools/check_spec.py (QUAL-11)."""
 
-import importlib.util
-import sys
-from pathlib import Path
 from typing import TYPE_CHECKING
 
+import check_spec
 import pytest
 
 if TYPE_CHECKING:
-    from types import ModuleType
-
-CHECKER = Path(__file__).parents[2] / "tools" / "check_spec.py"
+    from pathlib import Path
 
 GOOD_SPEC = """\
 # Spec
@@ -48,17 +44,6 @@ _TBD: later_
 """
 
 
-def load_checker() -> ModuleType:
-    """Import tools/check_spec.py, which isn't in a package."""
-    spec = importlib.util.spec_from_file_location("check_spec", CHECKER)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["check_spec"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
 def run(tmp_path: Path, spec_text: str, tests: dict[str, str] | None = None) -> int:
     """Check a spec written to a temporary folder; return the exit status."""
     spec = tmp_path / "spec.md"
@@ -67,10 +52,7 @@ def run(tmp_path: Path, spec_text: str, tests: dict[str, str] | None = None) -> 
     test_dir.mkdir()
     for name, text in (tests or {}).items():
         (test_dir / name).write_text(text, encoding="utf-8")
-    status: int = load_checker().check(
-        spec, 80, {"RISK"}, [test_dir], show_report=False
-    )
-    return status
+    return check_spec.check(spec, 80, {"RISK"}, [test_dir], show_report=False)
 
 
 @pytest.mark.req("QUAL-11")

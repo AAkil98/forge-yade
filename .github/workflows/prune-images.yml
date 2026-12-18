@@ -1,0 +1,91 @@
+# Delete image candidates that were never pinned, after 30 days (ENV-12,
+# decision 0005). Scheduled runs and pull requests only report, until the
+# project lead approves deleting; a manual run deletes when asked to. Every
+# run first checks, on a throwaway version, that it can delete.
+name: prune-images
+
+on:
+  pull_request:
+    paths: ["tools/prune_images.py", ".github/workflows/prune-images.yml"]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays, 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: "Delete old unpinned candidates (otherwise only report)"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: prune-images
+  cancel-in-progress: false
+
+env:
+  OWNER: AAkil98
+  REGISTRY_OWNER: aakil98
+
+jobs:
+  prune:
+    # Pull requests from forks get no token that can push or delete.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read
+    steps:
+      # Every branch's whole history: the keep list reads origin/main's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # A throwaway version for the self-test: one tiny file, never a
+      # candidate, deleted by the next step.
+      - name: Push a self-test version
+        id: selftest
+        env:
+          TAG: ghcr.io/${{ env.REGISTRY_OWNER }}/forge-yade-dev:prune-selftest-${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -eu
+          dir=$(mktemp -d)
+          echo "$RUN_ID" > "$dir/selftest.txt"
+          printf 'FROM scratch\nCOPY selftest.txt /\n' > "$dir/Dockerfile"
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --tag "$TAG" --push "$dir"
+          digest=$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest.Digest}}' | tr -d '"')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Prune
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SELF_TEST_DIGEST: ${{ steps.selftest.outputs.digest }}
+          DELETE: ${{ github.event_name == 'workflow_dispatch' && inputs.delete }}
+        run: |
+          set -eu
+          set --
+          if [ "$DELETE" = "true" ]; then set -- --delete; fi
+          status=0
+          python3 -I tools/prune_images.py \
+            --owner "$OWNER" --repo "$GITHUB_REPOSITORY" \
+            --packages forge-yade-environment forge-yade-dev \
+            --main-ref origin/main \
+            --self-test "$SELF_TEST_DIGEST" --self-test-package forge-yade-dev \
+            "$@" > report.md || status=$?
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          cat report.md
+          exit "$status"
