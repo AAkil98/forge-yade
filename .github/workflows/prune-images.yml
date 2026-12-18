@@ -2,6 +2,11 @@
 # decision 0005). Scheduled runs and pull requests only report, until the
 # project lead approves deleting; a manual run deletes when asked to. Every
 # run first checks, on a throwaway version, that it can delete.
+#
+# Pull requests run it because GitHub only offers manual runs of workflows
+# already on the default branch: a change to it is tested before merging.
+# The Prune step saves the tool's status before copying its report, since
+# the default shell has no pipefail: `tool | tee` would hide a failure.
 name: prune-images
 
 on:
