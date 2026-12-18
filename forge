@@ -1,0 +1,183 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# The forge entry script (ARCH-7, ENV-9). It chooses a container and that
+# container's access, then hands the command over to the Python package.
+# Its contract is docs/interfaces/host.md; all other logic lives in the
+# package. POSIX sh: macOS ships bash 3.2 (QUAL-6).
+set -eu
+
+die() {
+  echo "forge: $*" >&2
+  exit 1
+}
+
+repo=$(cd -P -- "$(dirname -- "$0")" && pwd -P)
+command_name=${1-}
+
+# Machine settings: read as data, never executed (host.md §1, DATA-2).
+settings=$repo/forge.local.env
+data_store=
+index_cache=
+runtime=
+seen=' '
+if [ -f "$settings" ]; then
+  n=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    case $line in
+      '' | '#'*) continue ;;
+      *=*) ;;
+      *) die "$settings:$n: expected NAME=value" ;;
+    esac
+    name=${line%%=*}
+    value=${line#*=}
+    case $name in
+      *[[:blank:]]) die "$settings:$n: no spaces around '='" ;;
+    esac
+    case $value in
+      [[:blank:]]*) die "$settings:$n: no spaces around '='" ;;
+    esac
+    case $name in
+      FORGE_DATA_STORE | FORGE_INDEX_CACHE)
+        case $value in
+          /*) ;;
+          *) die "$settings:$n: $name must be an absolute path" ;;
+        esac
+        ;;
+      FORGE_RUNTIME)
+        case $value in
+          docker | podman | apptainer) ;;
+          *) die "$settings:$n: FORGE_RUNTIME must be docker, podman or apptainer" ;;
+        esac
+        ;;
+      FORGE_REMOTE_?* | FORGE_CLUSTER_?*)
+        case ${name#FORGE_*_} in
+          *[!ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*)
+            die "$settings:$n: unknown name $name" ;;
+        esac
+        # FORGE_CLUSTER_* values get their form in cluster.md (M3).
+        case $name in
+          FORGE_REMOTE_*)
+            case $value in
+              ?*@?*:/*) ;;
+              *) die "$settings:$n: $name must be user@host:/absolute/path" ;;
+            esac
+            ;;
+        esac
+        ;;
+      *) die "$settings:$n: unknown name $name" ;;
+    esac
+    case $seen in
+      *" $name "*) die "$settings:$n: $name is set twice" ;;
+    esac
+    seen="$seen$name "
+    case $name in
+      FORGE_DATA_STORE) data_store=$value ;;
+      FORGE_INDEX_CACHE) index_cache=$value ;;
+      FORGE_RUNTIME) runtime=$value ;;
+    esac
+  done <"$settings"
+fi
+
+# The container runtime: the one set, or the first of docker and podman.
+if [ -z "$runtime" ]; then
+  for candidate in docker podman; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+      runtime=$candidate
+      break
+    fi
+  done
+  [ -n "$runtime" ] || die "no container runtime: install docker or podman, or set FORGE_RUNTIME"
+elif [ "$runtime" = apptainer ]; then
+  die "apptainer isn't supported yet: it comes with the cluster contract (M3)"
+else
+  command -v "$runtime" >/dev/null 2>&1 || die "$runtime isn't on the PATH"
+fi
+
+# The image for this architecture, by digest (host.md §2, ENV-5).
+machine=$(uname -m)
+case $machine in
+  x86_64) arch=amd64 ;;
+  arm64 | aarch64) arch=arm64 ;;
+  *) die "unsupported architecture: $machine" ;;
+esac
+
+lock=$repo/env/images.lock
+[ -f "$lock" ] || die "$lock is missing"
+
+# Sets $ref to the pinned reference of image $1, and $digest to its digest.
+pinned() {
+  ref=
+  while read -r image image_arch reference _; do
+    if [ "$image" = "$1" ] && [ "$image_arch" = "$arch" ]; then
+      [ -z "$ref" ] || die "$lock pins the $1 image for $arch twice"
+      ref=$reference
+    fi
+  done <"$lock"
+  [ -n "$ref" ] || die "$lock pins no $1 image for $arch"
+  digest=${ref##*@}
+  hex=${digest#sha256:}
+  case $ref in
+    ?*@sha256:*) ;;
+    *) die "$lock: the $1 image for $arch isn't pinned by digest: $ref" ;;
+  esac
+  case $hex in
+    *[!0123456789abcdef]*) die "$lock: bad digest for the $1 image for $arch: $digest" ;;
+  esac
+  [ "${#hex}" -eq 64 ] || die "$lock: bad digest for the $1 image for $arch: $digest"
+}
+
+pinned environment
+environment_id=$digest
+
+# Which container, and whether it sees the data store (host.md §3).
+if [ "$command_name" = test ]; then
+  pinned dev
+  with_store=no
+else
+  with_store=yes
+  if [ -z "$data_store" ]; then
+    [ -f "$settings" ] || die "$settings is missing; it must set FORGE_DATA_STORE (docs/interfaces/host.md)"
+    die "$settings must set FORGE_DATA_STORE"
+  fi
+  [ -d "$data_store" ] || die "FORGE_DATA_STORE isn't a folder: $data_store"
+  if [ -n "$index_cache" ]; then
+    [ -d "$index_cache" ] || die "FORGE_INDEX_CACHE isn't a folder: $index_cache"
+  fi
+fi
+
+# The command run in the container (host.md §4, decision 0007): the repo's
+# package, in front of the image's own PYTHONPATH.
+# shellcheck disable=SC2016 # expanded by the container's shell, not this one
+inner='PYTHONPATH="/forge/repo/src${PYTHONPATH:+:$PYTHONPATH}" exec python3 -P -m forge_yade "$@"'
+
+# Options are added in front of the image reference and the command; their
+# order doesn't matter to the runtime.
+set -- "$ref" sh -c "$inner" forge "$@"
+
+if [ "$with_store" = yes ]; then
+  set -- --mount "type=bind,source=$data_store,target=/forge/store" \
+    -e FORGE_DATA_STORE=/forge/store "$@"
+  if [ -n "$index_cache" ]; then
+    set -- --mount "type=bind,source=$index_cache,target=/forge/cache" \
+      -e FORGE_INDEX_CACHE=/forge/cache "$@"
+  fi
+fi
+
+case $runtime in
+  docker) set -- --user "$(id -u):$(id -g)" "$@" ;;
+  podman) set -- --userns=keep-id "$@" ;;
+esac
+
+if [ -t 0 ] && [ -t 1 ]; then
+  set -- -it "$@"
+fi
+
+exec "$runtime" run --rm --network none \
+  --mount "type=bind,source=$repo,target=/forge/repo" -w /forge/repo \
+  --tmpfs /tmp:exec -e HOME=/tmp -e TMPDIR=/tmp \
+  -e FORGE_ENVIRONMENT_ID="$environment_id" -e FORGE_ARCH="$arch" \
+  -e LANG=C.UTF-8 -e TZ=UTC \
+  -e OMP_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 \
+  -e TERM \
+  "$@"

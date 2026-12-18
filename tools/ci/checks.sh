@@ -15,7 +15,7 @@ mypy
 pytest
 
 echo "== shell"
-shellcheck tools/hooks/pre-push tools/ci/*.sh tests/script/*.sh
+shellcheck forge tools/hooks/pre-push tools/ci/*.sh tests/script/*.sh
 for test in tests/script/*.sh; do
   sh "$test"
 done
