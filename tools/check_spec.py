@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Check a Markdown project specification for consistency.
 
 Usage: check_spec.py SPEC.md [--max-width 80] [--exempt RISK ...]
@@ -43,6 +44,7 @@ import argparse
 import re
 import sys
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 
 START = re.compile(r"^(?:- )?\*\*([A-Z][A-Z0-9]*-\d+)\b")
@@ -70,29 +72,30 @@ def prose_lines(lines: list[str]) -> list[tuple[int, str]]:
 
 def requirements(lines: list[tuple[int, str]]) -> list[tuple[str, int, str]]:
     """Return (ID, line number, full text) for every requirement."""
-    found: list[list] = []
-    current: list | None = None
+    found: list[tuple[str, int, list[str]]] = []
+    parts: list[str] | None = None
     after_blank = False
     for number, line in lines:
         match = START.match(line)
         if match:
-            current = [match.group(1), number, line]
-            found.append(current)
+            parts = [line]
+            found.append((match.group(1), number, parts))
             after_blank = False
-        elif current is not None:
+        elif parts is not None:
             if not line.strip():
                 after_blank = True
                 continue
             indented = line.startswith((" ", "\t"))
             if ENDS_REQUIREMENT.match(line) or (after_blank and not indented):
-                current = None
+                parts = None
             else:
-                current[2] += " " + line.strip()
+                parts.append(line.strip())
             after_blank = False
-    return [(rid, number, text) for rid, number, text in found]
+    return [(rid, number, " ".join(parts)) for rid, number, parts in found]
 
 
 def cells(line: str) -> list[str]:
+    """Return the stripped cells of a Markdown table row."""
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
 
@@ -146,122 +149,199 @@ def citations(paths: list[Path]) -> tuple[dict[str, set[str]], list[str]]:
     return cited, located
 
 
-def check(
-    path: Path,
-    max_width: int,
-    exempt: set[str],
-    tests: list[Path] | None,
-    show_report: bool,
-) -> int:
-    lines = prose_lines(path.read_text(encoding="utf-8").splitlines())
-    errors: list[str] = []
-    warnings: list[str] = []
+@dataclass
+class Findings:
+    """Errors and warnings about one spec file, in the order found."""
 
-    def report(bucket: list[str], number: int, message: str) -> None:
-        bucket.append(f"{path}:{number}: {message}")
+    path: Path
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
-    reqs = requirements(lines)
+    def error(self, number: int, message: str) -> None:
+        """Record an error at a line of the spec."""
+        self.errors.append(f"{self.path}:{number}: {message}")
+
+    def warning(self, number: int, message: str) -> None:
+        """Record a warning at a line of the spec."""
+        self.warnings.append(f"{self.path}:{number}: {message}")
+
+
+def check_definitions(
+    reqs: list[tuple[str, int, str]], exempt: set[str], found: Findings
+) -> tuple[dict[str, int], dict[str, list[int]]]:
+    """Check for repeated IDs and missing keywords.
+
+    Return where each ID is first defined, and the numbers seen per prefix.
+    """
     first_seen: dict[str, int] = {}
     numbers: dict[str, list[int]] = defaultdict(list)
     for rid, number, text in reqs:
         prefix, n = rid.rsplit("-", 1)
         numbers[prefix].append(int(n))
         if rid in first_seen:
-            report(
-                errors, number, f"{rid} is already defined on line {first_seen[rid]}"
-            )
+            found.error(number, f"{rid} is already defined on line {first_seen[rid]}")
         else:
             first_seen[rid] = number
         if prefix not in exempt and not KEYWORD.search(text):
-            report(errors, number, f"{rid} has no MUST, SHOULD or MAY")
+            found.error(number, f"{rid} has no MUST, SHOULD or MAY")
+    return first_seen, numbers
 
+
+def check_lines(
+    lines: list[tuple[int, str]],
+    first_seen: dict[str, int],
+    numbers: dict[str, list[int]],
+    max_width: int,
+    found: Findings,
+) -> None:
+    """Check references, section links, line widths and TBD markers."""
     headings = {m.group(1) for _, line in lines if (m := HEADING.match(line))}
     for number, line in lines:
         for m in ID_REF.finditer(line):
             rid = f"{m.group(1)}-{m.group(2)}"
             if m.group(1) in numbers and rid not in first_seen:
-                report(errors, number, f"{rid} is referenced but never defined")
+                found.error(number, f"{rid} is referenced but never defined")
         for m in SECTION_REF.finditer(line):
             if m.group(1) not in headings:
-                report(errors, number, f"§{m.group(1)} has no matching heading")
+                found.error(number, f"§{m.group(1)} has no matching heading")
         if len(line) > max_width and not line.startswith("|") and "://" not in line:
-            report(errors, number, f"line is {len(line)} characters (max {max_width})")
+            found.error(number, f"line is {len(line)} characters (max {max_width})")
         if line.startswith("_TBD"):
-            report(warnings, number, "section still TBD")
+            found.warning(number, "section still TBD")
 
+
+def check_numbering(numbers: dict[str, list[int]], found: Findings) -> None:
+    """Warn about numbers out of order or missing within each prefix."""
     for prefix, seen in numbers.items():
         if seen != sorted(seen):
-            warnings.append(f"{path}: {prefix} numbers are out of order: {seen}")
+            found.warnings.append(
+                f"{found.path}: {prefix} numbers are out of order: {seen}"
+            )
         missing = sorted(set(range(1, max(seen) + 1)) - set(seen))
         if missing:
-            warnings.append(f"{path}: {prefix} numbers missing: {missing}")
+            found.warnings.append(f"{found.path}: {prefix} numbers missing: {missing}")
 
-    counted = [rid for rid, _, _ in reqs if rid.rsplit("-", 1)[0] not in exempt]
-    required = set(counted)
 
+def check_row(
+    row: tuple[int, list[str], list[str], list[str]],
+    required: set[str],
+    methods_of: dict[str, list[str]],
+    found: Findings,
+) -> None:
+    """Check one verification row, and record its requirements' methods."""
+    number, ids, methods, cells_ = row
+    if any(not cell for cell in cells_):
+        found.error(number, "verification row has an empty cell")
+    for rid in ids:
+        if not ID_ONLY.match(rid) or rid not in required:
+            found.error(
+                number, f"{rid!r} in the verification table is not a requirement"
+            )
+        elif rid in methods_of:
+            found.error(number, f"{rid} is listed twice in the verification table")
+        else:
+            methods_of[rid] = methods
+    for method in methods:
+        if not METHOD.match(method):
+            found.error(number, f"unknown verification method {method!r}")
+
+
+def check_verification(
+    lines: list[tuple[int, str]],
+    reqs: list[tuple[str, int, str]],
+    required: set[str],
+    found: Findings,
+) -> tuple[dict[str, list[str]], bool]:
+    """Check the verification table, if the spec has one.
+
+    Return each requirement's methods, and whether the table exists.
+    """
     methods_of: dict[str, list[str]] = {}
     rows = verification_rows(lines)
-    for number, ids, methods, row in rows:
-        if any(not cell for cell in row):
-            report(errors, number, "verification row has an empty cell")
-        for rid in ids:
-            if not ID_ONLY.match(rid) or rid not in required:
-                report(
-                    errors,
-                    number,
-                    f"{rid!r} in the verification table is not a requirement",
-                )
-            elif rid in methods_of:
-                report(
-                    errors, number, f"{rid} is listed twice in the verification table"
-                )
-            else:
-                methods_of[rid] = methods
-        for method in methods:
-            if not METHOD.match(method):
-                report(errors, number, f"unknown verification method {method!r}")
+    for row in rows:
+        check_row(row, required, methods_of, found)
     if rows:
         for rid, number, _ in reqs:
             if rid in required and rid not in methods_of:
-                report(errors, number, f"{rid} is missing from the verification table")
+                found.error(number, f"{rid} is missing from the verification table")
+    return methods_of, bool(rows)
 
-    cited: dict[str, set[str]] = {}
-    if tests is not None:
-        cited, located = citations(tests)
-        for entry in located:
-            where, rid = entry.split("\t")
-            if rid not in required:
-                errors.append(f"{where}: cites {rid}, which isn't a requirement")
-        untested = [
-            rid
-            for rid in counted
-            if "T" in methods_of.get(rid, []) and rid not in cited
-        ]
-        if untested:
-            warnings.append(
-                f"{len(untested)} requirements verified by test are cited by no "
-                f"test: {', '.join(untested)}"
-            )
 
-    for message in errors + warnings:
+def check_citations(
+    tests: list[Path],
+    counted: list[str],
+    methods_of: dict[str, list[str]],
+    found: Findings,
+) -> dict[str, set[str]]:
+    """Check that tests cite only requirements, and find untested ones.
+
+    Return the files that cite each requirement.
+    """
+    required = set(counted)
+    cited, located = citations(tests)
+    for entry in located:
+        where, rid = entry.split("\t")
+        if rid not in required:
+            found.errors.append(f"{where}: cites {rid}, which isn't a requirement")
+    untested = [
+        rid for rid in counted if "T" in methods_of.get(rid, []) and rid not in cited
+    ]
+    if untested:
+        found.warnings.append(
+            f"{len(untested)} requirements verified by test are cited by no "
+            f"test: {', '.join(untested)}"
+        )
+    return cited
+
+
+def print_report(
+    counted: list[str], methods_of: dict[str, list[str]], cited: dict[str, set[str]]
+) -> None:
+    """Print each requirement with its methods and the files that cite it."""
+    print("\n| Requirement | Method | Cited by |\n|---|---|---|")
+    for rid in counted:
+        files = ", ".join(sorted(cited.get(rid, ()))) or "none"
+        print(f"| {rid} | {', '.join(methods_of.get(rid, ['none']))} | {files} |")
+    print()
+
+
+def check(
+    path: Path,
+    max_width: int,
+    exempt: set[str],
+    tests: list[Path] | None,
+    *,
+    show_report: bool,
+) -> int:
+    """Check one spec file, print the findings, and return the exit status."""
+    lines = prose_lines(path.read_text(encoding="utf-8").splitlines())
+    found = Findings(path)
+    reqs = requirements(lines)
+    first_seen, numbers = check_definitions(reqs, exempt, found)
+    check_lines(lines, first_seen, numbers, max_width, found)
+    check_numbering(numbers, found)
+    counted = [rid for rid, _, _ in reqs if rid.rsplit("-", 1)[0] not in exempt]
+    methods_of, has_table = check_verification(lines, reqs, set(counted), found)
+    cited = (
+        check_citations(tests, counted, methods_of, found) if tests is not None else {}
+    )
+
+    for message in found.errors + found.warnings:
         print(message)
     if show_report:
-        print("\n| Requirement | Method | Cited by |\n|---|---|---|")
-        for rid in counted:
-            files = ", ".join(sorted(cited.get(rid, ()))) or "none"
-            print(f"| {rid} | {', '.join(methods_of.get(rid, ['none']))} | {files} |")
-        print()
+        print_report(counted, methods_of, cited)
     summary = (
         f"{len(counted)} requirements, {len(reqs) - len(counted)} exempt IDs; "
-        f"{len(errors)} errors, {len(warnings)} warnings"
+        f"{len(found.errors)} errors, {len(found.warnings)} warnings"
     )
-    if rows:
+    if has_table:
         summary += f"; {len(methods_of)} with a verification method"
     print(summary)
-    return 1 if errors else 0
+    return 1 if found.errors else 0
 
 
 def main() -> int:
+    """Parse the command line and check the spec."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("spec", type=Path, help="the specification's Markdown file")
     parser.add_argument("--max-width", type=int, default=80, help="longest prose line")
@@ -283,7 +363,13 @@ def main() -> int:
         help="print each requirement with its methods and citing files",
     )
     args = parser.parse_args()
-    return check(args.spec, args.max_width, set(args.exempt), args.tests, args.report)
+    return check(
+        args.spec,
+        args.max_width,
+        set(args.exempt),
+        args.tests,
+        show_report=args.report,
+    )
 
 
 if __name__ == "__main__":
