@@ -1,0 +1,126 @@
+# Build candidate images, push them by digest, and run the environment tier
+# on them (QUAL-8, ENV-3, ENV-5). Pinning a candidate is a separate commit to
+# env/images.lock, made only after this workflow passes on both
+# architectures.
+name: images
+
+on:
+  pull_request:
+    paths: ["env/**", ".github/workflows/images.yml"]
+  push:
+    branches: [main]
+    paths: ["env/**", ".github/workflows/images.yml"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ENVIRONMENT_REPO: ghcr.io/aakil98/forge-yade-environment
+  DEV_REPO: ghcr.io/aakil98/forge-yade-dev
+
+jobs:
+  build:
+    # Pull requests from forks get no token that can push, so they're skipped.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      packages: write
+    env:
+      ARCH: ${{ matrix.arch }}
+      TAG: candidate-${{ github.sha }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Provenance and SBOM attestations are off, so each push is a single
+      # image manifest whose digest is the environment ID (ENV-9).
+      - id: environment
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: env/environment
+          platforms: linux/${{ matrix.arch }}
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ env.ENVIRONMENT_REPO }}:${{ env.TAG }}
+          cache-from: type=gha,scope=environment-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=environment-${{ matrix.arch }}
+
+      - id: dev
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: env
+          file: env/dev/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: ENVIRONMENT=${{ env.ENVIRONMENT_REPO }}@${{ steps.environment.outputs.digest }}
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ env.DEV_REPO }}:${{ env.TAG }}
+          cache-from: type=gha,scope=dev-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=dev-${{ matrix.arch }}
+
+      # The environment tier, as far as it exists at M1 (QUAL-5). Each check
+      # pulls the pushed image by digest and runs it with the network cut.
+      - name: Environment tier
+        env:
+          ENVIRONMENT_IMAGE: ${{ env.ENVIRONMENT_REPO }}@${{ steps.environment.outputs.digest }}
+          DEV_IMAGE: ${{ env.DEV_REPO }}@${{ steps.dev.outputs.digest }}
+        run: |
+          set -eu
+          run() { image=$1; shift; docker run --rm --network none "$image" sh -c "$*"; }
+
+          # req: ENV-1
+          run "$ENVIRONMENT_IMAGE" 'yade --test'
+
+          # req: REPRO-1
+          run "$ENVIRONMENT_IMAGE" 'test -f /etc/forge-yade/environment && test ! -e /etc/forge-yade/dev'
+          run "$DEV_IMAGE" 'test -f /etc/forge-yade/environment && test -f /etc/forge-yade/dev'
+
+          # req: ENV-2
+          test "$(run "$ENVIRONMENT_IMAGE" 'ls /opt/forge')" = site
+          run "$ENVIRONMENT_IMAGE" 'python3 -I -c "import importlib.util, sys; sys.exit(importlib.util.find_spec(\"forge_yade\") is not None)"'
+
+          # req: QUAL-4 (the overlap check itself runs in the build)
+          run "$DEV_IMAGE" 'shellcheck --version && gitleaks version && pytest --version && ruff --version && mypy --version && lint-imports --help > /dev/null'
+
+      - name: Digests
+        env:
+          ENVIRONMENT_DIGEST: ${{ steps.environment.outputs.digest }}
+          DEV_DIGEST: ${{ steps.dev.outputs.digest }}
+        run: |
+          {
+            echo "### Candidate images, $ARCH"
+            echo
+            echo "Lines for env/images.lock, once both architectures pass:"
+            echo
+            echo '```text'
+            echo "environment $ARCH $ENVIRONMENT_REPO@$ENVIRONMENT_DIGEST"
+            echo "dev $ARCH $DEV_REPO@$DEV_DIGEST"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
