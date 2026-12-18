@@ -3,7 +3,8 @@
 - **Between:** the `forge` script on the host → the environment, dev and TeX
   containers (§5.5)
 - **Requirements:** ARCH-7, ENV-5, ENV-6, ENV-9, ENV-10, DATA-2, REPRO-1,
-  PAPER-9
+  QUAL-4, PAPER-9
+- **Amended by:** decision 0007
 - **Version:** none; the script and the code it starts come from the same
   checkout
 
@@ -21,8 +22,10 @@ executes it (no `.`, `source` or `eval`).
   The value runs to the end of the line and is taken as is: no quotes,
   escapes or `$` expansion. Empty lines and lines starting with `#` are
   ignored.
-- **Errors:** any other line, a repeated name, or a name not listed below
-  stops the script, which names the file, the line and the problem.
+- **Errors:** any other line, a repeated name, a name not listed below, or a
+  value not of the form the table gives stops the script, which names the
+  file, the line and the problem. `FORGE_CLUSTER_*` values get their form
+  in `cluster.md` (M3); until then, any value is accepted.
 
 | Name | Required | Meaning |
 |---|---|---|
@@ -59,12 +62,13 @@ only for `forge release` (PAPER-9).
 
 ## 3. Commands, containers and access
 
-Unless the table says otherwise, a command runs in the environment container
-with no network.
+The command is the script's first argument. Unless the table says
+otherwise, a command runs in the environment container with no network,
+and gets what §4 gives every container.
 
 | Command | Container | Extra access |
 |---|---|---|
-| `forge test` | dev | none |
+| `forge test` | dev | none, and no data store: no `/forge/store` or `/forge/cache` mount, no `FORGE_DATA_STORE` or `FORGE_INDEX_CACHE` (QUAL-4). It needs no `forge.local.env` (decision 0007) |
 | `forge paper build` | environment, then TeX for the manuscript | the TeX container sees only `papers/<paper>/` |
 | `forge pull`, `forge push` | environment | network; SSH agent; `~/.ssh` read-only (DATA-13) |
 | `forge import` | environment | network (ARCH-8) |
@@ -78,13 +82,17 @@ pushing the release tag with the host's git.
 
 ## 4. What every container gets
 
+Unless §3 says otherwise (decision 0007):
+
 | Aspect | Contract |
 |---|---|
-| Mounts | the repo at `/forge/repo` (also the working directory) and the data store at `/forge/store`. With `FORGE_INDEX_CACHE` set, that folder goes at `/forge/cache`. Nothing else. |
+| Mounts | the repo at `/forge/repo` (also the working directory) and the data store at `/forge/store`. With `FORGE_INDEX_CACHE` set, that folder goes at `/forge/cache`. Nothing else. Each is `--mount type=bind,source=…,target=…`: a missing folder is an error, never created. Docker reads `--mount` as CSV, so these paths can't contain a comma or a double quote. |
 | User | the host user. Docker: `--user "$(id -u):$(id -g)"`. Podman (rootless): `--userns=keep-id`. Apptainer: the default. |
-| Temporary storage | `HOME=/tmp/home` and `TMPDIR=/tmp`, on a tmpfs (`--tmpfs /tmp`). Apptainer: `--containall`. Nothing written there outlives the container. |
+| Temporary storage | `HOME=/tmp` and `TMPDIR=/tmp`, on a tmpfs that may run programs (`--tmpfs /tmp:exec`; Docker's default is `noexec`). Apptainer: `--containall`. Nothing written there outlives the container. |
 | Network | cut off: `--network none` on Docker and Podman; `--net --network none` on Apptainer (*to verify per cluster*, §4.4) |
 | Environment variables | the container starts with none from the host (Apptainer: `--cleanenv`). The script then sets exactly the variables below. |
+| Terminal | `-it` when the host's standard input and output are both terminals, so Ctrl-C reaches the container; for display only, like `TERM` |
+| Command | `sh -c 'PYTHONPATH="/forge/repo/src${PYTHONPATH:+:$PYTHONPATH}" exec python3 -P -m forge_yade "$@"' forge <arguments>`: the repo's package, in front of the image's own `PYTHONPATH`, with the script's arguments unchanged |
 
 Variables set inside every container:
 
@@ -123,3 +131,9 @@ digest, a runtime not found) exit with 1 and a message starting `forge:`.
    cluster (§4.4).
 3. That SIF checksums are stable when the same digest is converted twice;
    if not, keep the first SIF and treat it as the copy of record (M3).
+4. Real Podman on the Mac (§6's integration tier). On 2026-12-18 the
+   script ran with real Docker only, with a throwaway probe as the
+   `forge_yade` module: everything in §4 held in both images.
+5. That files written in the containers belong to the host user on a
+   Linux host. Docker Desktop shows every bind-mounted file as the Mac's
+   user, whoever wrote it, so the Mac can't check this.
