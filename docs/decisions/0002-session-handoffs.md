@@ -1,6 +1,7 @@
 # 0002. Session handoffs: one handoff file, opening and closing ceremonies
 
-- **Status:** accepted (merging this record is the approval)
+- **Status:** accepted (merging this record is the approval); closing
+  step 3 amended by 0004
 - **Date:** 2026-12-17
 - **Changes:** adds AGENT-2 (ROAD-3)
 
@@ -35,11 +36,12 @@ summary of a long session isn't reliable enough to be the record.
   1. leave no uncommitted work: finish the unit, or park it as a pushed
      work-in-progress commit on its branch;
   2. rewrite the handoff with the hashes as they are then;
-  3. capture reusable lessons in the knowledge base;
+  3. document the session's lessons in the repo, next to what they
+     explain; propose copying to the knowledge base those that apply across
+     projects (decision 0004);
   4. push, and end with a short message giving the hashes and the next step.
 - **Mid-session handoffs** (context about to compact, or another agent
-  taking over) follow the closing ceremony, apart from the knowledge
-  capture.
+  taking over) follow the closing ceremony.
 - The handoff travels on the active unit branch and merges with its pull
   request (decision 0001). `main` holds the last merged state; an open
   branch holds the latest.

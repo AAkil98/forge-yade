@@ -1583,7 +1583,8 @@ MUST open each session by reading it, checking it against the repo (new
 commits, branches, pull requests) and reporting any drift before it proposes
 work. It MUST close each session, and hand over before its context runs out,
 by leaving no uncommitted work and rewriting the handoff with the hashes as
-they are then (decision 0002).
+they are then (decision 0002). Lessons learned about the project are written
+in the repo, next to what they explain (decision 0004).
 
 ## 12. Roadmap
 

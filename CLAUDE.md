@@ -28,7 +28,9 @@ glossary's terms with its meanings (CONCEPT-1).
   2. rewrite `docs/handoff.md` with the hashes as they are now. Record only
      what git doesn't show: decisions taken in conversation, approaches
      dropped, surprises;
-  3. capture reusable lessons in the knowledge base (skip this mid-session);
+  3. document the session's lessons in the repo, next to what they explain;
+     propose copying to the knowledge base those that apply across projects
+     (decision 0004);
   4. push, and end with a short message giving the hashes and the next
      step.
 - The handoff travels on the active unit branch and merges with its pull
