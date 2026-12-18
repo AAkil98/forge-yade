@@ -5,7 +5,8 @@
 target-version = "py314"
 line-length = 88
 # The spec checker runs on the host's Python, not in the image (CLAUDE.md).
-per-file-target-version = { "tools/check_spec.py" = "py39" }
+# prune_images.py runs on the CI runner's Python 3.12.
+per-file-target-version = { "tools/check_spec.py" = "py39", "tools/prune_images.py" = "py312" }
 
 [tool.ruff.lint]
 select = ["ALL"]
@@ -26,9 +27,17 @@ notice-rgx = "SPDX-License-Identifier: MIT"
 [tool.mypy]
 strict = true
 python_version = "3.14"
-files = ["tools/check_spec.py", "env/environment/check_no_overlap.py", "tests"]
+mypy_path = "tools"
+files = [
+  "tools/check_spec.py",
+  "tools/prune_images.py",
+  "env/environment/check_no_overlap.py",
+  "tests",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Tests import the tools in tools/ as modules.
+pythonpath = ["tools"]
 addopts = ["--strict-markers", "-p", "no:cacheprovider"]
 markers = ["req(*ids): the requirements this test checks (QUAL-11)"]
