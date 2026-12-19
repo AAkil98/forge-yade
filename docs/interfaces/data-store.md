@@ -10,8 +10,8 @@
   `"format": "data-store/1"`. Readers refuse versions they don't know
   (ARCH-11). Version 1 is a draft until the first real run is written to a
   store; until then it changes without a new version.
-- **Schema:** `store.json`'s, in `src/forge_yade/schemas/`, written before
-  `store/`'s code (ARCH-10)
+- **Schema:** `src/forge_yade/schemas/data_store.py`, with example files in
+  `tests/examples/data-store/1/`; the code is `src/forge_yade/store/layout.py`
 
 A data store is the folder outside git where a machine keeps packings, runs,
 results and lab data that can't go into git (§7.1). It holds the runs that
@@ -50,8 +50,8 @@ version.
 
 ```json
 {
-  "created": "2026-12-19T16:05:00Z",
-  "format": "data-store/1"
+  "format": "data-store/1",
+  "created": "2026-12-19T16:05:00Z"
 }
 ```
 
