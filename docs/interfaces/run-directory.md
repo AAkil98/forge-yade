@@ -4,9 +4,14 @@
   `analysis/`, `store/` (§5.5)
 - **Requirements:** ARCH-2, ARCH-11, DATA-3, DATA-4, EXP-6, EXP-7, EXP-8,
   EXP-10, EXP-11, EXP-12, REPRO-4, REPRO-7
-- **Version:** run and packing directories carry a format version in their
-  provenance record (`"format": "run-directory/1"`). Readers refuse versions
-  they don't know, and forge keeps reading every earlier one (ARCH-11).
+- **Amended by:** decision 0008
+- **Version:** every JSON file of a run or packing directory names the
+  directory's format version: `"format": "run-directory/1"` (decision 0008).
+  Readers refuse versions they don't know, and forge keeps reading every
+  earlier one (ARCH-11). Version 1 is a draft until the first real run is
+  written to a data store; until then it changes without a new version.
+- **Schemas:** `src/forge_yade/schemas/run_directory.py`, with example files
+  in `tests/examples/run-directory/1/`
 
 A run directory is `<store>/runs/<run-id>/`, where `<run-id>` is the run ID
 in lowercase hex SHA-256 (EXP-6, DATA-6). Packing directories,
@@ -21,7 +26,7 @@ look complete. It needs no state outside the directories (EXP-10).
 ```text
 runs/<run-id>/
 ├── .claim/            # present only while a launcher holds the run (§3)
-├── inputs.json        # resolved inputs, identity and execution parts (EXP-5, EXP-6)
+├── inputs.json        # resolved inputs: identity, execution and description parts (EXP-5, EXP-6)
 ├── series.csv         # outputs (REPRO-4)
 ├── snapshots/<step>.npz
 ├── log.txt
@@ -34,6 +39,14 @@ runs/<run-id>/
 The run's **outputs** are every file it writes apart from `provenance.json`,
 `log.txt`, `checkpoint/`, `failure.json`, `attempts/` and `.claim/`
 (REPRO-4).
+
+`inputs.json` has three parts (decision 0008). Its **identity** holds
+everything that can change the outputs, and the run ID is the SHA-256 of its
+canonical JSON (EXP-6, DATA-6). Its **execution** settings and its
+**description** (the catalog names, and the sources of the material's
+values) are recorded but not hashed. The launcher writes `inputs.json`, so
+it isn't one of the run's outputs. A packing directory's `inputs.json` has
+the same parts.
 
 ## 2. States, read from the directory alone
 

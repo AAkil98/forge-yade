@@ -1,0 +1,46 @@
+{
+  "format": "run-directory/1",
+  "run_id": "9b976261d00403b2b1d4f88acda41117e355eee4a8368cd46d45056ecbda9414",
+  "identity": {
+    "material": {
+      "contact_model": "cpm",
+      "young": 1200000000.0,
+      "poisson": 0.2,
+      "friction_angle": 0.5,
+      "sigma_t": 300000.0,
+      "eps_crack_onset": 0.0002,
+      "rel_ductility": 30.0,
+      "density": 400.0,
+      "interaction_radius": 1.5
+    },
+    "protocol": {
+      "loading": "uniaxial-compression",
+      "strain_rate": -0.05,
+      "stop_strain": -0.01,
+      "stop_after_peak": 0.7,
+      "max_steps": 2000000,
+      "record_every": 100
+    },
+    "numerics": {
+      "time_step_factor": 0.8,
+      "damping": 0.2,
+      "threads": 1
+    },
+    "packing_id": "b6cc8dc029b9aa73c829cfbd494994fe6f95e6c63ff2c4c001fe73964a07e5da",
+    "environment_id": "sha256:bbbb531b653bd6c9c4279177b9c8224e873bb78ed6f5b7ec26f73215b02d121a",
+    "fingerprint": "839e7ce291d6a0b0d7820e1b36bb4d074533a89f445b6122a8322c782ce25cbe"
+  },
+  "execution": {},
+  "description": {
+    "specimen": "cube-50mm",
+    "packing": "cube-50mm",
+    "material": "cc-400-cpm",
+    "protocol": "uniaxial-compression",
+    "origin": {
+      "kind": "literature",
+      "references": [
+        "doi:10.0000/made-up"
+      ]
+    }
+  }
+}

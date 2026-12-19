@@ -8,7 +8,9 @@ the repo's catalog/ and studies/ folders.
 from __future__ import annotations
 
 import copy
+import importlib
 import math
+import pkgutil
 import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -16,18 +18,19 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from pydantic import ValidationError
 
+from forge_yade import schemas
+from forge_yade.schemas.base import Model
 from forge_yade.schemas.catalog import (
     Material,
     PackingRecipe,
     Specimen,
     UniaxialCompression,
 )
+from forge_yade.schemas.run_directory import Failure, RunProvenance
 from forge_yade.schemas.study import StudyConfig
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-
-    from forge_yade.schemas.base import Model
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -208,12 +211,32 @@ def numbers_without_unit(node: object, where: str, *, unit: bool) -> Iterator[st
             yield from numbers_without_unit(value, f"{where}/{i}", unit=unit)
 
 
+def every_model() -> list[type[Model]]:
+    """Return every model of every module in forge_yade.schemas, by name."""
+    for module in pkgutil.iter_modules(schemas.__path__):
+        importlib.import_module(f"{schemas.__name__}.{module.name}")
+    found: dict[str, type[Model]] = {}
+    todo: list[type[Model]] = [Model]
+    while todo:
+        for subclass in todo.pop().__subclasses__():
+            todo.append(subclass)
+            if subclass.__module__.startswith(f"{schemas.__name__}."):
+                found[subclass.__qualname__] = subclass
+    return [found[name] for name in sorted(found)]
+
+
 @pytest.mark.req("EXP-2")
-@pytest.mark.parametrize("schema", SCHEMAS, ids=lambda schema: schema.__name__)
+@pytest.mark.parametrize("schema", every_model(), ids=lambda schema: schema.__name__)
 def test_every_number_declares_its_unit(schema: type[Model]) -> None:
     """SI units, or 1 for a dimensionless number; the reference shows them."""
     found = schema.model_json_schema()
     assert list(numbers_without_unit(found, "#", unit=False)) == []
+
+
+@pytest.mark.req("EXP-2")
+def test_the_unit_check_covers_every_schema() -> None:
+    """It finds the models of each module itself, so none can be left out."""
+    assert {StudyConfig, Material, RunProvenance, Failure} <= set(every_model())
 
 
 @pytest.mark.req("EXP-2")

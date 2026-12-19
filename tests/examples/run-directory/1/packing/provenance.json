@@ -1,0 +1,51 @@
+{
+  "format": "run-directory/1",
+  "packing_id": "b6cc8dc029b9aa73c829cfbd494994fe6f95e6c63ff2c4c001fe73964a07e5da",
+  "inputs": {
+    "format": "run-directory/1",
+    "packing_id": "b6cc8dc029b9aa73c829cfbd494994fe6f95e6c63ff2c4c001fe73964a07e5da",
+    "identity": {
+      "recipe": {
+        "shape": {
+          "kind": "box",
+          "dimensions": [
+            0.05,
+            0.05,
+            0.05
+          ]
+        },
+        "particles": {
+          "radius": 0.0025,
+          "relative_spread": 0.3
+        }
+      },
+      "seed": 1234567,
+      "environment_id": "sha256:bbbb531b653bd6c9c4279177b9c8224e873bb78ed6f5b7ec26f73215b02d121a",
+      "fingerprint": "211db31a1c20888fda7fcbfa906bca454170ca272b9135c7cc06b000001d579a"
+    },
+    "description": {
+      "recipe": "cube-50mm"
+    }
+  },
+  "code": {
+    "commit": "1299d5bbad945151b801a3272ddff879a3ed59e3",
+    "uncommitted": false
+  },
+  "yade_version": "2026.1.0",
+  "machine": {
+    "architecture": "arm64",
+    "cpu": "Made-up CPU",
+    "cpus": 14,
+    "memory": 8589934592,
+    "os": "Linux 6.12.54-made-up"
+  },
+  "timing": {
+    "started": "2026-12-19T13:00:00Z",
+    "ended": "2026-12-19T13:00:06.500000Z",
+    "duration": 6.5,
+    "exit_status": 0
+  },
+  "outputs": {
+    "packing.npz": "58b4b486cc647c6ce1f07bcf19007dbb83cb829da1087a389b5bc032178eae11"
+  }
+}

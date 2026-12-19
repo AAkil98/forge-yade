@@ -910,7 +910,8 @@ default margin if replicates scatter by 3% or less.
 ### 6.3 Run identity
 
 - **EXP-6:** A run's ID MUST be a hash of its identity:
-  - its resolved inputs (EXP-5), apart from execution settings;
+  - its resolved inputs (EXP-5), apart from execution settings and the
+    description;
   - the environment ID (ENV-9);
   - the fingerprint of its simulation code: a hash of the files in `sim/` and
     `schemas/`, leaving out the modules for contact models and protocols that
@@ -920,10 +921,14 @@ default margin if replicates scatter by 3% or less.
   Execution settings change how a run is carried out, not its outputs: the
   checkpoint interval (EXP-12) and the resources a job requests. They're
   recorded in the provenance record but not hashed, so changing them re-runs
-  nothing. Runs made in different environments, or with different simulation
-  code, therefore never share a directory; those from different environments
-  can be compared (R3). A run MUST be skipped if a directory with its ID
-  already holds complete outputs that match their checksums.
+  nothing. The description is recorded but not hashed either: the catalog
+  names a run came from and the sources of its material's values (PAPER-5).
+  So renaming a catalog entry or correcting a source re-runs nothing, and
+  studies that define the same run share it (decision 0008). Runs made in
+  different environments, or with different simulation code, therefore never
+  share a directory; those from different environments can be compared (R3).
+  A run MUST be skipped if a directory with its ID already holds complete
+  outputs that match their checksums.
 - **EXP-7:** A run is *stale* when the simulation code it ran has changed
   since, so its fingerprint is no longer the current one. `forge plan` shows
   a planned run as stale when only stale runs of it exist. Stale runs are
