@@ -13,16 +13,20 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from forge_yade.config.files import ConfigError
 from forge_yade.config.study import check_name, load_study
 from forge_yade.store.layout import StoreError, init_store
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
+
+Tier = Literal["quick", "full"]
+"""A test tier that `forge test` runs (QUAL-5)."""
 
 # The package lives in the repo's src/ folder, never in the image (ENV-2).
 REPO = Path(__file__).resolve().parents[2]
@@ -172,11 +176,9 @@ def run_tests(args: argparse.Namespace) -> int:
             "forge test runs in the dev image, which holds the test tools (QUAL-4)"
         )
         raise RefusedError(message)
-    # The tiers differ once simulation and regression tests exist (§10.1);
-    # until then, both run every check.
-    tier = "quick" if args.quick else "full"
+    tier: Tier = "quick" if args.quick else "full"
     failed = []
-    for name, check in checks(REPO):
+    for name, check in checks(REPO, tier):
         print(f"== {name}", flush=True)
         if not check():
             failed.append(name)
@@ -187,13 +189,18 @@ def run_tests(args: argparse.Namespace) -> int:
     return 0
 
 
-def checks(repo: Path) -> list[tuple[str, Callable[[], bool]]]:
-    """Return the code checks and tests, in the order they run, with their names."""
+def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
+    """Return a tier's code checks and tests, in the order they run, with names.
+
+    The quick tier leaves out the tests that run YADE; the full tier runs them
+    after the others' tests (§10.1).
+    """
     shell_tests = sorted(
         path.relative_to(repo).as_posix()
         for path in (repo / "tests" / "script").glob("*.sh")
     )
     spec = ("tools/check_spec.py", "docs/spec/project.md", "--tests", "tests")
+    yade_tests = [("simulation tests", partial(simulation_tests, repo))]
     # The caches would outlive the container in the mounted repo, and a new
     # container never finds them, so the tools keep none.
     return [
@@ -205,6 +212,7 @@ def checks(repo: Path) -> list[tuple[str, Callable[[], bool]]]:
         ),
         ("mypy", partial(run, repo, "mypy", "--cache-dir=/dev/null")),
         ("pytest", partial(run, repo, "pytest")),
+        *(yade_tests if tier == "full" else []),
         (
             "ShellCheck",
             partial(
@@ -220,16 +228,34 @@ def checks(repo: Path) -> list[tuple[str, Callable[[], bool]]]:
     ]
 
 
-def run(repo: Path, tool: str, *args: str) -> bool:
-    """Run a tool in the repo, its output going to ours; return whether it passed."""
+def run(
+    repo: Path, tool: str, *args: str, env: Mapping[str, str] | None = None
+) -> bool:
+    """Run a tool in the repo, its output going to ours; return whether it passed.
+
+    `env` replaces the tool's environment variables; by default it gets ours.
+    """
     executable = shutil.which(tool)
     if executable is None:
         print(f"forge: {tool} isn't installed", file=sys.stderr)
         return False
     done = subprocess.run(  # noqa: S603 - fixed commands, built by forge
-        [executable, *args], cwd=repo, check=False
+        [executable, *args], cwd=repo, check=False, env=env
     )
     return done.returncode == 0
+
+
+def simulation_tests(repo: Path) -> bool:
+    """Run the tests that use YADE, inside YADE, on one thread (§10.1, REPRO-5).
+
+    YADE starts the system Python, which sees neither the repo's package nor
+    the test tools, so both go on its path: the tools last, since they must
+    replace none of the image's packages (QUAL-4, env/README.md).
+    """
+    paths = [os.environ.get("PYTHONPATH", ""), sysconfig.get_path("purelib")]
+    env = {**os.environ, "PYTHONPATH": ":".join(path for path in paths if path)}
+    script = "tests/simulation/run.py"
+    return run(repo, "yade", "-j1", "-n", "-x", script, env=env)
 
 
 def no_secrets(repo: Path) -> bool:

@@ -46,6 +46,14 @@ files = [
   "tests",
 ]
 
+[[tool.mypy.overrides]]
+# YADE ships no type information, and plain Python can't find its package,
+# which only the yade launcher puts on the path (env/README.md). mypy reads
+# it as untyped: calls into YADE go unchecked, and everything else stays
+# strict. The project lead's choice, on 2026-12-19, over hand-written stubs.
+module = ["yade", "yade.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Tests import the package, and the tools in tools/ as modules.

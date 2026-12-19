@@ -62,7 +62,7 @@ def image(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Image:
     monkeypatch.setattr(cli, "MARKERS", markers)
     monkeypatch.setenv("FORGE_ENVIRONMENT_ID", "sha256:" + "2" * 64)
     monkeypatch.setattr(
-        cli, "checks", lambda _: [(n, made.check(n)) for n in ("one", "two", "three")]
+        cli, "checks", lambda *_: [(n, made.check(n)) for n in ("one", "two", "three")]
     )
     return made
 
@@ -182,6 +182,16 @@ def test_forge_test_passes_when_every_check_passes(
     assert cli.main(argv) == 0
     assert image.ran == ["one", "two", "three"]
     assert f"the {tier} tier passed" in capsys.readouterr().out
+
+
+@pytest.mark.req("QUAL-5")
+def test_only_the_full_tier_runs_the_tests_that_use_yade() -> None:
+    """The quick tier stays under a minute (§10.1); otherwise the tiers match."""
+    quick = [name for name, _ in cli.checks(cli.REPO, "quick")]
+    full = [name for name, _ in cli.checks(cli.REPO, "full")]
+    assert "simulation tests" not in quick
+    after = quick.index("pytest") + 1
+    assert full == [*quick[:after], "simulation tests", *quick[after:]]
 
 
 @pytest.mark.req("QUAL-5")

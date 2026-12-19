@@ -135,7 +135,10 @@ class Growth(Model):
     the one that gives `solid_fraction`, to the nearest sphere. Their radii
     then grow to their final size in `growth_steps` equal ratios, inside
     walls on the box's faces, with `relax_steps` steps after each. Then the
-    packing relaxes until the unbalanced force is at most `max_unbalanced`.
+    packing relaxes, `relax_steps` at a time, until the unbalanced force is
+    at most `max_unbalanced` or nothing touches: with no contacts there's no
+    force to balance. A packing fails if `makeCloud` can't place every
+    sphere, or if it reaches `max_steps` first (EXP-11).
     """
 
     kind: Literal["growth"]
@@ -153,7 +156,7 @@ class Growth(Model):
     """How many equal ratios the radii grow in."""
 
     relax_steps: Annotated[Integer, Field(ge=1)]
-    """Steps run after each growth."""
+    """Steps run after each growth, and between checks of the relaxation."""
 
     max_unbalanced: Annotated[Dimensionless, Field(gt=0)]
     """The relaxation ends once the unbalanced force is at most this: the
