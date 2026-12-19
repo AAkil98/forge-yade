@@ -81,7 +81,13 @@ def written(tmp_path: Path, data: object) -> Path:
 
 
 def validate[T: Model](schema: type[T], data: dict[str, Any]) -> T:
-    """Validate data as a file's JSON, the way `read` does."""
+    """Validate data as a file's JSON, the way `read` does.
+
+    Not `model_validate`: in strict mode it refuses timestamps given as
+    strings, so a negative test could pass on that error instead of the one
+    it means to cause. Negative tests also check that exactly one error
+    occurred, for the same reason.
+    """
     return schema.model_validate_json(json.dumps(data))
 
 

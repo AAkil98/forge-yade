@@ -15,6 +15,12 @@ class Model(BaseModel):
     converted, except an integer into a float field, so that `1` and `1.0`
     there give the same value. NaN and infinity are refused. Each field's
     docstring is its description, which the reference documentation shows.
+
+    Validate files that forge writes as JSON (`model_validate_json`): strict
+    mode accepts a timestamp as an ISO 8601 string only there. From Python
+    data (`model_validate`) it wants a `datetime`, and refuses the string.
+    TOML configs are fine as Python data, since `tomllib` returns dates as
+    `datetime` objects. Pydantic 2.13.5, checked on 2026-12-19.
     """
 
     model_config = ConfigDict(
