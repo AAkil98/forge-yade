@@ -1,61 +1,30 @@
 # SPDX-License-Identifier: MIT
 """Simulation tests of packings grown in the box (src/forge_yade/sim/packing.py).
 
-They start from the example packing in tests/examples/run-directory/1/, in a
-20 mm cube instead of 50 mm so that each takes about a second: about 70
-spheres. Its values are made up (decision 0009 has the spike's).
+They grow the example packing in a smaller box (tests/simulation/examples.py).
 """
 
 from __future__ import annotations
 
 import json
 import math
-from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
 
-from forge_yade.schemas.ids import identity_id
 from forge_yade.schemas.run_directory import PACKING_ARRAYS, PackingIdentity
 from forge_yade.sim import FailedError
 from forge_yade.sim.packing import INPUTS, OUTPUT, generate, sphere_count
+from tests.simulation.examples import BOX, arrays, packing_directory
 
 if TYPE_CHECKING:
-    from forge_yade.schemas.catalog import PackingRecipe
+    from pathlib import Path
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-EXAMPLE = EXAMPLES / "run-directory/1/packing" / INPUTS
-BOX = 0.02
+    from forge_yade.schemas.catalog import PackingRecipe
 
 # A step limit only a little above the growth's 60 times 200 steps.
 MAX_STEPS = 13_000
-
-
-def packing_directory(root: Path, seed: int = 1, **method: float) -> Path:
-    """Write a packing's inputs.json into a new folder of `root`, and return it.
-
-    The recipe is the example's in a smaller box, with `method`'s settings
-    changed; the packing ID is recomputed to match (EXP-8).
-    """
-    data = json.loads(EXAMPLE.read_text(encoding="utf-8"))
-    identity = data["identity"]
-    identity["seed"] = seed
-    identity["recipe"]["shape"]["dimensions"] = [BOX, BOX, BOX]
-    identity["recipe"]["method"].update(method)
-    data["packing_id"] = identity_id(
-        PackingIdentity.model_validate_json(json.dumps(identity))
-    )
-    directory = root / f"packing-{len(list(root.iterdir()))}"
-    directory.mkdir()
-    (directory / INPUTS).write_text(json.dumps(data), encoding="utf-8")
-    return directory
-
-
-def arrays(directory: Path) -> dict[str, np.ndarray[Any, Any]]:
-    """Read packing.npz with NumPy alone, refusing pickles (DATA-5)."""
-    with np.load(directory / OUTPUT, allow_pickle=False) as loaded:
-        return {name: loaded[name] for name in loaded.files}
 
 
 def recipe_of(directory: Path) -> PackingRecipe:

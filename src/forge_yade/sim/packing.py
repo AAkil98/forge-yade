@@ -32,6 +32,7 @@ from yade.wrapper import (
 
 from forge_yade.schemas.run_directory import PackingInputs, read
 from forge_yade.sim import FailedError
+from forge_yade.sim.files import write_packing
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -48,8 +49,7 @@ def generate(directory: Path) -> None:
     """Make the packing that `directory`'s `inputs.json` defines (EXP-8)."""
     inputs = read(directory / INPUTS, PackingInputs)
     centers, radii = grow(inputs.identity.recipe, inputs.identity.seed)
-    with (directory / OUTPUT).open("wb") as file:
-        np.savez(file, centers=centers, radii=radii)
+    write_packing(directory / OUTPUT, centers, radii)
 
 
 def sphere_count(recipe: PackingRecipe) -> int:
