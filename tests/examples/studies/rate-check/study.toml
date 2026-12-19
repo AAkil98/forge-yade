@@ -1,0 +1,31 @@
+# An example for the tests: listed variations, a margin of its own, and
+# more than one thread. Its values are made up.
+[study]
+question = "Is the compression test quasi-static at this strain rate?"
+seed = 7
+replicates = 3
+key_metrics = [
+  "peak_stress",
+  { name = "elastic_modulus", margin = 0.05, reason = "made up for the tests" },
+]
+
+[study.computing]
+core_time = 600.0         # s
+memory_per_run = 200_000_000    # B
+disk = 100_000_000        # B
+
+[base]
+specimen = "cube-50mm"
+protocol = "uniaxial-compression"
+
+[base.numerics]
+time_step_factor = 0.8    # 1
+damping = 0.2             # 1
+threads = 2               # 1
+
+[[variations]]
+"protocol.strain_rate" = -0.05      # 1/s
+
+[[variations]]
+"protocol.strain_rate" = -0.005     # 1/s
+"protocol.max_steps" = 20_000_000   # 1

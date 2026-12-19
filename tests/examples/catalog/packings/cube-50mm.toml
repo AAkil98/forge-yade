@@ -1,0 +1,8 @@
+# An example for the tests.
+[shape]
+kind = "box"
+dimensions = [0.05, 0.05, 0.05]  # m
+
+[particles]
+radius = 2.5e-3          # m
+relative_spread = 0.3    # 1

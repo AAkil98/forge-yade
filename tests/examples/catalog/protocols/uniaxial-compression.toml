@@ -1,0 +1,7 @@
+# An example for the tests: its values are made up.
+loading = "uniaxial-compression"
+strain_rate = -0.05       # 1/s
+stop_strain = -0.01       # 1
+stop_after_peak = 0.7     # 1
+max_steps = 2_000_000     # 1
+record_every = 100        # 1
