@@ -4,7 +4,7 @@
   `analysis/`, `store/` (§5.5)
 - **Requirements:** ARCH-2, ARCH-11, DATA-3, DATA-4, EXP-6, EXP-7, EXP-8,
   EXP-10, EXP-11, EXP-12, REPRO-4, REPRO-7
-- **Amended by:** decisions 0008 and 0009
+- **Amended by:** decisions 0008, 0009 and 0011
 - **Version:** every JSON file of a run or packing directory names the
   directory's format version: `"format": "run-directory/1"` (decision 0008).
   Readers refuse versions they don't know, and forge keeps reading every
