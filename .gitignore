@@ -1,3 +1,7 @@
 # Machine settings and secrets (docs/interfaces/host.md)
 forge.local.env
 .secrets.local
+
+# Bytecode that Python writes through the repo's mount. Untracked files in
+# src/ would otherwise count as uncommitted changes (REPRO-9).
+__pycache__/

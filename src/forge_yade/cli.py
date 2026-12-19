@@ -1,0 +1,183 @@
+# SPDX-License-Identifier: MIT
+"""The forge commands: parsing them, and running them (§5.2).
+
+The forge entry script starts a container and runs this module in it, with
+the script's arguments unchanged (docs/interfaces/host.md §4). Exit codes are
+the Commands interface's (§5.5): 0 success, 1 failure, 2 usage error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from functools import partial
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+# The package lives in the repo's src/ folder, never in the image (ENV-2).
+REPO = Path(__file__).resolve().parents[2]
+
+# The images' marker files (REPRO-1, host.md §2).
+MARKERS = Path("/etc/forge-yade")
+
+# No file in git may be this large or larger (QUAL-7, DATA-1).
+MAX_FILE_BYTES = 1_000_000
+
+
+class RefusedError(Exception):
+    """forge won't run a command here; the message says why."""
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run one forge command, and return its exit code."""
+    args = parser().parse_args(argv)
+    try:
+        check_environment()
+        command: Callable[[argparse.Namespace], int] = args.command
+        return command(args)
+    except RefusedError as refusal:
+        print(f"forge: {refusal}", file=sys.stderr)
+        return 1
+
+
+def parser() -> argparse.ArgumentParser:
+    """Return the parser of every forge command."""
+    forge = argparse.ArgumentParser(
+        prog="forge",
+        description="Numerical experiments on material specimens with YADE.",
+    )
+    commands = forge.add_subparsers(title="commands", metavar="command", required=True)
+
+    test = commands.add_parser(
+        "test",
+        help="run the code checks and tests",
+        description=(
+            "Run the code checks and tests of a tier (QUAL-5), in the dev image."
+            " Every check runs, and the command fails if any of them did."
+        ),
+    )
+    test.add_argument(
+        "--quick",
+        action="store_true",
+        help="the quick tier, run before each commit; the default is the full tier",
+    )
+    test.set_defaults(command=run_tests)
+    return forge
+
+
+def check_environment() -> None:
+    """Refuse to run anywhere but in the pinned environment (REPRO-1)."""
+    marker = MARKERS / "environment"
+    if not marker.is_file():
+        message = f"not in the environment image: {marker} is missing"
+        raise RefusedError(message)
+    if not os.environ.get("FORGE_ENVIRONMENT_ID"):
+        message = "no environment ID: start forge with the ./forge script"
+        raise RefusedError(message)
+
+
+def run_tests(args: argparse.Namespace) -> int:
+    """Run every check of a tier, then name those that failed (QUAL-5)."""
+    if not (MARKERS / "dev").is_file():
+        message = (
+            "forge test runs in the dev image, which holds the test tools (QUAL-4)"
+        )
+        raise RefusedError(message)
+    # The tiers differ once simulation and regression tests exist (§10.1);
+    # until then, both run every check.
+    tier = "quick" if args.quick else "full"
+    failed = []
+    for name, check in checks(REPO):
+        print(f"== {name}", flush=True)
+        if not check():
+            failed.append(name)
+    if failed:
+        print(f"forge: the {tier} tier failed: {', '.join(failed)}", file=sys.stderr)
+        return 1
+    print(f"forge: the {tier} tier passed")
+    return 0
+
+
+def checks(repo: Path) -> list[tuple[str, Callable[[], bool]]]:
+    """Return the code checks and tests, in the order they run, with their names."""
+    shell_tests = sorted(
+        path.relative_to(repo).as_posix()
+        for path in (repo / "tests" / "script").glob("*.sh")
+    )
+    spec = ("tools/check_spec.py", "docs/spec/project.md", "--tests", "tests")
+    # The caches would outlive the container in the mounted repo, and a new
+    # container never finds them, so the tools keep none.
+    return [
+        ("spec", partial(run, repo, "python3", "-I", *spec)),
+        ("Ruff lint", partial(run, repo, "ruff", "check", "--no-cache", ".")),
+        (
+            "Ruff format",
+            partial(run, repo, "ruff", "format", "--check", "--no-cache", "."),
+        ),
+        ("mypy", partial(run, repo, "mypy", "--cache-dir=/dev/null")),
+        ("pytest", partial(run, repo, "pytest")),
+        (
+            "ShellCheck",
+            partial(
+                run, repo, "shellcheck", "forge", "tools/hooks/pre-push", *shell_tests
+            ),
+        ),
+        *(
+            (f"shell test {test}", partial(run, repo, "sh", test))
+            for test in shell_tests
+        ),
+        ("secrets", partial(no_secrets, repo)),
+        ("file sizes", partial(no_large_files, repo)),
+    ]
+
+
+def run(repo: Path, tool: str, *args: str) -> bool:
+    """Run a tool in the repo, its output going to ours; return whether it passed."""
+    executable = shutil.which(tool)
+    if executable is None:
+        print(f"forge: {tool} isn't installed", file=sys.stderr)
+        return False
+    done = subprocess.run(  # noqa: S603 - fixed commands, built by forge
+        [executable, *args], cwd=repo, check=False
+    )
+    return done.returncode == 0
+
+
+def no_secrets(repo: Path) -> bool:
+    """Check that no commit in the repo's history holds a secret (QUAL-7)."""
+    return run(repo, "gitleaks", "git", "--no-banner", "--log-level", "warn", ".")
+
+
+def no_large_files(repo: Path) -> bool:
+    """Check that no file in git is MAX_FILE_BYTES or larger (QUAL-7)."""
+    found = large_files(repo)
+    if found:
+        print(f"files of {MAX_FILE_BYTES:,} bytes or more (DATA-1):", file=sys.stderr)
+        for name in found:
+            print(f"  {name}", file=sys.stderr)
+    return not found
+
+
+def large_files(repo: Path) -> list[str]:
+    """Return the files in git, as named there, of MAX_FILE_BYTES or more."""
+    git = shutil.which("git")
+    if git is None:
+        message = "git isn't installed"
+        raise RefusedError(message)
+    listed = subprocess.run(  # noqa: S603 - fixed command, built by forge
+        [git, "ls-files", "-z"], cwd=repo, capture_output=True, check=True
+    ).stdout
+    return [
+        name
+        for name in map(os.fsdecode, listed.split(b"\0"))
+        if name
+        and (path := repo / name).is_file()
+        and not path.is_symlink()
+        and path.stat().st_size >= MAX_FILE_BYTES
+    ]
