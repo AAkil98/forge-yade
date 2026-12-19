@@ -30,26 +30,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Pull the pinned dev image
-        run: |
-          set -eu
-          case "$(uname -m)" in
-            x86_64) arch=amd64 ;;
-            aarch64 | arm64) arch=arm64 ;;
-            *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;;
-          esac
-          image=$(awk -v arch="$arch" '$1 == "dev" && $2 == arch { print $3 }' env/images.lock)
-          test -n "$image"
-          docker pull -q "$image"
-          echo "DEV_IMAGE=$image" >> "$GITHUB_ENV"
-
-      # As the host contract sets up every container: the repo read-only at
-      # /forge/repo, the host user, a temporary home, no network.
+      # The full tier (QUAL-5), through the forge script as on any machine:
+      # Docker pulls the pinned dev image by its digest, and runs it as the
+      # host user, without the network (docs/interfaces/host.md).
       - name: Code checks and tests
-        run: >-
-          docker run --rm --network none
-          --user "$(id -u):$(id -g)"
-          -e HOME=/tmp -e TMPDIR=/tmp
-          -e RUFF_CACHE_DIR=/tmp/ruff -e MYPY_CACHE_DIR=/tmp/mypy
-          -v "$PWD":/forge/repo:ro -w /forge/repo
-          "$DEV_IMAGE" tools/ci/checks.sh
+        run: ./forge test

@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: MIT
+"""Unit tests of the forge commands, src/forge_yade/cli.py.
+
+The tests of `forge test` replace its checks with stand-ins that record that
+they ran, so no test runs the real tiers from inside the tiers.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+import pytest
+
+from forge_yade import cli
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+# The Commands interface's exit code for a usage error (§5.5).
+USAGE_ERROR = 2
+
+# A made-up GitHub token, built only when the tests run, so that scanning
+# this repo can't find it. Python would fold `"a" + "b"` into one constant
+# in the bytecode cache, but not a name inside an f-string.
+BODY = "Zx8kQ2mV7rT4nB1cW9pL3sD6fH0jG5yE8aU2"
+FAKE = f"ghp_{BODY}"
+
+
+@dataclass
+class Image:
+    """The image a test runs in: its marker files, and the checks that ran."""
+
+    markers: Path
+    failing: set[str] = field(default_factory=set)
+    ran: list[str] = field(default_factory=list)
+
+    def check(self, name: str) -> Callable[[], bool]:
+        """Return a stand-in check that records its name and may fail."""
+
+        def stand_in() -> bool:
+            self.ran.append(name)
+            return name not in self.failing
+
+        return stand_in
+
+
+@pytest.fixture
+def image(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Image:
+    """Return the dev image, as forge sees it, with three stand-in checks."""
+    markers = tmp_path / "markers"
+    markers.mkdir()
+    (markers / "environment").touch()
+    (markers / "dev").touch()
+    made = Image(markers)
+    monkeypatch.setattr(cli, "MARKERS", markers)
+    monkeypatch.setenv("FORGE_ENVIRONMENT_ID", "sha256:" + "2" * 64)
+    monkeypatch.setattr(
+        cli, "checks", lambda _: [(n, made.check(n)) for n in ("one", "two", "three")]
+    )
+    return made
+
+
+def git(repo: Path, *args: str) -> None:
+    """Run git in a test repo."""
+    executable = shutil.which("git")
+    assert executable is not None, "git isn't installed"
+    subprocess.run(  # noqa: S603 - arguments built by this test
+        [executable, "-C", str(repo), *args], check=True, capture_output=True
+    )
+
+
+def commit(repo: Path, name: str, text: str) -> None:
+    """Write a file into a test repo, and commit it."""
+    (repo / name).write_text(text)
+    git(repo, "add", name)
+    git(
+        repo,
+        *("-c", "user.name=forge", "-c", "user.email=forge@example.invalid"),
+        *("commit", "-q", "--no-gpg-sign", "-m", f"add {name}"),
+    )
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """Return a new git repo, with one commit."""
+    made = tmp_path / "repo"
+    made.mkdir()
+    git(made, "init", "-q")
+    commit(made, "README.md", "A test repo.\n")
+    return made
+
+
+@pytest.mark.req("ARCH-10")
+@pytest.mark.usefixtures("image")
+@pytest.mark.parametrize(
+    "argv",
+    [[], ["frobnicate"], ["test", "--integration"], ["test", "extra"]],
+    ids=["no command", "unknown command", "unknown option", "extra argument"],
+)
+def test_a_usage_error_exits_with_2(argv: list[str]) -> None:
+    """The Commands interface's exit code for a usage error (§5.5)."""
+    with pytest.raises(SystemExit) as stop:
+        cli.main(argv)
+    assert stop.value.code == USAGE_ERROR
+
+
+@pytest.mark.req("REPRO-1")
+def test_forge_refuses_to_run_without_the_environment_marker(
+    image: Image, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Outside the environment image, no command runs at all."""
+    (image.markers / "environment").unlink()
+    assert cli.main(["test"]) == 1
+    assert "not in the environment image" in capsys.readouterr().err
+    assert image.ran == []
+
+
+@pytest.mark.req("REPRO-1")
+@pytest.mark.parametrize("value", [None, ""], ids=["unset", "empty"])
+def test_forge_refuses_to_run_without_an_environment_id(
+    image: Image,
+    value: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Only the forge script, which sets the ID, may start forge (ENV-9)."""
+    if value is None:
+        monkeypatch.delenv("FORGE_ENVIRONMENT_ID")
+    else:
+        monkeypatch.setenv("FORGE_ENVIRONMENT_ID", value)
+    assert cli.main(["test"]) == 1
+    assert "no environment ID" in capsys.readouterr().err
+    assert image.ran == []
+
+
+@pytest.mark.req("QUAL-4")
+def test_forge_test_refuses_to_run_outside_the_dev_image(
+    image: Image, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The environment image lacks the test tools, so the tier can't run there."""
+    (image.markers / "dev").unlink()
+    assert cli.main(["test"]) == 1
+    assert "dev image" in capsys.readouterr().err
+    assert image.ran == []
+
+
+@pytest.mark.req("QUAL-5")
+@pytest.mark.parametrize(
+    ("argv", "tier"), [(["test"], "full"), (["test", "--quick"], "quick")]
+)
+def test_forge_test_passes_when_every_check_passes(
+    image: Image, argv: list[str], tier: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Each tier runs every check, in order, and says which tier passed."""
+    assert cli.main(argv) == 0
+    assert image.ran == ["one", "two", "three"]
+    assert f"the {tier} tier passed" in capsys.readouterr().out
+
+
+@pytest.mark.req("QUAL-5")
+def test_a_failing_check_fails_forge_test_after_every_check_ran(
+    image: Image, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A failure blocks the step (exit 1), and every failed check is named."""
+    image.failing = {"one", "three"}
+    assert cli.main(["test"]) == 1
+    assert image.ran == ["one", "two", "three"]
+    assert "the full tier failed: one, three" in capsys.readouterr().err
+
+
+@pytest.mark.req("QUAL-7")
+def test_a_file_of_1_mb_or_more_in_git_is_found(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Files in git count from exactly 1 MB; untracked files don't count."""
+    assert cli.no_large_files(repo)
+    (repo / "under.bin").write_bytes(b"\0" * (cli.MAX_FILE_BYTES - 1))
+    (repo / "at.bin").write_bytes(b"\0" * cli.MAX_FILE_BYTES)
+    (repo / "untracked.bin").write_bytes(b"\0" * cli.MAX_FILE_BYTES)
+    git(repo, "add", "under.bin", "at.bin")
+    assert cli.large_files(repo) == ["at.bin"]
+    assert not cli.no_large_files(repo)
+    assert "at.bin" in capsys.readouterr().err
+
+
+@pytest.mark.req("QUAL-7")
+def test_a_secret_in_the_history_is_found(repo: Path) -> None:
+    """A secret is found in a commit even after a later commit removed it."""
+    assert cli.no_secrets(repo)
+    commit(repo, "settings.env", f"GITHUB_TOKEN={FAKE}\n")
+    git(repo, "rm", "-q", "settings.env")
+    commit(repo, "README.md", "The secret is gone, but stays in the history.\n")
+    assert not cli.no_secrets(repo)

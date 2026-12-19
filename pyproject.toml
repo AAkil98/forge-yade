@@ -27,8 +27,9 @@ notice-rgx = "SPDX-License-Identifier: MIT"
 [tool.mypy]
 strict = true
 python_version = "3.14"
-mypy_path = "tools"
+mypy_path = "src:tools"
 files = [
+  "src",
   "tools/check_spec.py",
   "tools/prune_images.py",
   "env/environment/check_no_overlap.py",
@@ -37,7 +38,7 @@ files = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Tests import the tools in tools/ as modules.
-pythonpath = ["tools"]
+# Tests import the package, and the tools in tools/ as modules.
+pythonpath = ["src", "tools"]
 addopts = ["--strict-markers", "-p", "no:cacheprovider"]
 markers = ["req(*ids): the requirements this test checks (QUAL-11)"]
