@@ -21,6 +21,8 @@ from pydantic import ValidationError
 from forge_yade import schemas
 from forge_yade.schemas.base import Model
 from forge_yade.schemas.catalog import (
+    Frictional,
+    Growth,
     Material,
     PackingRecipe,
     Specimen,
@@ -119,6 +121,9 @@ def test_every_schema_has_an_example() -> None:
         (Material, MATERIAL, "origin.year"),
         (PackingRecipe, PACKING, "shape.colour"),
         (PackingRecipe, PACKING, "particles.colour"),
+        (PackingRecipe, PACKING, "method.colour"),
+        (PackingRecipe, PACKING, "method.numerics.colour"),
+        (PackingRecipe, PACKING, "method.contacts.colour"),
         (Specimen, SPECIMEN, "colour"),
         (UniaxialCompression, PROTOCOL, "colour"),
         (StudyConfig, SWEEP, "colour"),
@@ -145,6 +150,8 @@ def test_an_unknown_key_is_an_error(
         (Material, MATERIAL, "origin.references", "doi:10.0000/made-up"),
         (PackingRecipe, PACKING, "shape.dimensions", 0.05),
         (PackingRecipe, PACKING, "shape.dimensions", [0.05, 0.05]),
+        (PackingRecipe, PACKING, "method.kind", "random-dense-pack"),
+        (PackingRecipe, PACKING, "method.growth_steps", 60.0),
         (Specimen, SPECIMEN, "packing", "../cube-50mm"),
         (UniaxialCompression, PROTOCOL, "max_steps", 2.0e6),
         (StudyConfig, SWEEP, "study.replicates", 14.0),
@@ -168,6 +175,12 @@ def test_a_wrong_type_or_form_is_an_error(
         (Material, MATERIAL, "interaction_radius", 0.9),
         (Material, MATERIAL, "friction_angle", math.pi / 2),
         (PackingRecipe, PACKING, "particles.relative_spread", 1.0),
+        (PackingRecipe, PACKING, "method.solid_fraction", 1.0),
+        (PackingRecipe, PACKING, "method.start_scale", 1.0),
+        (PackingRecipe, PACKING, "method.max_unbalanced", 0.0),
+        (PackingRecipe, PACKING, "method.numerics.damping", 1.0),
+        (PackingRecipe, PACKING, "method.contacts.young", 0.0),
+        (PackingRecipe, PACKING, "method.contacts.friction_angle", math.pi / 2),
         (UniaxialCompression, PROTOCOL, "strain_rate", 0.05),
         (UniaxialCompression, PROTOCOL, "stop_after_peak", 1.0),
         (StudyConfig, SWEEP, "study.replicates", 0),
@@ -257,6 +270,34 @@ def test_the_unit_check_finds_a_number_without_a_unit() -> None:
 def test_a_specimen_has_exactly_one_material(value: object) -> None:
     """Pores are voids, not a material; several materials come later."""
     assert errors(Specimen, changed(SPECIMEN, "material", value))
+
+
+@pytest.mark.req("ARCH-3")
+@pytest.mark.parametrize(
+    "dotted",
+    [
+        *(f"method.{name}" for name in Growth.model_fields),
+        *(f"method.contacts.{name}" for name in Frictional.model_fields),
+        "method.numerics.time_step_factor",
+        "method.numerics.damping",
+    ],
+)
+def test_every_setting_of_the_packing_method_is_required(dotted: str) -> None:
+    """So no default in our code can change a packing (decision 0009).
+
+    Only the number of threads has one: one, as REPRO-5 asks.
+    """
+    assert errors(PackingRecipe, changed(PACKING, dotted, DELETE)) == ["missing"]
+
+
+@pytest.mark.req("EXP-11")
+def test_the_packing_growth_fits_in_its_step_limit() -> None:
+    """Growth steps times relaxation steps, before the final relaxation."""
+    growth = read(PACKING)["method"]
+    limit = growth["growth_steps"] * growth["relax_steps"]
+    with pytest.raises(ValidationError, match="would reach max_steps"):
+        PackingRecipe.model_validate(changed(PACKING, "method.max_steps", limit))
+    PackingRecipe.model_validate(changed(PACKING, "method.max_steps", limit + 1))
 
 
 @pytest.mark.req("EXP-3")

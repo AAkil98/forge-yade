@@ -1,9 +1,9 @@
 {
   "format": "run-directory/1",
-  "packing_id": "b6cc8dc029b9aa73c829cfbd494994fe6f95e6c63ff2c4c001fe73964a07e5da",
+  "packing_id": "b7e368a1857d84c2106f06b74b7e2d3a997d8a2512385bb900cd1f78b3c46f77",
   "inputs": {
     "format": "run-directory/1",
-    "packing_id": "b6cc8dc029b9aa73c829cfbd494994fe6f95e6c63ff2c4c001fe73964a07e5da",
+    "packing_id": "b7e368a1857d84c2106f06b74b7e2d3a997d8a2512385bb900cd1f78b3c46f77",
     "identity": {
       "recipe": {
         "shape": {
@@ -17,6 +17,26 @@
         "particles": {
           "radius": 0.0025,
           "relative_spread": 0.3
+        },
+        "method": {
+          "kind": "growth",
+          "solid_fraction": 0.6,
+          "start_scale": 0.7,
+          "growth_steps": 60,
+          "relax_steps": 200,
+          "max_unbalanced": 0.001,
+          "max_steps": 200000,
+          "numerics": {
+            "time_step_factor": 0.5,
+            "damping": 0.7,
+            "threads": 1
+          },
+          "contacts": {
+            "young": 100000000.0,
+            "poisson": 0.5,
+            "friction_angle": 0.0,
+            "density": 2600.0
+          }
         }
       },
       "seed": 1234567,

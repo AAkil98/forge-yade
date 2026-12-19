@@ -4,15 +4,15 @@
 People write them as TOML files in `catalog/<kind>/<name>.toml`, and studies
 refer to them by name. Each schema covers what M1 needs; the others come
 with the code that uses them: pores (§2.1), another contact model (ARCH-4),
-calibrated materials (CAL-4), packing methods and other protocols.
+calibrated materials (CAL-4), other packing methods and other protocols.
 """
 
 from __future__ import annotations
 
 import math
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from forge_yade.schemas.base import (
     CatalogName,
@@ -26,6 +26,7 @@ from forge_yade.schemas.base import (
     Radian,
     Text,
 )
+from forge_yade.schemas.study import Numerics
 
 
 class Literature(Model):
@@ -107,17 +108,88 @@ class Particles(Model):
     one size (YADE: `rRelFuzz`)."""
 
 
-class PackingRecipe(Model):
-    """How a packing is made, apart from its seed (§2.1, EXP-8).
+class Frictional(Model):
+    """Contacts' settings: linear elastic, with Coulomb friction.
 
-    The generation method and its settings come with the packing code.
+    YADE: `FrictMat`, with the `Law2_ScGeom_FrictPhys_CundallStrack` law.
     """
+
+    young: Annotated[Pascal, Field(gt=0)]
+    """Young's modulus of the contacts (YADE: `FrictMat.young`)."""
+
+    poisson: Annotated[Dimensionless, Field(ge=0)]
+    """Ratio of shear to normal contact stiffness (YADE: `FrictMat.poisson`)."""
+
+    friction_angle: Annotated[Radian, Field(ge=0, lt=math.pi / 2)]
+    """Friction angle of the contacts (YADE: `FrictMat.frictionAngle`)."""
+
+    density: Annotated[KilogramPerCubicMetre, Field(gt=0)]
+    """Density of the particles (YADE: `FrictMat.density`)."""
+
+
+class Growth(Model):
+    """A packing method: spheres grown inside the box (decision 0009).
+
+    YADE's `makeCloud` places the spheres in the box, their radii scaled by
+    `start_scale`, at positions drawn from the packing's seed. Their number is
+    the one that gives `solid_fraction`, to the nearest sphere. Their radii
+    then grow to their final size in `growth_steps` equal ratios, inside
+    walls on the box's faces, with `relax_steps` steps after each. Then the
+    packing relaxes until the unbalanced force is at most `max_unbalanced`.
+    """
+
+    kind: Literal["growth"]
+    """The method: `growth`, for now."""
+
+    solid_fraction: Annotated[Dimensionless, Field(gt=0, lt=1)]
+    """The spheres' volume over the box's, which sets how many there are:
+    the packing density (CAL-6)."""
+
+    start_scale: Annotated[Dimensionless, Field(gt=0, lt=1)]
+    """The spheres' radii when they're placed, as a fraction of their final
+    radii."""
+
+    growth_steps: Annotated[Integer, Field(ge=1)]
+    """How many equal ratios the radii grow in."""
+
+    relax_steps: Annotated[Integer, Field(ge=1)]
+    """Steps run after each growth."""
+
+    max_unbalanced: Annotated[Dimensionless, Field(gt=0)]
+    """The relaxation ends once the unbalanced force is at most this: the
+    mean force on the spheres over the mean contact force (YADE:
+    `unbalancedForce`)."""
+
+    max_steps: Annotated[Integer, Field(gt=0)]
+    """Step limit, growth included: a packing that reaches it fails
+    (EXP-11)."""
+
+    numerics: Numerics
+    """The numerical settings of the compaction."""
+
+    contacts: Frictional
+    """The contacts' settings during the compaction: the packing's own, not a
+    material's (§2.1)."""
+
+    @model_validator(mode="after")
+    def _growth_within_the_limit(self) -> Self:
+        if self.growth_steps * self.relax_steps >= self.max_steps:
+            message = "the growth alone would reach max_steps (EXP-11)"
+            raise ValueError(message)
+        return self
+
+
+class PackingRecipe(Model):
+    """How a packing is made, apart from its seed (§2.1, EXP-8)."""
 
     shape: Box
     """The specimen's shape, which the particles fill."""
 
     particles: Particles
     """The particles' sizes."""
+
+    method: Growth
+    """How the particles are placed (decision 0009)."""
 
 
 class Specimen(Model):

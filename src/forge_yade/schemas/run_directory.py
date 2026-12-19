@@ -4,8 +4,8 @@
 Every JSON file names the directory's format version (decision 0008).
 Readers refuse a version they don't know, and forge keeps reading every
 earlier one (ARCH-11). Version 1 is a draft until the first real run is
-written to a data store: the packing method's settings, `packing.npz`'s
-arrays and the final series columns come with the simulation code.
+written to a data store, so the simulation code may still change it: the
+series' final columns come with the protocol code.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 from pydantic import AwareDatetime, Field, ValidationError, model_validator
 
 from forge_yade.schemas.base import (
+    Array,
     Byte,
     CatalogName,
     Column,
@@ -385,7 +386,27 @@ class Claim(Model):
     """When the launcher claimed it."""
 
 
-# The columns of the outputs' tables, as DATA-5 asks.
+# The arrays and columns of the outputs, as DATA-5 asks.
+
+PACKING_ARRAYS: tuple[Array, ...] = (
+    Array(
+        name="centers",
+        dtype="float64",
+        shape="(n, 3)",
+        unit="m",
+        meaning="Each sphere's centre: x, y and z, with the box's lower corner"
+        " at the origin.",
+    ),
+    Array(
+        name="radii",
+        dtype="float64",
+        shape="(n,)",
+        unit="m",
+        meaning="Each sphere's radius, in the order of `centers`.",
+    ),
+)
+"""The arrays of a packing directory's `packing.npz`, which holds no others
+(decision 0009)."""
 
 SERIES: dict[str, tuple[Column, ...]] = {
     "uniaxial-compression": (
