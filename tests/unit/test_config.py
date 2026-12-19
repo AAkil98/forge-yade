@@ -1,0 +1,362 @@
+# SPDX-License-Identifier: MIT
+"""Unit tests of loading and resolving configs, src/forge_yade/config/.
+
+They read the example configs in tests/examples/, which are laid out like
+the repo's catalog/ and studies/ folders, or a copy of them in a temporary
+folder when a test breaks a file.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import tomllib
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import pytest
+
+from forge_yade.config.catalog import Catalog
+from forge_yade.config.files import ConfigError
+from forge_yade.config.study import load_study, resolve
+from forge_yade.schemas.study import StudyConfig
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from forge_yade.config.study import Variation
+
+REPO = Path(__file__).resolve().parents[2]
+EXAMPLES = REPO / "tests" / "examples"
+SWEEP = EXAMPLES / "studies/density-sweep/study.toml"
+LISTED = EXAMPLES / "studies/rate-check/study.toml"
+
+# What messages call the studies these tests resolve from data, not files.
+SHOWN = "studies/test/study.toml"
+
+
+def read(path: Path) -> dict[str, Any]:
+    """Return a TOML file's contents."""
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def base_only(overrides: dict[str, Any]) -> dict[str, Any]:
+    """Return the sweep example without its sweep, and with these overrides."""
+    data = read(SWEEP)
+    del data["sweep"]
+    data["base"]["overrides"] = overrides
+    return data
+
+
+def resolved(data: dict[str, Any]) -> list[Variation]:
+    """Return the variations of a study given as data."""
+    return resolve(StudyConfig.model_validate(data), Catalog(EXAMPLES), SHOWN)
+
+
+def problems(data: dict[str, Any]) -> list[str]:
+    """Return the problems that resolving a study given as data finds."""
+    with pytest.raises(ConfigError) as raised:
+        resolved(data)
+    return str(raised.value).splitlines()
+
+
+def load_every_config(root: Path) -> list[str]:
+    """Load every catalog entry and study under `root`; return their paths."""
+    catalog = Catalog(root)
+    entries = sorted((root / "catalog").glob("*/*.toml"))
+    for path in entries:
+        catalog.entry(path.parent.name, path.stem)
+    studies = sorted((root / "studies").glob("*/study.toml"))
+    for path in studies:
+        load_study(root, path.parent.name, catalog)
+    return [path.relative_to(root).as_posix() for path in entries + studies]
+
+
+@pytest.fixture
+def copied(tmp_path: Path) -> Path:
+    """Return a copy of the examples, for a test to break."""
+    return Path(shutil.copytree(EXAMPLES, tmp_path / "examples"))
+
+
+# Tests of resolving studies, for ARCH-5.
+
+
+@pytest.mark.req("ARCH-5")
+def test_a_sweep_resolves_catalog_names_and_overrides() -> None:
+    """§6.2's example: one variation per material, each with the base's override."""
+    study = load_study(EXAMPLES, "density-sweep")
+    materials = ["cc-400-cpm", "cc-600-cpm", "cc-800-cpm"]
+    assert [v.values for v in study.variations] == [
+        {"specimen.material": m} for m in materials
+    ]
+    assert [v.names.material for v in study.variations] == materials
+    assert [v.material.density for v in study.variations] == [400.0, 600.0, 800.0]
+    catalog = Catalog(EXAMPLES)
+    for variation in study.variations:
+        assert (variation.names.specimen, variation.names.packing) == (
+            "cube-50mm",
+            "cube-50mm",
+        )
+        assert variation.packing == catalog.packing("cube-50mm")
+        # The example overrides the strain rate with the catalog's own value.
+        assert variation.protocol == catalog.protocol("uniaxial-compression")
+        assert variation.numerics == study.config.base.numerics
+
+
+@pytest.mark.req("ARCH-5")
+def test_a_sweep_varies_its_last_axis_fastest() -> None:
+    """Every combination of the axes, in a stable order."""
+    data = base_only({})
+    data["sweep"] = {
+        "specimen.material": ["cc-400-cpm", "cc-600-cpm"],
+        "protocol.strain_rate": [-0.05, -0.005],
+    }
+    assert [(v.names.material, v.protocol.strain_rate) for v in resolved(data)] == [
+        ("cc-400-cpm", -0.05),
+        ("cc-400-cpm", -0.005),
+        ("cc-600-cpm", -0.05),
+        ("cc-600-cpm", -0.005),
+    ]
+
+
+@pytest.mark.req("ARCH-5")
+def test_listed_variations_set_their_own_values() -> None:
+    """What a variation doesn't set keeps the catalog's value."""
+    first, second = load_study(EXAMPLES, "rate-check").variations
+    assert (first.protocol.strain_rate, first.protocol.max_steps) == (-0.05, 2_000_000)
+    assert (second.protocol.strain_rate, second.protocol.max_steps) == (
+        -0.005,
+        20_000_000,
+    )
+    assert (first.numerics.threads, second.numerics.threads) == (2, 2)
+
+
+@pytest.mark.req("ARCH-5")
+@pytest.mark.parametrize(
+    ("path", "value", "get"),
+    [
+        ("specimen.material", "cc-600-cpm", lambda v: v.names.material),
+        ("packing.particles.radius", 3.0e-3, lambda v: v.packing.particles.radius),
+        (
+            "packing.shape.dimensions",
+            [0.1, 0.1, 0.2],
+            lambda v: v.packing.shape.dimensions,
+        ),
+        ("material.young", 2.0e9, lambda v: v.material.young),
+        (
+            "material.origin.references",
+            ["doi:10.0000/other"],
+            lambda v: v.material.origin.references,
+        ),
+        ("protocol.strain_rate", -0.01, lambda v: v.protocol.strain_rate),
+        ("numerics.damping", 0.1, lambda v: v.numerics.damping),
+        ("numerics.threads", 4, lambda v: v.numerics.threads),
+    ],
+)
+def test_an_override_sets_a_value_in_any_part(
+    path: str, value: object, get: Callable[[Variation], object]
+) -> None:
+    """Without a sweep or a list, the study has one variation: the base."""
+    (variation,) = resolved(base_only({path: value}))
+    assert variation.values == {}
+    assert get(variation) == value
+
+
+@pytest.mark.req("ARCH-5", "EXP-1")
+def test_an_integer_sets_a_float_parameter_as_a_float() -> None:
+    """As in a catalog entry, so that `1` and `1.0` give the same value."""
+    (variation,) = resolved(base_only({"material.young": 2_000_000_000}))
+    assert isinstance(variation.material.young, float)
+
+
+# Tests of what a study can't do, for EXP-1 and ARCH-5.
+
+
+@pytest.mark.req("EXP-1")
+@pytest.mark.parametrize(
+    ("path", "value", "message"),
+    [
+        ("protocol.strain_rat", -0.05, "no such parameter"),
+        ("packing.particles.radius.mean", 1.0e-3, "no such parameter"),
+        ("structure.pores", 0.3, "a path starts with specimen, packing, material"),
+        ("protocol.max_steps", 2.0e7, "Input should be a valid integer"),
+        ("protocol.strain_rate", "fast", "Input should be a valid number"),
+        ("protocol.strain_rate", True, "Input should be a valid number"),
+        ("protocol.strain_rate", 0.05, "Input should be less than 0"),
+        ("material.origin.references", [], "List should have at least 1 item"),
+        ("specimen.material", "../cc-400-cpm", "String should match pattern"),
+        (
+            "specimen.material",
+            "cc-999-cpm",
+            "catalog/materials/cc-999-cpm.toml doesn't exist",
+        ),
+        (
+            "packing.particles",
+            {"radius": -1.0, "relative_spread": 0.3},
+            "packing.particles.radius: Input should be greater than 0",
+        ),
+    ],
+)
+def test_a_bad_override_is_an_error(path: str, value: object, message: str) -> None:
+    """Each names the study's file, the override and what's wrong with it."""
+    (problem,) = problems(base_only({path: value}))
+    assert problem.startswith(f"{SHOWN}: [base.overrides] {path} = {value!r}: ")
+    assert message in problem
+
+
+@pytest.mark.req("EXP-1")
+def test_every_problem_is_listed() -> None:
+    """Not only the first, so one check finds them all."""
+    overrides = {"protocol.max_steps": 2.0e7, "numerics.damping": 2.0}
+    first, second = problems(base_only(overrides))
+    assert "protocol.max_steps" in first
+    assert "numerics.damping" in second
+
+
+@pytest.mark.req("EXP-1")
+def test_a_bad_sweep_value_is_reported_once() -> None:
+    """Every combination with it fails, but the problem is the same one."""
+    data = base_only({})
+    data["sweep"] = {
+        "specimen.material": ["cc-400-cpm", "cc-600-cpm", "cc-800-cpm"],
+        "protocol.strain_rate": [-0.05, 0.05],
+    }
+    assert problems(data) == [
+        f"{SHOWN}: [sweep] protocol.strain_rate = 0.05: Input should be less than 0"
+    ]
+
+
+@pytest.mark.req("EXP-1")
+def test_a_bad_listed_variation_is_named() -> None:
+    """By its position in the list, counted from 1."""
+    data = read(LISTED)
+    data["variations"][1]["protocol.max_steps"] = 2.0e7
+    (problem,) = problems(data)
+    setting = "variation 2 protocol.max_steps = 20000000.0"
+    assert problem.startswith(f"{SHOWN}: {setting}: ")
+
+
+@pytest.mark.req("ARCH-5")
+@pytest.mark.parametrize(
+    ("overrides", "sweep"),
+    [
+        ({"protocol.strain_rate": -0.05}, {"protocol.strain_rate": [-0.005]}),
+        (
+            {
+                "packing.particles": {"radius": 3.0e-3, "relative_spread": 0.3},
+                "packing.particles.radius": 2.0e-3,
+            },
+            {},
+        ),
+    ],
+    ids=["in the base and a sweep", "a table and a value inside it"],
+)
+def test_a_parameter_is_set_in_one_place(
+    overrides: dict[str, Any], sweep: dict[str, Any]
+) -> None:
+    """Otherwise one setting would silently replace the other."""
+    data = base_only(overrides)
+    data["sweep"] = sweep
+    (problem,) = problems(data)
+    assert problem.endswith("each parameter is set in one place only")
+
+
+@pytest.mark.req("ARCH-5")
+@pytest.mark.parametrize(
+    ("key", "name", "shown"),
+    [
+        ("specimen", "sphere", "catalog/specimens/sphere.toml"),
+        ("protocol", "shear", "catalog/protocols/shear.toml"),
+    ],
+)
+def test_an_unknown_catalog_name_is_an_error(key: str, name: str, shown: str) -> None:
+    """Named with what named it."""
+    data = base_only({})
+    data["base"][key] = name
+    assert problems(data) == [
+        f"{SHOWN}: [base] {key} = {name!r}: {shown} doesn't exist"
+    ]
+
+
+@pytest.mark.req("EXP-1")
+def test_a_bad_catalog_entry_is_named_with_the_study_that_uses_it(
+    copied: Path,
+) -> None:
+    """The entry's own file, and the setting that chose it."""
+    material = copied / "catalog/materials/cc-600-cpm.toml"
+    material.write_text(
+        material.read_text().replace("young = 2.5e9", 'young = "2.5e9"')
+    )
+    with pytest.raises(ConfigError) as raised:
+        load_study(copied, "density-sweep")
+    study, setting = "studies/density-sweep/study.toml", "[sweep] specimen.material"
+    expected = (
+        f"{study}: {setting} = 'cc-600-cpm': catalog/materials/cc-600-cpm.toml:"
+        " young: Input should be a valid number"
+    )
+    assert str(raised.value).splitlines() == [expected]
+
+
+@pytest.mark.req("EXP-1")
+@pytest.mark.parametrize(
+    ("start", "message"),
+    [
+        ("seed = ", "not TOML: "),
+        ("[study]\ncolour = 'red'\n", "study.colour: Extra inputs are not permitted"),
+    ],
+    ids=["not TOML", "an unknown key"],
+)
+def test_a_bad_study_file_is_an_error(copied: Path, start: str, message: str) -> None:
+    """Checked against its schema before anything is resolved."""
+    path = copied / "studies/density-sweep/study.toml"
+    path.write_text(start + path.read_text().partition("[study]\n")[2])
+    shown = "studies/density-sweep/study.toml"
+    with pytest.raises(ConfigError, match=f"^{re.escape(f'{shown}: {message}')}"):
+        load_study(copied, "density-sweep")
+
+
+# Tests of loading every config, for ARCH-11.
+
+
+@pytest.mark.req("ARCH-11")
+def test_every_config_in_the_repo_loads() -> None:
+    """Configs carry no version, so a schema change must update them all."""
+    load_every_config(REPO)
+
+
+@pytest.mark.req("ARCH-11", "ARCH-5")
+def test_every_example_config_loads() -> None:
+    """Each catalog entry, and each study with its variations resolved."""
+    assert load_every_config(EXAMPLES) == [
+        "catalog/materials/cc-400-cpm.toml",
+        "catalog/materials/cc-600-cpm.toml",
+        "catalog/materials/cc-800-cpm.toml",
+        "catalog/packings/cube-50mm.toml",
+        "catalog/protocols/uniaxial-compression.toml",
+        "catalog/specimens/cube-50mm.toml",
+        "studies/density-sweep/study.toml",
+        "studies/rate-check/study.toml",
+    ]
+
+
+@pytest.mark.req("ARCH-11")
+@pytest.mark.parametrize(
+    ("folder", "name", "message"),
+    [
+        ("pores", "voids", "catalog/pores: not a catalog folder"),
+        (
+            "packings",
+            "Cube_50mm",
+            "catalog/packings/Cube_50mm.toml: not a catalog name",
+        ),
+    ],
+)
+def test_a_config_forge_cant_name_is_an_error(
+    copied: Path, folder: str, name: str, message: str
+) -> None:
+    """So no file in the catalog goes unchecked."""
+    catalog = copied / "catalog"
+    (catalog / folder).mkdir(exist_ok=True)
+    shutil.copy(catalog / "packings/cube-50mm.toml", catalog / folder / f"{name}.toml")
+    with pytest.raises(ConfigError, match=f"^{re.escape(message)}"):
+        load_every_config(copied)

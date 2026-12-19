@@ -1,0 +1,14 @@
+# An example for the tests: its values are made up, not a material to use.
+contact_model = "cpm"
+young = 4.0e9             # Pa
+poisson = 0.2             # 1
+friction_angle = 0.5      # rad
+sigma_t = 1.0e6           # Pa
+eps_crack_onset = 2.0e-4  # 1
+rel_ductility = 30.0      # 1
+density = 800.0           # kg/m^3
+interaction_radius = 1.5  # 1
+
+[origin]
+kind = "literature"
+references = ["doi:10.0000/made-up"]
