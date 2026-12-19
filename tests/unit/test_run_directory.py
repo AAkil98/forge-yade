@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from forge_yade.schemas.base import Model
+from forge_yade.schemas.base import FormatError, Model
 from forge_yade.schemas.ids import canonical_json, identity_id
 from forge_yade.schemas.run_directory import (
     PACKING_ARRAYS,
@@ -26,7 +26,6 @@ from forge_yade.schemas.run_directory import (
     SERIES,
     Claim,
     Failure,
-    FormatError,
     PackingInputs,
     PackingProvenance,
     RunIdentity,

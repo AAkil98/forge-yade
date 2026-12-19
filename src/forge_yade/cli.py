@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 from forge_yade.config.files import ConfigError
 from forge_yade.config.study import check_name, load_study
+from forge_yade.store.layout import StoreError, init_store
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -31,6 +32,10 @@ MARKERS = Path("/etc/forge-yade")
 
 # No file in git may be this large or larger (QUAL-7, DATA-1).
 MAX_FILE_BYTES = 1_000_000
+
+# The data store, as messages name it: the container sees it only at its
+# mount point, not at its path on the host (data-store.md §4).
+STORE_SHOWN = "FORGE_DATA_STORE's folder"
 
 
 class RefusedError(Exception):
@@ -70,6 +75,23 @@ def parser() -> argparse.ArgumentParser:
         "study", type=study_name, help="the study's name: its folder in studies/"
     )
     check.set_defaults(command=run_check)
+
+    store = commands.add_parser(
+        "store",
+        help="make this machine's data store",
+        description="Data stores: the folders where packings, runs and results live.",
+    )
+    actions = store.add_subparsers(title="actions", metavar="action", required=True)
+    init = actions.add_parser(
+        "init",
+        help="make the data store, in an empty folder",
+        description=(
+            "Make a data store in the folder that FORGE_DATA_STORE names, which"
+            " must be empty apart from hidden entries (DATA-15,"
+            " docs/interfaces/data-store.md). On a data store, change nothing."
+        ),
+    )
+    init.set_defaults(command=run_store_init)
 
     test = commands.add_parser(
         "test",
@@ -117,6 +139,29 @@ def run_check(args: argparse.Namespace) -> int:
         return 1
     count = len(study.variations)
     print(f"forge: {study.name} is valid: {count} variation{'' if count == 1 else 's'}")
+    return 0
+
+
+def data_store() -> Path:
+    """Return the data store's folder, as the forge script mounts it (DATA-2)."""
+    value = os.environ.get("FORGE_DATA_STORE")
+    if not value:
+        message = "no data store: FORGE_DATA_STORE isn't set; start forge with ./forge"
+        raise RefusedError(message)
+    return Path(value)
+
+
+def run_store_init(_: argparse.Namespace) -> int:
+    """Make the data store, or say it's one already (DATA-15)."""
+    try:
+        made = init_store(data_store(), STORE_SHOWN)
+    except StoreError as error:
+        print(f"forge: {error}", file=sys.stderr)
+        return 1
+    if made:
+        print(f"forge: made a data store in {STORE_SHOWN}")
+    else:
+        print(f"forge: {STORE_SHOWN} is a data store already; nothing changed")
     return 0
 
 

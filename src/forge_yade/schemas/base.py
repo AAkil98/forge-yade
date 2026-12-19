@@ -3,9 +3,13 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+import json
+from typing import TYPE_CHECKING, Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class Model(BaseModel):
@@ -101,3 +105,38 @@ class Array(Model):
 
     meaning: Text
     """What the array holds."""
+
+
+# Reading files that name their format version, as ARCH-11 asks.
+
+
+class FormatError(Exception):
+    """A file this forge can't read; the message names the file."""
+
+
+def read_versioned[T: Model](
+    path: Path, schema: type[T], reads: tuple[str, ...], shown: str | None = None
+) -> T:
+    """Read a JSON file whose `format` key names its version (ARCH-11).
+
+    A version this forge doesn't read, given in `reads`, is refused first,
+    with the file and the version named, before anything else is checked.
+    Messages name the file as `shown`, by default its path.
+    """
+    name = str(path) if shown is None else shown
+    raw = path.read_bytes()
+    try:
+        data = json.loads(raw)
+    except ValueError as error:
+        message = f"{name}: not JSON: {error}"
+        raise FormatError(message) from error
+    version = data.get("format") if isinstance(data, dict) else None
+    if version not in reads:
+        known = ", ".join(reads)
+        message = f"{name}: unknown format {version!r}; this forge reads {known}"
+        raise FormatError(message)
+    try:
+        return schema.model_validate_json(raw)
+    except ValidationError as error:
+        message = f"{name}: {error}"
+        raise FormatError(message) from error

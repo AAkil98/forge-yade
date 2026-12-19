@@ -10,10 +10,9 @@ series' final columns come with the protocol code.
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING, Annotated, Literal, Self
 
-from pydantic import AwareDatetime, Field, ValidationError, model_validator
+from pydantic import AwareDatetime, Field, model_validator
 
 from forge_yade.schemas.base import (
     Array,
@@ -26,6 +25,7 @@ from forge_yade.schemas.base import (
     Second,
     Sha256,
     Text,
+    read_versioned,
 )
 from forge_yade.schemas.catalog import (
     CpmValues,
@@ -427,32 +427,10 @@ SERIES: dict[str, tuple[Column, ...]] = {
 """The columns of `series.csv`, by the protocol's loading type."""
 
 
-# Reading the files, as ARCH-11 asks.
-
-
-class FormatError(Exception):
-    """A file this forge can't read; the message names the file."""
-
-
 def read[T: Model](path: Path, schema: type[T]) -> T:
     """Read a JSON file of a run or packing directory (ARCH-11).
 
     A format version this forge doesn't read is refused first, with the file
-    and the version named, before anything else is checked.
+    and the version named, before anything else is checked (`FormatError`).
     """
-    raw = path.read_bytes()
-    try:
-        data = json.loads(raw)
-    except ValueError as error:
-        message = f"{path}: not JSON: {error}"
-        raise FormatError(message) from error
-    version = data.get("format") if isinstance(data, dict) else None
-    if version not in READS:
-        known = ", ".join(READS)
-        message = f"{path}: unknown format {version!r}; this forge reads {known}"
-        raise FormatError(message)
-    try:
-        return schema.model_validate_json(raw)
-    except ValidationError as error:
-        message = f"{path}: {error}"
-        raise FormatError(message) from error
+    return read_versioned(path, schema, READS)

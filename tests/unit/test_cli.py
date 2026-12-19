@@ -108,6 +108,9 @@ def repo(tmp_path: Path) -> Path:
         ["test", "extra"],
         ["check"],
         ["check", "../studies"],
+        ["store"],
+        ["store", "frobnicate"],
+        ["store", "init", "extra"],
     ],
     ids=[
         "no command",
@@ -116,6 +119,9 @@ def repo(tmp_path: Path) -> Path:
         "extra argument",
         "no study",
         "not a study's name",
+        "no store action",
+        "unknown store action",
+        "extra store argument",
     ],
 )
 def test_a_usage_error_exits_with_2(argv: list[str]) -> None:
@@ -249,6 +255,54 @@ def test_forge_check_fails_on_a_study_that_doesnt_exist(
     """A name that can be a study's, but isn't one."""
     assert cli.main(["check", "no-such-study"]) == 1
     assert "studies/no-such-study/study.toml doesn't exist" in capsys.readouterr().err
+
+
+@pytest.fixture
+def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Return an empty folder, named by FORGE_DATA_STORE as the script sets it."""
+    made = tmp_path / "store"
+    made.mkdir()
+    monkeypatch.setenv("FORGE_DATA_STORE", str(made))
+    return made
+
+
+@pytest.mark.req("DATA-15")
+@pytest.mark.usefixtures("image")
+def test_forge_store_init_makes_the_store_then_changes_nothing(
+    store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The one-time setup's last step, safe to run twice (data-store.md §3)."""
+    assert cli.main(["store", "init"]) == 0
+    assert "made a data store in FORGE_DATA_STORE's folder" in capsys.readouterr().out
+    before = (store / "store.json").read_bytes()
+    assert cli.main(["store", "init"]) == 0
+    assert "a data store already; nothing changed" in capsys.readouterr().out
+    assert (store / "store.json").read_bytes() == before
+
+
+@pytest.mark.req("DATA-15")
+@pytest.mark.usefixtures("image")
+def test_forge_store_init_refuses_a_folder_that_isnt_empty(
+    store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The message names the setting, not the container's path for the folder."""
+    (store / "notes.txt").write_text("mine")
+    assert cli.main(["store", "init"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith(f"forge: {cli.STORE_SHOWN} isn't empty: it holds notes.txt")
+    assert str(store) not in err
+    assert not (store / "store.json").exists()
+
+
+@pytest.mark.req("DATA-2")
+@pytest.mark.usefixtures("image")
+def test_forge_store_init_needs_the_data_store_setting(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Only the forge script, which mounts the store, sets it."""
+    monkeypatch.delenv("FORGE_DATA_STORE", raising=False)
+    assert cli.main(["store", "init"]) == 1
+    assert "FORGE_DATA_STORE isn't set" in capsys.readouterr().err
 
 
 @pytest.mark.req("QUAL-7")
