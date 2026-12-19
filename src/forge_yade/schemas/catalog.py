@@ -205,15 +205,39 @@ class Specimen(Model):
     """The material, by catalog name: exactly one for now (CONCEPT-3)."""
 
 
-class UniaxialCompression(Model):
-    """A test protocol: uniaxial compression along z (§2.1).
+class Platens(Model):
+    """Rigid platens, and their contacts with the spheres (decision 0011).
 
-    The test stops at a strain limit, or once the stress has fallen past
-    its peak, whichever comes first.
+    YADE: `FrictMat`. Each contact's normal stiffness is the harmonic mean of
+    the platen's and the material's Young's moduli times the radius, and its
+    friction angle the smaller of the two.
+    """
+
+    young: Annotated[Pascal, Field(gt=0)]
+    """Young's modulus of the platens' contacts (YADE: `FrictMat.young`)."""
+
+    poisson: Annotated[Dimensionless, Field(ge=0)]
+    """Ratio of shear to normal contact stiffness (YADE: `FrictMat.poisson`)."""
+
+    friction_angle: Annotated[Radian, Field(ge=0, lt=math.pi / 2)]
+    """Friction angle of the platens; 0 makes them frictionless (YADE:
+    `FrictMat.frictionAngle`)."""
+
+
+class UniaxialCompression(Model):
+    """A test protocol: uniaxial compression along z between platens (§2.1).
+
+    The platens start touching the outermost spheres, then move toward each
+    other, each at half the strain rate times the initial height; the sides
+    are free (decision 0011). The test stops at a strain limit, or once the
+    stress has fallen past its peak, whichever comes first.
     """
 
     loading: Literal["uniaxial-compression"]
     """The loading type: `uniaxial-compression`."""
+
+    platens: Platens
+    """The platens that load the specimen."""
 
     strain_rate: Annotated[PerSecond, Field(lt=0)]
     """Axial strain rate: negative, since the specimen shortens."""
@@ -222,8 +246,8 @@ class UniaxialCompression(Model):
     """The test stops when the axial strain reaches this value."""
 
     stop_after_peak: Annotated[Dimensionless, Field(gt=0, lt=1)]
-    """After the peak, the test stops when the axial stress falls to this
-    fraction of the peak stress."""
+    """After the peak, the test stops once the axial stress falls strictly
+    below this fraction of the largest stress so far."""
 
     max_steps: Annotated[Integer, Field(gt=0)]
     """Step limit: a run that reaches it fails (EXP-11)."""

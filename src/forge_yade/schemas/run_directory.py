@@ -419,12 +419,19 @@ SERIES: dict[str, tuple[Column, ...]] = {
         Column(
             name="axial_strain",
             unit="1",
-            meaning="Strain along z: negative in compression.",
+            meaning=(
+                "Strain along z: the change in the platens' gap over their"
+                " initial gap, negative in compression (decision 0011)."
+            ),
         ),
         Column(
             name="axial_stress",
             unit="Pa",
-            meaning="Stress along z: negative in compression.",
+            meaning=(
+                "Nominal stress along z: the mean force of the spheres on the"
+                " two platens over the specimen's initial cross-section,"
+                " negative in compression (decision 0011)."
+            ),
         ),
     ),
 }

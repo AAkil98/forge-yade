@@ -25,6 +25,7 @@ from forge_yade.schemas.catalog import (
     Growth,
     Material,
     PackingRecipe,
+    Platens,
     Specimen,
     UniaxialCompression,
 )
@@ -126,6 +127,7 @@ def test_every_schema_has_an_example() -> None:
         (PackingRecipe, PACKING, "method.contacts.colour"),
         (Specimen, SPECIMEN, "colour"),
         (UniaxialCompression, PROTOCOL, "colour"),
+        (UniaxialCompression, PROTOCOL, "platens.colour"),
         (StudyConfig, SWEEP, "colour"),
         (StudyConfig, SWEEP, "study.colour"),
         (StudyConfig, SWEEP, "study.computing.colour"),
@@ -183,6 +185,9 @@ def test_a_wrong_type_or_form_is_an_error(
         (PackingRecipe, PACKING, "method.contacts.friction_angle", math.pi / 2),
         (UniaxialCompression, PROTOCOL, "strain_rate", 0.05),
         (UniaxialCompression, PROTOCOL, "stop_after_peak", 1.0),
+        (UniaxialCompression, PROTOCOL, "platens.young", 0.0),
+        (UniaxialCompression, PROTOCOL, "platens.poisson", -0.1),
+        (UniaxialCompression, PROTOCOL, "platens.friction_angle", math.pi / 2),
         (StudyConfig, SWEEP, "study.replicates", 0),
         (StudyConfig, SWEEP, "base.numerics.threads", 0),
     ],
@@ -288,6 +293,20 @@ def test_every_setting_of_the_packing_method_is_required(dotted: str) -> None:
     Only the number of threads has one: one, as REPRO-5 asks.
     """
     assert errors(PackingRecipe, changed(PACKING, dotted, DELETE)) == ["missing"]
+
+
+@pytest.mark.req("ARCH-3")
+@pytest.mark.parametrize(
+    "dotted",
+    [
+        *UniaxialCompression.model_fields,
+        *(f"platens.{name}" for name in Platens.model_fields),
+    ],
+)
+def test_every_setting_of_the_protocol_is_required(dotted: str) -> None:
+    """So no default in our code can change a run (decision 0011)."""
+    deleted = changed(PROTOCOL, dotted, DELETE)
+    assert errors(UniaxialCompression, deleted) == ["missing"]
 
 
 @pytest.mark.req("EXP-11")
