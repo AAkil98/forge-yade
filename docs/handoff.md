@@ -18,8 +18,6 @@ history is the session log.
   request: this handoff, and two lessons written next to their code
 - **Waiting on the lead:**
   - merging this branch's pull request;
-  - copying this session's cross-project lessons to the knowledge base
-    (proposed at the close: see "Lessons" below);
   - still open from earlier sessions: whether `CLAUDE.md`'s closing step 2
     should say that the handoff names only `main`'s commits, tags and
     pull-request numbers; whether to remove the 3 GB spike image
@@ -104,18 +102,20 @@ history is the session log.
   not `realPeriod`; the knowledge base's master copy of `check_spec.py` is
   behind the repo's (the lead's call).
 
-## Lessons proposed for the knowledge base (decision 0004)
+## Lessons copied to the knowledge base (decision 0004)
 
-Each applies beyond this project; none is copied until the lead agrees.
+The lead agreed at the close. Each applies beyond this project, and is in
+the knowledge base's `performance/` folder:
 
-1. Splitting a fake secret into string literals doesn't hide it from a
-   secret scanner that reads `__pycache__`: CPython folds `"a" + "b"`. Use
-   an f-string with a name.
-2. Pydantic v2 strict mode: JSON input takes ISO timestamps, Python input
-   doesn't; an int is accepted into a float field. In negative tests,
-   assert that exactly one error occurred.
-3. Ruff with pydantic: list the model base classes in
-   `runtime-evaluated-base-classes`, or TC001 breaks the models; ERA001
-   flags `# Word: text.` comments.
-4. `git add a b` where `b` is staged for deletion fails with
-   `fatal: pathspec`, and adds nothing.
+1. `debugging-secret-scanner-bytecode-folding.md`: a fake secret split into
+   string literals still reaches a secret scanner that reads `__pycache__`,
+   since CPython folds `"a" + "b"`. Use an f-string with a name.
+2. `debugging-pydantic-strict-mode-inputs.md`: in strict mode, JSON input
+   takes ISO timestamps and Python input doesn't; an int is accepted into
+   a float field. In negative tests, assert that exactly one error
+   occurred.
+3. `debugging-ruff-pydantic-false-positives.md`: list the model base
+   classes in `runtime-evaluated-base-classes`, or TC001 breaks the
+   models; ERA001 flags `# Word: text.` comments.
+4. `debugging-git-add-staged-deletion.md`: `git add a b`, where `b` is
+   staged for deletion, fails with `fatal: pathspec` and stages nothing.
