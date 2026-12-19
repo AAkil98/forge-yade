@@ -92,8 +92,8 @@ with the example packing and the example run's made-up CPM values
 
 - **Moving end layers of spheres,** as YADE's own CPM examples do: needs no
   platen settings and has no seating stage, but holding the ends rigid
-  confines them. The curve stayed on a plateau for twice the strain to the
-  platens' peak before softening, the run took 60% longer, and the layer's
+  confines them. The curve stayed on a plateau and peaked at a strain of
+  1.1e-2, twice the platens', the run took 60% longer, and the layer's
   thickness would be one more setting.
 - **Platens at the recipe's box faces:** where the packing's walls were.
   The spheres reaching past them would start with large forces, and so with
