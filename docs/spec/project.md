@@ -608,7 +608,7 @@ Which component does which job:
 | Launch runs locally, write SLURM job arrays, handle checkpoints and failures | EXP-9 to EXP-12 | `orchestration/` |
 | Inside YADE: generate packings, build specimens, apply contact models, run protocols, record measurements | ARCH-2, ARCH-4, CONCEPT-2 | `sim/` |
 | Write provenance records; for runs, the launcher writes them, since only it sees the whole run (timing, exit status, checksums) | REPRO-7, REPRO-8 | `provenance/` |
-| Lay out data stores, keep the run index, import lab data, pull, push and clean; provide readers that record what they read | DATA-1 to DATA-14, PAPER-1 | `store/` |
+| Lay out data stores, keep the run index, import lab data, pull, push and clean; provide readers that record what they read | DATA-1 to DATA-15, PAPER-1 | `store/` |
 | Compute metrics, results and R3 agreement | DATA-7, CAL-2, REPRO-6 | `analysis/` |
 | Calibrate, validate, run sensitivity checks | CAL-1 to CAL-12 | `calibration/` |
 | Build exhibits: figures, tables, values, methods tables, citations | PAPER-1 to PAPER-5 | `exhibits/` |
@@ -784,6 +784,7 @@ is an interface:
 | Commands | people and agents → `cli.py` | command reference, generated (QUAL-9); exit codes: 0 success, 1 failure, 2 usage error | none: same commit |
 | Host and containers | `forge` script → environment, dev and TeX containers | ENV-9, and `docs/interfaces/host.md`, written at M1 before the script: each runtime's flags (such as `--userns=keep-id` on Podman, `--containall --cleanenv` on Apptainer); HOME and TMPDIR on temporary storage; the allowed environment variables; how the script checks that the runtime started the right image; the grammar of `forge.local.env` (DATA-2) | none: same checkout |
 | Configs and catalog | people → `config/` | schemas (EXP-1) | none: in git with the code |
+| Data store | every command that uses it, through `store/` → the folder `FORGE_DATA_STORE` names | `docs/interfaces/data-store.md` (DATA-15, decision 0010): `store.json`, which marks a folder as a store; how a store is made; where it may be | versioned, in `store.json` |
 | Run and packing directories | `orchestration/` → `sim/` → `analysis/`, `store/` | schemas; tables in the data dictionary (DATA-5); `docs/interfaces/run-directory.md`, at M1: how a launcher claims a run, so no other launcher runs it at the same time; how a run is marked complete in one atomic step; how a failed run is retried with its logs kept (EXP-11) | versioned; old versions stay readable |
 | Provenance records | `provenance/` → every reader, archives | schema (REPRO-7, REPRO-8) | versioned; old versions stay readable |
 | Results | `analysis/` → `calibration/`, `exhibits/` | schemas; data dictionary | versioned; rebuilt when old (DATA-7) |
@@ -1026,6 +1027,7 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 
 ```text
 <data store>/
+├── store.json             # marks the folder as a store, with its layout's version (DATA-15)
 ├── packings/<packing-id>/
 │   ├── packing.npz            # particle positions and radii
 │   └── provenance.json
@@ -1039,6 +1041,9 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 ├── results/<study>/           # metrics, statistics and curves, with provenance (DATA-7)
 └── lab/<dataset>/             # lab data that can't go into git (DATA-9)
 ```
+
+A folder is a data store only once `forge store init` has made it one
+(DATA-15).
 
 - **DATA-3:** Packing and run directories are named by their IDs (EXP-6,
   EXP-8) and MUST NOT change once complete. Copying them between machines is
@@ -1123,7 +1128,7 @@ Commands for results, exhibits, papers and tests come in §7–§10.
   dataset than its mark allows. Archives include a dataset only if it may be
   published whole, and list the others by ID and checksum (PAPER-10).
 
-### 7.7 Moving and backing up data
+### 7.7 Moving, backing up and making stores
 
 - **DATA-13:** `forge pull` and `forge push` MUST copy a study's packings, runs
   and results from or to another machine's data store. They skip what's
@@ -1138,9 +1143,18 @@ Commands for results, exhibits, papers and tests come in §7–§10.
   storage deletes old files automatically, which is common for cluster scratch
   space. A data store on such storage MUST be copied to permanent storage when
   a study finishes.
+- **DATA-15:** forge MUST write only to a data store: a folder whose
+  `store.json` names a format version forge knows. Commands that use the
+  store MUST refuse any other folder before they read or write it. `forge
+  store init` makes a store, and only in an empty folder. A store MUST NOT be
+  inside a git repo or in a folder that a sync service manages, since such
+  services replace files with placeholders and rewrite directories that must
+  not change (DATA-3). The contract is `docs/interfaces/data-store.md`
+  (decision 0010).
 
 | Command | What it does |
 |---|---|
+| `forge store init` | makes a data store in an empty folder (DATA-15) |
 | `forge results <study>` | computes metrics and statistics (DATA-7) |
 | `forge compare <study> --against <path>` | checks that the study's results agree with another set: an archive's, another machine's or a reference (REPRO-6) |
 | `forge runs <query>` | finds runs (DATA-8) |
@@ -1150,9 +1164,9 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 
 ### 7.8 Open questions
 
-1. Where do the data stores live, and where are they backed up? For the Mac I
-   suggest `~/data/forge-yade`, outside `~/code` because it isn't a repo. The
-   cluster side depends on §4.4.
+1. Where are the data stores backed up, and where does the cluster's live?
+   The Mac's is `~/data/forge-yade` (decision 0010). The cluster side depends
+   on §4.4.
 2. Which lab data and CT scans exist already, in which formats, and under
    which usage terms? This will come with the studies specifications.
 3. To measure at M1: how much data a run writes. Snapshots and CT scans will
@@ -1639,7 +1653,8 @@ M1 builds:
   (ARCH-7, ENV-9) and the schemas of M1's formats (ARCH-10, EXP-1);
 - CPM, one packing method, and uniaxial compression with its recorders
   (ARCH-4);
-- run IDs, provenance and the Mac's data store (EXP-6, REPRO-7, DATA-2);
+- run IDs, provenance and the Mac's data store (EXP-6, REPRO-7, DATA-2,
+  DATA-15);
 - one result with its scatter, and a demo paper with one figure and one value,
   which later papers start from (DATA-7, PAPER-1, PAPER-2, PAPER-6);
 - exhibit provenance, `forge paper check` and `forge compare` (REPRO-8,
@@ -1900,8 +1915,7 @@ answers them and when. The full questions stay in their sections.
 
 | Answered by | When | Questions |
 |---|---|---|
-| Project lead | before M1 | where the Mac's data store lives (§7.8; suggested: `~/data/forge-yade`) |
-| Project lead | before M3 | which cluster (§4.4); where its data store lives and how it's backed up (§7.8); which architecture's runs a study's results use (§7.8) |
+| Project lead | before M3 | which cluster (§4.4); where its data store lives (§7.8); where each data store is backed up, the Mac's included (§7.8); which architecture's runs a study's results use (§7.8) |
 | Project lead | before M5 | Overleaf (§5.6, §9.4); Word (§9.4); required licenses or repositories (§9.4); how long results must stay reproducible (§3.7) |
 | Project lead | any time | the next materials (§1.6); a deadline for the first paper (§12.7) |
 | Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
@@ -1992,6 +2006,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | DATA-12 | T | unit: the mark carries from a dataset to everything built from it, and releases refuse an exhibit that publishes too much; code check: the same for committed exhibits (QUAL-7) |
 | DATA-13 | T, D: M3 | unit: pull and push between two local data stores; exhibits built from runs pulled from the cluster (§12.3) |
 | DATA-14 | I | review: lab data has a backup off its machine |
+| DATA-15 | T, I | unit: commands refuse a folder with no `store.json`, an invalid one or an unknown version, before reading or writing it; `forge store init` refuses a folder that isn't empty, and changes nothing in an existing store; review: the documented setup puts the store outside git repos and synced folders |
 | CAL-1 | T | unit: the calibration schema, and calibration of a fast made-up model in place of YADE |
 | CAL-2 | T, I | unit: one metric function for lab and simulated curves; review: metrics of value-only lab data follow the lab's definition |
 | CAL-3 | T, I | unit: the schema requires each difference and its reason; review: the reasons hold |
