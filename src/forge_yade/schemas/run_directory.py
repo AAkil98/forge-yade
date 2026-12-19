@@ -42,6 +42,15 @@ if TYPE_CHECKING:
 FORMAT = "run-directory/1"
 """The format version this forge writes."""
 
+INPUTS_FILE = "inputs.json"
+"""A run or packing directory's resolved inputs (decision 0008)."""
+
+PACKING_FILE = "packing.npz"
+"""A packing directory's output: its arrays are `PACKING_ARRAYS`."""
+
+SERIES_FILE = "series.csv"
+"""A run's measurements over time: its columns are `SERIES`'s."""
+
 READS = (FORMAT,)
 """Every format version this forge reads (ARCH-11)."""
 

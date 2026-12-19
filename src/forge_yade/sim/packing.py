@@ -27,29 +27,30 @@ from yade.wrapper import (
     Law2_ScGeom_FrictPhys_CundallStrack,
     NewtonIntegrator,
     Omega,
-    Sphere,
 )
 
-from forge_yade.schemas.run_directory import PackingInputs, read
+from forge_yade.schemas.run_directory import (
+    INPUTS_FILE,
+    PACKING_FILE,
+    PackingInputs,
+    read,
+)
 from forge_yade.sim import FailedError
 from forge_yade.sim.files import write_packing
+from forge_yade.sim.scene import spheres
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    import numpy.typing as npt
-
     from forge_yade.schemas.catalog import PackingRecipe
-
-INPUTS = "inputs.json"
-OUTPUT = "packing.npz"
+    from forge_yade.sim.files import Floats
 
 
 def generate(directory: Path) -> None:
     """Make the packing that `directory`'s `inputs.json` defines (EXP-8)."""
-    inputs = read(directory / INPUTS, PackingInputs)
+    inputs = read(directory / INPUTS_FILE, PackingInputs)
     centers, radii = grow(inputs.identity.recipe, inputs.identity.seed)
-    write_packing(directory / OUTPUT, centers, radii)
+    write_packing(directory / PACKING_FILE, centers, radii)
 
 
 def sphere_count(recipe: PackingRecipe) -> int:
@@ -65,9 +66,7 @@ def sphere_count(recipe: PackingRecipe) -> int:
     return round(recipe.method.solid_fraction * width * depth * height / sphere)
 
 
-def grow(
-    recipe: PackingRecipe, seed: int
-) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+def grow(recipe: PackingRecipe, seed: int) -> tuple[Floats, Floats]:
     """Grow the recipe's packing, and return its centres and radii (decision 0009).
 
     The box's lower corner is at the origin. Raises `FailedError` if the
@@ -130,13 +129,13 @@ def grow(
             )
             raise FailedError(reason="step-limit", message=message, step=omega.iter)
         _run(omega, method.relax_steps)
-    return _spheres(omega)
+    return spheres(omega)
 
 
 def _run(omega: Omega, steps: int) -> None:
     """Run `steps` steps, then stop if any sphere's position isn't finite."""
     omega.run(steps, wait=True)
-    centers, _ = _spheres(omega)
+    centers, _ = spheres(omega)
     if not np.isfinite(centers).all():
         message = "a sphere's position became NaN or infinite"
         raise FailedError(reason="non-finite", message=message, step=omega.iter)
@@ -151,13 +150,3 @@ def _settled(omega: Omega, max_unbalanced: float) -> bool:
     if omega.interactions.countReal() == 0:
         return True
     return bool(utils.unbalancedForce() <= max_unbalanced)
-
-
-def _spheres(
-    omega: Omega,
-) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
-    """Return the spheres' centres and radii, in the order they were made."""
-    spheres = [body for body in omega.bodies if isinstance(body.shape, Sphere)]
-    centers = np.array([tuple(b.state.pos) for b in spheres], dtype=np.float64)
-    radii = np.array([b.shape.radius for b in spheres], dtype=np.float64)
-    return centers.reshape(-1, 3), radii

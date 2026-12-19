@@ -1,15 +1,23 @@
 # SPDX-License-Identifier: MIT
-"""CPM, YADE's concrete particle model: its material, and how it bonds (ARCH-4).
+"""CPM, YADE's concrete particle model: its material, contacts and bonds (ARCH-4).
 
 Every value of the material comes from its `CpmValues`; every other CPM
 setting keeps YADE's default, which the environment ID fixes (ARCH-3).
+Spheres touch boundaries, such as platens, made of YADE's `FrictMat`
+(decision 0011).
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from yade.wrapper import CpmMat, Ip2_CpmMat_CpmMat_CpmPhys, Law2_ScGeom_CpmPhys_Cpm
+from yade.wrapper import (
+    CpmMat,
+    Ip2_CpmMat_CpmMat_CpmPhys,
+    Ip2_FrictMat_CpmMat_FrictPhys,
+    Law2_ScGeom_CpmPhys_Cpm,
+    Law2_ScGeom_FrictPhys_CundallStrack,
+)
 
 if TYPE_CHECKING:
     from yade.wrapper import Bo1_Sphere_Aabb, Ig2_Sphere_Sphere_ScGeom, Omega
@@ -36,14 +44,20 @@ def material(values: CpmValues) -> CpmMat:
     return CpmMat(**{yade: getattr(values, ours) for ours, yade in YADE_NAMES.items()})
 
 
-def physics() -> Ip2_CpmMat_CpmMat_CpmPhys:
-    """Return the functor that makes CPM's contact physics (`CpmPhys`)."""
-    return Ip2_CpmMat_CpmMat_CpmPhys()
+def physics() -> list[Ip2_CpmMat_CpmMat_CpmPhys | Ip2_FrictMat_CpmMat_FrictPhys]:
+    """Return the functors that make the contacts' physics.
+
+    Between spheres, CPM's own (`CpmPhys`). Between a sphere and a boundary,
+    frictional (`FrictPhys`): the normal stiffness is the harmonic mean of
+    the two Young's moduli times the radius, so at most twice the
+    material's, and the friction angle is the smaller of the two.
+    """
+    return [Ip2_CpmMat_CpmMat_CpmPhys(), Ip2_FrictMat_CpmMat_FrictPhys()]
 
 
-def law() -> Law2_ScGeom_CpmPhys_Cpm:
-    """Return CPM's contact law."""
-    return Law2_ScGeom_CpmPhys_Cpm()
+def laws() -> list[Law2_ScGeom_CpmPhys_Cpm | Law2_ScGeom_FrictPhys_CundallStrack]:
+    """Return the contact laws: CPM's between spheres, Coulomb's with boundaries."""
+    return [Law2_ScGeom_CpmPhys_Cpm(), Law2_ScGeom_FrictPhys_CundallStrack()]
 
 
 def bond(

@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: MIT
+"""Simulation tests of uniaxial compression, its recorder and runs.
+
+Covers sim/protocols/uniaxial_compression.py, sim/recorders.py and
+sim/run.py. One packing, grown once for the module in a 40 mm cube (about
+540 spheres), is loaded with the example run's material values, which are
+made up. The platens move at a strain rate of -1/s, faster than a real
+test's, so each test takes seconds.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from yade import utils
+from yade.wrapper import Box, Omega, Sphere
+
+from forge_yade.schemas.catalog import UniaxialCompression
+from forge_yade.schemas.run_directory import (
+    PACKING_FILE,
+    SERIES,
+    SERIES_FILE,
+)
+from forge_yade.sim import FailedError
+from forge_yade.sim.packing import generate
+from forge_yade.sim.protocols.uniaxial_compression import (
+    Row,
+    compress,
+    move,
+    place,
+    strain,
+    stress,
+)
+from forge_yade.sim.recorders import series
+from forge_yade.sim.run import run
+from forge_yade.sim.specimen import build
+from tests.simulation.examples import (
+    RUN,
+    arrays,
+    packing_directory,
+    run_directory,
+    run_values,
+)
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+SIDE = 0.04
+RATE = -1.0
+FAST: dict[str, Any] = {"strain_rate": RATE, "stop_strain": -2e-3}
+"""Made-up protocol settings for a test that stops at a small strain."""
+
+SETTLED = 1e-3
+"""The unbalanced force QUAL-2's check relaxes to (decision 0011)."""
+
+TOLERANCE = 0.005
+"""How far the platens' stress may be from the contacts' (decision 0011)."""
+
+LIMIT = 1001
+"""A step limit the fast test passes: rows come at steps 1, 101, ..., 1001."""
+
+
+@pytest.fixture(scope="module")
+def packing(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Return a packing directory: the example's, in a 40 mm cube."""
+    directory = packing_directory(tmp_path_factory.mktemp("packings"), box=SIDE)
+    generate(directory)
+    return directory
+
+
+def specimen(packing: Path) -> Omega:
+    """Build the example run's specimen from `packing`."""
+    material, numerics = run_values()
+    return build(packing / PACKING_FILE, material, numerics)
+
+
+def protocol(**changes: float) -> UniaxialCompression:
+    """Return the example run's protocol, with `changes`."""
+    identity = json.loads(RUN.read_text(encoding="utf-8"))["identity"]
+    return UniaxialCompression.model_validate(identity["protocol"] | changes)
+
+
+def contact_stress(omega: Omega, packing: Path) -> float:
+    """Return the axial stress the contacts carry, worked out apart from forge.
+
+    The spheres' stresses (YADE's `bodyStressTensors`) times their volumes,
+    over the specimen's volume: the cross-section from the packing's arrays
+    times the gap between the platens' faces.
+    """
+    found = arrays(packing)
+    centers, radii = found["centers"], found["radii"]
+    low = (centers - radii[:, None]).min(axis=0)
+    high = (centers + radii[:, None]).max(axis=0)
+    area = (high[0] - low[0]) * (high[1] - low[1])
+    bottom, top = sorted(
+        (body for body in omega.bodies if isinstance(body.shape, Box)),
+        key=lambda body: body.state.pos[2],
+    )
+    gap = (top.state.pos[2] - top.shape.extents[2]) - (
+        bottom.state.pos[2] + bottom.shape.extents[2]
+    )
+    tensors = utils.bodyStressTensors()
+    carried = sum(
+        tensors[body.id][2, 2] * 4 / 3 * math.pi * body.shape.radius**3
+        for body in omega.bodies
+        if isinstance(body.shape, Sphere)
+    )
+    return float(carried / (area * gap))
+
+
+@pytest.mark.req("QUAL-2")
+def test_the_platens_measure_the_stress_the_contacts_carry(packing: Path) -> None:
+    """At rest part way up the curve, as decision 0011's check sets out."""
+    omega = specimen(packing)
+    placed = place(omega, protocol().platens)
+    move(omega, placed, RATE)
+    while strain(omega, placed) > 1.5 * FAST["stop_strain"]:
+        omega.run(100, wait=True)
+    move(omega, placed, 0.0)
+    for _ in range(100):
+        if utils.unbalancedForce() <= SETTLED:
+            break
+        omega.run(100, wait=True)
+    assert utils.unbalancedForce() <= SETTLED
+    carried = contact_stress(omega, packing)
+    assert carried < 0
+    assert stress(omega, placed) == pytest.approx(carried, rel=TOLERANCE)
+
+
+@pytest.mark.req("QUAL-2")
+def test_a_test_stops_once_the_strain_reaches_its_limit(packing: Path) -> None:
+    """Rows start at rest and come every `record_every` steps, up to the limit."""
+    rows: list[Row] = []
+    settings = protocol(**FAST)
+    compress(specimen(packing), settings, rows.append)
+    assert rows[0][2:] == (0.0, 0.0)
+    steps = [row[0] for row in rows]
+    assert steps == list(range(steps[0], steps[-1] + 1, settings.record_every))
+    strains = [row[2] for row in rows]
+    assert strains[-1] <= settings.stop_strain < min(strains[:-1])
+
+
+@pytest.mark.req("QUAL-2")
+def test_a_test_stops_once_the_stress_falls_past_its_peak(packing: Path) -> None:
+    """Strictly below the fraction of the largest stress so far, and no sooner."""
+    rows: list[Row] = []
+    settings = protocol(strain_rate=RATE, stop_strain=-0.05, stop_after_peak=0.9)
+    compress(specimen(packing), settings, rows.append)
+    magnitudes = [-row[3] for row in rows]
+    peaks = [max(magnitudes[: i + 1]) for i in range(len(magnitudes))]
+    assert magnitudes[-1] < settings.stop_after_peak * peaks[-1]
+    assert all(
+        m >= settings.stop_after_peak * p
+        for m, p in zip(magnitudes[:-1], peaks[:-1], strict=True)
+    )
+    assert rows[-1][2] > settings.stop_strain
+
+
+@pytest.mark.req("EXP-11")
+def test_a_test_that_would_pass_its_step_limit_fails(packing: Path) -> None:
+    """It fails at the last step it may reach, with the rows up to it."""
+    rows: list[Row] = []
+    settings = protocol(**FAST, max_steps=LIMIT)
+    with pytest.raises(FailedError, match="max_steps") as failed:
+        compress(specimen(packing), settings, rows.append)
+    assert (failed.value.reason, failed.value.step) == ("step-limit", LIMIT)
+    assert rows[-1][0] == LIMIT
+
+
+@pytest.mark.req("QUAL-2")
+def test_the_series_holds_what_the_protocol_measured(
+    packing: Path, tmp_path: Path
+) -> None:
+    """Under its columns' names, to the bit."""
+    rows: list[Row] = []
+    settings = protocol(**FAST)
+    path = tmp_path / SERIES_FILE
+    with series(path, settings.loading) as record:
+
+        def both(row: Row) -> None:
+            rows.append(row)
+            record(row)
+
+        compress(specimen(packing), settings, both)
+    header, *lines = path.read_text(encoding="utf-8").splitlines()
+    assert header.split(",") == [column.name for column in SERIES[settings.loading]]
+    read = [line.split(",") for line in lines]
+    assert [(int(s), float(t), float(e), float(p)) for s, t, e, p in read] == rows
+
+
+@pytest.mark.req("REPRO-10")
+def test_a_run_writes_the_same_series_twice(packing: Path, tmp_path: Path) -> None:
+    """R2 in one process: the same inputs give the same bytes, on one thread."""
+    first = run_directory(tmp_path / "first", packing, protocol=FAST)
+    second = run_directory(tmp_path / "second", packing, protocol=FAST)
+    run(first, packing)
+    run(second, packing)
+    assert (first / SERIES_FILE).read_bytes() == (second / SERIES_FILE).read_bytes()
+
+
+def files(root: Path) -> dict[Path, tuple[bytes, int]]:
+    """Return every file under `root`, with its bytes and modification time."""
+    return {
+        path: (path.read_bytes(), path.stat().st_mtime_ns)
+        for path in root.rglob("*")
+        if path.is_file()
+    }
+
+
+@pytest.mark.req("ARCH-2")
+def test_a_run_writes_only_into_its_run_directory(
+    packing: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its packing, its store and the working folder are left as they were."""
+    monkeypatch.chdir(tmp_path)
+    directory = run_directory(tmp_path / "runs", packing, protocol=FAST)
+    before = files(packing) | files(tmp_path)
+    run(directory, packing)
+    after = files(packing) | files(tmp_path)
+    assert before.keys() <= after.keys()
+    changed = {path for path, found in after.items() if before.get(path) != found}
+    assert changed == {directory / SERIES_FILE}
+
+
+@pytest.mark.req("REPRO-5", "ARCH-3")
+def test_a_run_on_other_threads_than_its_inputs_ask_for_fails(
+    packing: Path, tmp_path: Path
+) -> None:
+    """The tests' YADE runs on one thread, and these inputs ask for two."""
+    directory = run_directory(tmp_path, packing, numerics={"threads": 2})
+    with pytest.raises(FailedError, match="YADE runs on 1") as failed:
+        run(directory, packing)
+    assert failed.value.reason == "error"
+    assert not (directory / SERIES_FILE).exists()
+
+
+@pytest.mark.req("ARCH-2")
+def test_a_run_refuses_a_packing_its_inputs_do_not_name(
+    packing: Path, tmp_path: Path
+) -> None:
+    """The packing is checked by its ID before anything is built."""
+    other = packing_directory(tmp_path, seed=2, box=SIDE)
+    directory = run_directory(tmp_path, packing, protocol=FAST)
+    with pytest.raises(FailedError, match="inputs name") as failed:
+        run(directory, other)
+    assert failed.value.reason == "error"
+    assert not (directory / SERIES_FILE).exists()
