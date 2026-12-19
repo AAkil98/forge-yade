@@ -1,12 +1,12 @@
 # 0010. The data store contract: what makes a folder a store
 
-- **Status:** proposed (merging this record, with the changes it lists, is
-  the approval)
+- **Status:** accepted (merging this record is the approval)
 - **Date:** 2026-12-19
-- **Changes:** the spec: a new requirement, DATA-15, with its verification
-  (Appendix A); §5.5's table of interfaces; §7.2's layout; §7.7's commands;
-  §7.8's question 1, answered for the Mac, and its row in §13.2. A new
-  contract, `docs/interfaces/data-store.md` (ROAD-3, ARCH-10)
+- **Changes:** the spec: a new requirement, DATA-15, in §7.7, with its
+  verification (Appendix A); §7.7's title and commands; §7.2's layout;
+  §5.2's and §5.5's tables; §12.1's list; §7.8's question 1, answered for
+  the Mac, and §13.2's rows. A new contract,
+  `docs/interfaces/data-store.md` (ROAD-3, ARCH-10)
 
 ## Context
 
@@ -37,14 +37,18 @@ first. A contract costs least now. The lead chose the Mac's store on
 ## Decision
 
 1. **A store is a folder with `store.json` at its root.** forge writes it
-   once, when it makes the store, and never changes it. It holds the
+   once, when it makes the store, and no command of this version changes
+   it. It holds the
    layout's version, `"format": "data-store/1"`, and `"created"`, the UTC
    time it was made, for people. Its schema is in `schemas/` (ARCH-10).
 2. **`forge store init` makes a store** in the folder that
    `FORGE_DATA_STORE` names. It writes `store.json` and the layout's
    folders: `packings/`, `runs/`, `results/` and `lab/`.
-   - It refuses a folder that holds anything but hidden entries: names
-     starting with `.`, such as the `.DS_Store` that macOS's Finder leaves.
+   - It refuses a folder that holds anything but hidden entries (names
+     starting with `.`, such as the `.DS_Store` that macOS's Finder leaves)
+     and empty folders of the layout.
+   - It writes `store.json` last, through a renamed temporary file, so an
+     interrupted `init` leaves no store and can be run again.
    - On a store whose version it knows, it changes nothing and says so,
      with exit code 0. The setup can be run twice.
    - It doesn't create the folder: no command does (`host.md` §4). People
@@ -53,7 +57,8 @@ first. A contract costs least now. The lead chose the Mac's store on
    It stops with exit code 1, naming the folder, if the file is missing
    (and says to run `./forge store init`), isn't valid, or names a version
    it doesn't know (ARCH-11). The check is in `store/`, inside the
-   container: the script holds no logic (ARCH-7).
+   container: the script holds no logic (ARCH-7). The container doesn't
+   see the store's path on the host, so messages name `FORGE_DATA_STORE`.
 4. **The top level holds only what the layout names.** forge writes nothing
    else there, and ignores entries it doesn't know. A later version can then
    add an entry, such as DATA-8's run index, without readers of version 1
@@ -78,21 +83,15 @@ first. A contract costs least now. The lead chose the Mac's store on
    documents it.
 8. **The Mac's store is `~/data/forge-yade`,** outside `~/code` because it
    isn't a repo. This answers §7.8's question 1 for the Mac. Where it's
-   backed up stays open.
+   backed up stays open: §13.2 lists it with the cluster's backups, before
+   M3, where DATA-14's backups are built.
 
-DATA-15, added to §7.2:
-
-> **DATA-15:** forge MUST write only to a data store: a folder whose
-> `store.json` names a format version forge knows. Commands that use the
-> store MUST refuse any other folder before they read or write it.
-> `forge store init` makes a store, and only in an empty folder. A store
-> MUST NOT be inside a git repo or a folder that a sync service manages.
-> The contract is `docs/interfaces/data-store.md`.
-
-Its verification (Appendix A): T, I. Unit tests: commands refuse a folder
-with no `store.json`, an invalid one, or an unknown version; `init` refuses
-a folder that isn't empty and changes nothing in an existing store. Review:
-the documented setup puts the store outside repos and synced folders.
+A new requirement, DATA-15, states the rule. It goes in §7.7, after
+DATA-14, so the numbers stay in order, and §7.7 becomes "Moving, backing up
+and making stores"; §7.2 points to it. It's verified by test and by
+inspection (Appendix A): unit tests of the refusals and of `init`, and a
+review that the documented setup puts the store outside repos and synced
+folders.
 
 ## Alternatives considered
 
