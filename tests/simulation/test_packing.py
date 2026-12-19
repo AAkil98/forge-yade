@@ -13,9 +13,14 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from forge_yade.schemas.run_directory import PACKING_ARRAYS, PackingIdentity
+from forge_yade.schemas.run_directory import (
+    INPUTS_FILE,
+    PACKING_ARRAYS,
+    PACKING_FILE,
+    PackingIdentity,
+)
 from forge_yade.sim import FailedError
-from forge_yade.sim.packing import INPUTS, OUTPUT, generate, sphere_count
+from forge_yade.sim.packing import generate, sphere_count
 from tests.simulation.examples import BOX, arrays, packing_directory
 
 if TYPE_CHECKING:
@@ -29,7 +34,7 @@ MAX_STEPS = 13_000
 
 def recipe_of(directory: Path) -> PackingRecipe:
     """Return the packing's recipe, as validated."""
-    data = json.loads((directory / INPUTS).read_text(encoding="utf-8"))
+    data = json.loads((directory / INPUTS_FILE).read_text(encoding="utf-8"))
     return PackingIdentity.model_validate_json(json.dumps(data["identity"])).recipe
 
 
@@ -38,7 +43,7 @@ def test_a_packing_fills_its_box_to_its_solid_fraction(tmp_path: Path) -> None:
     """To the nearest sphere, with every centre inside the box (decision 0009)."""
     directory = packing_directory(tmp_path)
     generate(directory)
-    assert {path.name for path in directory.iterdir()} == {INPUTS, OUTPUT}
+    assert {path.name for path in directory.iterdir()} == {INPUTS_FILE, PACKING_FILE}
     found = arrays(directory)
     assert set(found) == {array.name for array in PACKING_ARRAYS}
     centers, radii = found["centers"], found["radii"]
@@ -56,7 +61,7 @@ def test_the_same_inputs_give_the_same_bytes(tmp_path: Path) -> None:
     first, second = packing_directory(tmp_path), packing_directory(tmp_path)
     generate(first)
     generate(second)
-    assert (first / OUTPUT).read_bytes() == (second / OUTPUT).read_bytes()
+    assert (first / PACKING_FILE).read_bytes() == (second / PACKING_FILE).read_bytes()
 
 
 @pytest.mark.req("REPRO-3")
@@ -93,7 +98,7 @@ def test_a_packing_that_cant_settle_fails_at_its_step_limit(tmp_path: Path) -> N
     assert failed.value.reason == "step-limit"
     assert failed.value.step is not None
     assert failed.value.step <= MAX_STEPS
-    assert not (directory / OUTPUT).exists()
+    assert not (directory / PACKING_FILE).exists()
 
 
 @pytest.mark.req("EXP-11")
@@ -105,4 +110,4 @@ def test_a_packing_fails_when_makecloud_cant_place_every_sphere(
     with pytest.raises(FailedError, match="makeCloud placed") as failed:
         generate(directory)
     assert (failed.value.reason, failed.value.step) == ("error", None)
-    assert not (directory / OUTPUT).exists()
+    assert not (directory / PACKING_FILE).exists()

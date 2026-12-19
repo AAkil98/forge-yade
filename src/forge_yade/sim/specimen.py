@@ -4,7 +4,8 @@
 `build` sets up YADE's scene from the packing a run's inputs name (ARCH-2):
 the spheres, their material, the engines and the time step. A built
 specimen is at rest: its bonds start without force. Test protocols add
-their boundaries and recorders to it.
+their boundaries to it: boxes, of YADE's `FrictMat`, which the engines
+already handle (decision 0011).
 """
 
 from __future__ import annotations
@@ -13,8 +14,10 @@ from typing import TYPE_CHECKING
 
 from yade import utils
 from yade.wrapper import (
+    Bo1_Box_Aabb,
     Bo1_Sphere_Aabb,
     ForceResetter,
+    Ig2_Box_Sphere_ScGeom,
     Ig2_Sphere_Sphere_ScGeom,
     InsertionSortCollider,
     InteractionLoop,
@@ -53,8 +56,8 @@ def build(packing: Path, material: CpmValues, numerics: Numerics) -> Omega:
     geometry = Ig2_Sphere_Sphere_ScGeom()
     omega.engines = [
         ForceResetter(),
-        InsertionSortCollider([bounds]),
-        InteractionLoop([geometry], [cpm.physics()], [cpm.law()]),
+        InsertionSortCollider([bounds, Bo1_Box_Aabb()]),
+        InteractionLoop([geometry, Ig2_Box_Sphere_ScGeom()], cpm.physics(), cpm.laws()),
         NewtonIntegrator(damping=numerics.damping),
     ]
     omega.dt = numerics.time_step_factor * utils.PWaveTimeStep()
