@@ -332,13 +332,17 @@ class RunProvenance(Model):
         return self
 
 
+FailureReason = Literal["step-limit", "non-finite", "error"]
+"""Why a run or packing failed (EXP-11)."""
+
+
 class Failure(Model):
     """`failure.json`: why the last attempt of a run or packing failed (EXP-11)."""
 
     format: Format
     """The directory's format version (decision 0008)."""
 
-    reason: Literal["step-limit", "non-finite", "error"]
+    reason: FailureReason
     """The step limit was reached, values became NaN or infinite, or an error
     stopped it."""
 

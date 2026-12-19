@@ -125,6 +125,11 @@ Found while writing the first environment (2026-12-17, Ubuntu 26.04, apt
   PYTHONPATH=/opt/forge/site:/opt/forge/tools/lib/python3.14/site-packages \
     yade -n -x <script>
   ```
+
+  `forge test`'s full tier does this with `tests/simulation/run.py`, on one
+  thread (`-j1`), and takes the tools' folder from the Python it runs in
+  (`cli.simulation_tests`). YADE exits with the script's `sys.exit` status.
+  Plain `pytest` leaves `tests/simulation/` out (`tests/conftest.py`).
 - **pytest loads a plugin from Ubuntu:** `python3-typeguard`, installed for
   YADE, registers itself with pytest (`plugins: typeguard-…` in pytest's
   header). It does nothing unless asked, but it's an image package that
