@@ -48,3 +48,23 @@ DottedPath = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+
 """A parameter, named by its dotted path, such as `protocol.strain_rate` (§6.1)."""
 
 Text = Annotated[str, Field(min_length=1)]
+
+# Checksums and IDs, in lowercase hex (DATA-6).
+Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+"""A SHA-256 checksum, or an ID made from one (EXP-6)."""
+
+Digest = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
+"""An image digest, such as the environment ID (ENV-9)."""
+
+
+class Column(Model):
+    """A column of a table that forge writes (DATA-5)."""
+
+    name: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$")]
+    """The column's name, as its CSV header says."""
+
+    unit: Text
+    """Its SI unit, or 1 when it has none (EXP-2)."""
+
+    meaning: Text
+    """What the column holds."""

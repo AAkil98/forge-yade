@@ -21,6 +21,14 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # pytest checks with assert statements
 
+# Pydantic reads models' annotations at runtime, so the names they use must
+# be imported at runtime too, not only for type checkers.
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = [
+  "pydantic.BaseModel",
+  "forge_yade.schemas.base.Model",
+]
+
 [tool.ruff.lint.flake8-copyright]
 notice-rgx = "SPDX-License-Identifier: MIT"
 

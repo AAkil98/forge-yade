@@ -1,0 +1,20 @@
+{
+  "format": "run-directory/1",
+  "reason": "step-limit",
+  "message": "The run reached its step limit of 2000000 before the test stopped.",
+  "step": 2000000,
+  "started": "2026-12-19T13:00:00Z",
+  "ended": "2026-12-19T13:00:06.500000Z",
+  "code": {
+    "commit": "1299d5bbad945151b801a3272ddff879a3ed59e3",
+    "uncommitted": false
+  },
+  "yade_version": "2026.1.0",
+  "machine": {
+    "architecture": "arm64",
+    "cpu": "Made-up CPU",
+    "cpus": 14,
+    "memory": 8589934592,
+    "os": "Linux 6.12.54-made-up"
+  }
+}

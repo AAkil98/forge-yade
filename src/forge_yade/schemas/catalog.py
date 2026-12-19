@@ -38,8 +38,8 @@ class Literature(Model):
     """The works the values come from: DOIs, or full citations."""
 
 
-class Material(Model):
-    """A material: values for one YADE contact model, and where they come from.
+class CpmValues(Model):
+    """A material's values for one YADE contact model: what a run hashes.
 
     Only CPM, YADE's concrete particle model, for now (ARCH-4). Every CPM
     setting not listed here keeps YADE's default, which the environment ID
@@ -75,6 +75,10 @@ class Material(Model):
     """When the specimen is built, particles closer than this many times the
     sum of their radii are bonded (YADE: `interactionDetectionFactor` and
     `aabbEnlargeFactor`)."""
+
+
+class Material(CpmValues):
+    """A material: values for one YADE contact model, and where they come from."""
 
     origin: Literature
     """Where the values come from (§2.1)."""

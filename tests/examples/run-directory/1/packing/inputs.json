@@ -1,0 +1,26 @@
+{
+  "format": "run-directory/1",
+  "packing_id": "b6cc8dc029b9aa73c829cfbd494994fe6f95e6c63ff2c4c001fe73964a07e5da",
+  "identity": {
+    "recipe": {
+      "shape": {
+        "kind": "box",
+        "dimensions": [
+          0.05,
+          0.05,
+          0.05
+        ]
+      },
+      "particles": {
+        "radius": 0.0025,
+        "relative_spread": 0.3
+      }
+    },
+    "seed": 1234567,
+    "environment_id": "sha256:bbbb531b653bd6c9c4279177b9c8224e873bb78ed6f5b7ec26f73215b02d121a",
+    "fingerprint": "211db31a1c20888fda7fcbfa906bca454170ca272b9135c7cc06b000001d579a"
+  },
+  "description": {
+    "recipe": "cube-50mm"
+  }
+}
