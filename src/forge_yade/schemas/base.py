@@ -44,14 +44,22 @@ Dimensionless = Annotated[float, Field(json_schema_extra={"unit": "1"})]
 Integer = Annotated[int, Field(json_schema_extra={"unit": "1"})]
 
 # Names, which also name files, so they can't climb out of their folder.
-CatalogName = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+_FILE_NAME = r"^[a-z0-9]+(-[a-z0-9]+)*$"
+
+CatalogName = Annotated[str, Field(pattern=_FILE_NAME)]
 """A catalog entry's name: its file name without `.toml` (ARCH-5)."""
+
+StudyName = Annotated[str, Field(pattern=_FILE_NAME)]
+"""A study's name: its folder in `studies/` (EXP-3)."""
 
 MetricName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$")]
 """A metric's name, as the analysis code defines it (§2.1)."""
 
 DottedPath = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")]
-"""A parameter, named by its dotted path, such as `protocol.strain_rate` (§6.1)."""
+"""A parameter, named by its dotted path, such as `protocol.strain_rate` (§6.1).
+
+Its first name is the part of the configuration it sets: `specimen`,
+`packing`, `material`, `protocol` or `numerics`."""
 
 Text = Annotated[str, Field(min_length=1)]
 

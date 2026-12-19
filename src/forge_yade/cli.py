@@ -17,6 +17,9 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from forge_yade.config.files import ConfigError
+from forge_yade.config.study import check_name, load_study
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
@@ -54,6 +57,20 @@ def parser() -> argparse.ArgumentParser:
     )
     commands = forge.add_subparsers(title="commands", metavar="command", required=True)
 
+    check = commands.add_parser(
+        "check",
+        help="check a study's configs",
+        description=(
+            "Check a study's config and the catalog entries it uses, then each of"
+            " its variations, once its values are set (EXP-1, ARCH-5)."
+            " Every problem found is listed."
+        ),
+    )
+    check.add_argument(
+        "study", type=study_name, help="the study's name: its folder in studies/"
+    )
+    check.set_defaults(command=run_check)
+
     test = commands.add_parser(
         "test",
         help="run the code checks and tests",
@@ -80,6 +97,27 @@ def check_environment() -> None:
     if not os.environ.get("FORGE_ENVIRONMENT_ID"):
         message = "no environment ID: start forge with the ./forge script"
         raise RefusedError(message)
+
+
+def study_name(text: str) -> str:
+    """Return a study's name from the command line; a bad one is a usage error."""
+    try:
+        return check_name(text)
+    except ConfigError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
+def run_check(args: argparse.Namespace) -> int:
+    """Check a study's configs, and list every problem found (EXP-1, ARCH-5)."""
+    try:
+        study = load_study(REPO, args.study)
+    except ConfigError as error:
+        for problem in str(error).splitlines():
+            print(f"forge: {problem}", file=sys.stderr)
+        return 1
+    count = len(study.variations)
+    print(f"forge: {study.name} is valid: {count} variation{'' if count == 1 else 's'}")
+    return 0
 
 
 def run_tests(args: argparse.Namespace) -> int:
