@@ -1,6 +1,6 @@
 {
   "format": "run-directory/1",
-  "run_id": "c844abd44fae6b50af8e8aa6a8673052c31e84099a49783672b7cb4132c3a03b",
+  "run_id": "d3b223d260502f6d769ce848919ff0094ae0f167a7c5b2fdf22caab742d9452f",
   "identity": {
     "material": {
       "contact_model": "cpm",
@@ -15,6 +15,11 @@
     },
     "protocol": {
       "loading": "uniaxial-compression",
+      "platens": {
+        "young": 200000000000.0,
+        "poisson": 0.3,
+        "friction_angle": 0.2
+      },
       "strain_rate": -0.05,
       "stop_strain": -0.01,
       "stop_after_peak": 0.7,
