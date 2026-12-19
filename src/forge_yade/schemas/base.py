@@ -74,3 +74,22 @@ class Column(Model):
 
     meaning: Text
     """What the column holds."""
+
+
+class Array(Model):
+    """An array of a `.npz` file that forge writes (DATA-5)."""
+
+    name: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$")]
+    """The array's name in the file."""
+
+    dtype: Text
+    """Its NumPy data type, such as `float64`."""
+
+    shape: Text
+    """Its shape, with `n` for a number that varies, such as `(n, 3)`."""
+
+    unit: Text
+    """Its SI unit, or 1 when it has none (EXP-2)."""
+
+    meaning: Text
+    """What the array holds."""

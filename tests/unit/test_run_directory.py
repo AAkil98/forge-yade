@@ -21,6 +21,7 @@ from pydantic import ValidationError
 from forge_yade.schemas.base import Model
 from forge_yade.schemas.ids import canonical_json, identity_id
 from forge_yade.schemas.run_directory import (
+    PACKING_ARRAYS,
     READS,
     SERIES,
     Claim,
@@ -362,6 +363,14 @@ def test_series_columns_are_named_once_each_with_a_unit(loading: str) -> None:
     names = [column.name for column in SERIES[loading]]
     assert len(set(names)) == len(names)
     assert all(column.unit and column.meaning for column in SERIES[loading])
+
+
+@pytest.mark.req("EXP-2")
+def test_packing_arrays_are_named_once_each_with_a_unit() -> None:
+    """Each array of `packing.npz` is defined once, with its unit (DATA-5)."""
+    names = [array.name for array in PACKING_ARRAYS]
+    assert names == ["centers", "radii"]
+    assert all(array.unit == "m" and array.meaning for array in PACKING_ARRAYS)
 
 
 @pytest.mark.req("ARCH-10")

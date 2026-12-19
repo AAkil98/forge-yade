@@ -1,6 +1,6 @@
 {
   "format": "run-directory/1",
-  "run_id": "9b976261d00403b2b1d4f88acda41117e355eee4a8368cd46d45056ecbda9414",
+  "run_id": "c844abd44fae6b50af8e8aa6a8673052c31e84099a49783672b7cb4132c3a03b",
   "identity": {
     "material": {
       "contact_model": "cpm",
@@ -26,7 +26,7 @@
       "damping": 0.2,
       "threads": 1
     },
-    "packing_id": "b6cc8dc029b9aa73c829cfbd494994fe6f95e6c63ff2c4c001fe73964a07e5da",
+    "packing_id": "b7e368a1857d84c2106f06b74b7e2d3a997d8a2512385bb900cd1f78b3c46f77",
     "environment_id": "sha256:bbbb531b653bd6c9c4279177b9c8224e873bb78ed6f5b7ec26f73215b02d121a",
     "fingerprint": "839e7ce291d6a0b0d7820e1b36bb4d074533a89f445b6122a8322c782ce25cbe"
   },

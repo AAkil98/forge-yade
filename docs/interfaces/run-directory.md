@@ -4,7 +4,7 @@
   `analysis/`, `store/` (§5.5)
 - **Requirements:** ARCH-2, ARCH-11, DATA-3, DATA-4, EXP-6, EXP-7, EXP-8,
   EXP-10, EXP-11, EXP-12, REPRO-4, REPRO-7
-- **Amended by:** decision 0008
+- **Amended by:** decisions 0008 and 0009
 - **Version:** every JSON file of a run or packing directory names the
   directory's format version: `"format": "run-directory/1"` (decision 0008).
   Readers refuse versions they don't know, and forge keeps reading every
@@ -16,7 +16,8 @@
 A run directory is `<store>/runs/<run-id>/`, where `<run-id>` is the run ID
 in lowercase hex SHA-256 (EXP-6, DATA-6). Packing directories,
 `<store>/packings/<packing-id>/`, follow the same contract; their output is
-`packing.npz`. Several launchers may share one data store: processes on one
+`packing.npz`, whose two arrays, `centers` and `radii`, the schemas define
+(decision 0009). Several launchers may share one data store: processes on one
 machine, or jobs on a cluster's shared storage. The contract keeps them from
 running the same run twice and from leaving half-written directories that
 look complete. It needs no state outside the directories (EXP-10).

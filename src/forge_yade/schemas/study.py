@@ -86,7 +86,7 @@ class StudySettings(Model):
 
 
 class Numerics(Model):
-    """A run's numerical settings (§2.1)."""
+    """Numerical settings: a run's (§2.1), or a packing's compaction's."""
 
     time_step_factor: Annotated[Dimensionless, Field(gt=0, le=1)]
     """The time step, as a fraction of YADE's estimate of the critical time
@@ -96,7 +96,7 @@ class Numerics(Model):
     """Numerical damping of YADE's integrator (`NewtonIntegrator.damping`)."""
 
     threads: Annotated[Integer, Field(ge=1)] = 1
-    """Threads per run: one unless its size requires more (REPRO-5)."""
+    """Threads: one unless the size requires more (REPRO-5)."""
 
 
 class Base(Model):
