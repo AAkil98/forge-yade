@@ -9,6 +9,8 @@ line-length = 88
 per-file-target-version = { "tools/check_spec.py" = "py39", "tools/prune_images.py" = "py312" }
 
 [tool.ruff.lint]
+# ERA001 reads a comment shaped like `# Word: text.` or `# Word (X-1)` as
+# commented-out code, so section comments are written as plain sentences.
 select = ["ALL"]
 ignore = [
   "D203",   # contradicts D211: no blank line before a class docstring
