@@ -1,0 +1,25 @@
+# An example for the tests: §6.2's example, with its values made up.
+[study]
+question = "How do strength and stiffness change with density?"
+seed = 20261216
+replicates = 14
+key_metrics = ["peak_stress", "elastic_modulus"]   # margins: 2% by default (REPRO-6)
+
+[study.computing]
+core_time = 3600.0              # s
+memory_per_run = 500_000_000    # B
+disk = 2_000_000_000            # B
+
+[base]
+specimen = "cube-50mm"              # catalog/specimens/: packing and material
+protocol = "uniaxial-compression"   # catalog/protocols/
+
+[base.numerics]
+time_step_factor = 0.8    # 1
+damping = 0.2             # 1
+
+[base.overrides]
+"protocol.strain_rate" = -0.05      # 1/s
+
+[sweep]
+"specimen.material" = ["cc-400-cpm", "cc-600-cpm", "cc-800-cpm"]

@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: MIT
+"""What every schema shares: strict models, units and names."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Model(BaseModel):
+    """A strict, frozen model (EXP-1, DATA-6).
+
+    Unknown keys and wrong types are errors, not warnings. Values aren't
+    converted, except an integer into a float field, so that `1` and `1.0`
+    there give the same value. NaN and infinity are refused. Each field's
+    docstring is its description, which the reference documentation shows.
+    """
+
+    model_config = ConfigDict(
+        strict=True,
+        extra="forbid",
+        frozen=True,
+        allow_inf_nan=False,
+        use_attribute_docstrings=True,
+    )
+
+
+# Numbers, each with its SI unit (EXP-2); "1" marks a dimensionless number.
+Metre = Annotated[float, Field(json_schema_extra={"unit": "m"})]
+Pascal = Annotated[float, Field(json_schema_extra={"unit": "Pa"})]
+Radian = Annotated[float, Field(json_schema_extra={"unit": "rad"})]
+KilogramPerCubicMetre = Annotated[float, Field(json_schema_extra={"unit": "kg/m^3"})]
+PerSecond = Annotated[float, Field(json_schema_extra={"unit": "1/s"})]
+Second = Annotated[float, Field(json_schema_extra={"unit": "s"})]
+Byte = Annotated[int, Field(json_schema_extra={"unit": "B"})]
+Dimensionless = Annotated[float, Field(json_schema_extra={"unit": "1"})]
+Integer = Annotated[int, Field(json_schema_extra={"unit": "1"})]
+
+# Names, which also name files, so they can't climb out of their folder.
+CatalogName = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+"""A catalog entry's name: its file name without `.toml` (ARCH-5)."""
+
+MetricName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$")]
+"""A metric's name, as the analysis code defines it (§2.1)."""
+
+DottedPath = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")]
+"""A parameter, named by its dotted path, such as `protocol.strain_rate` (§6.1)."""
+
+Text = Annotated[str, Field(min_length=1)]
