@@ -10,6 +10,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -18,10 +19,12 @@ from forge_yade import cli
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
 
 # The Commands interface's exit code for a usage error (§5.5).
 USAGE_ERROR = 2
+
+# The example configs, laid out like the repo's catalog/ and studies/.
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 # A made-up GitHub token, built only when the tests run, so that scanning
 # this repo can't find it. Python would fold `"a" + "b"` into one constant
@@ -98,8 +101,22 @@ def repo(tmp_path: Path) -> Path:
 @pytest.mark.usefixtures("image")
 @pytest.mark.parametrize(
     "argv",
-    [[], ["frobnicate"], ["test", "--integration"], ["test", "extra"]],
-    ids=["no command", "unknown command", "unknown option", "extra argument"],
+    [
+        [],
+        ["frobnicate"],
+        ["test", "--integration"],
+        ["test", "extra"],
+        ["check"],
+        ["check", "../studies"],
+    ],
+    ids=[
+        "no command",
+        "unknown command",
+        "unknown option",
+        "extra argument",
+        "no study",
+        "not a study's name",
+    ],
 )
 def test_a_usage_error_exits_with_2(argv: list[str]) -> None:
     """The Commands interface's exit code for a usage error (§5.5)."""
@@ -170,6 +187,68 @@ def test_a_failing_check_fails_forge_test_after_every_check_ran(
     assert cli.main(["test"]) == 1
     assert image.ran == ["one", "two", "three"]
     assert "the full tier failed: one, three" in capsys.readouterr().err
+
+
+@pytest.fixture
+def examples(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Return a copy of the example configs, as the repo forge check reads."""
+    copied = Path(shutil.copytree(EXAMPLES, tmp_path / "examples"))
+    monkeypatch.setattr(cli, "REPO", copied)
+    return copied
+
+
+@pytest.mark.req("ARCH-5", "EXP-1")
+@pytest.mark.usefixtures("image", "examples")
+def test_forge_check_passes_a_valid_study(capsys: pytest.CaptureFixture[str]) -> None:
+    """And says how many variations it resolved."""
+    assert cli.main(["check", "density-sweep"]) == 0
+    assert capsys.readouterr().out == "forge: density-sweep is valid: 3 variations\n"
+
+
+@pytest.mark.req("EXP-1")
+@pytest.mark.usefixtures("image")
+def test_forge_check_fails_and_lists_every_problem(
+    examples: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One line each, naming its file and where in it."""
+    study = examples / "studies/rate-check/study.toml"
+    rate, steps = '"protocol.strain_rate" = ', '"protocol.max_steps" = '
+    text = study.read_text()
+    text = text.replace(f"{rate}-0.05 ", f"{rate}1 ")
+    text = text.replace(f"{steps}20_000_000", f"{steps}2e7")
+    study.write_text(text)
+    assert cli.main(["check", "rate-check"]) == 1
+    shown = "forge: studies/rate-check/study.toml"
+    assert capsys.readouterr().err.splitlines() == [
+        f"{shown}: variation 1 protocol.strain_rate = 1: Input should be less than 0",
+        (
+            f"{shown}: variation 2 protocol.max_steps = 20000000.0:"
+            " Input should be a valid integer"
+        ),
+    ]
+
+
+@pytest.mark.req("ENV-7")
+@pytest.mark.usefixtures("image")
+def test_forge_check_refuses_a_study_without_its_computing_needs(
+    examples: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """They're stated before anything runs."""
+    study = examples / "studies/density-sweep/study.toml"
+    before, _, after = study.read_text().partition("[study.computing]\n")
+    study.write_text(before + after.partition("\n\n")[2])
+    assert cli.main(["check", "density-sweep"]) == 1
+    assert "study.computing: Field required" in capsys.readouterr().err
+
+
+@pytest.mark.req("EXP-1")
+@pytest.mark.usefixtures("image", "examples")
+def test_forge_check_fails_on_a_study_that_doesnt_exist(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A name that can be a study's, but isn't one."""
+    assert cli.main(["check", "no-such-study"]) == 1
+    assert "studies/no-such-study/study.toml doesn't exist" in capsys.readouterr().err
 
 
 @pytest.mark.req("QUAL-7")
