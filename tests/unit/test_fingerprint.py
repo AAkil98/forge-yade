@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: MIT
+"""Unit tests of the simulation code's fingerprints.
+
+They cover src/forge_yade/provenance/fingerprint.py on a made-up package in a
+temporary folder, laid out like the real one, and on the real package once.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import TYPE_CHECKING
+
+import pytest
+
+from forge_yade.provenance.fingerprint import packing_fingerprint, run_fingerprint
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+# The made-up package: its files and their contents.
+FILES = {
+    "__init__.py": "",
+    "cli.py": "# commands, not simulation code\n",
+    "orchestration/plan.py": "# planning, not simulation code\n",
+    "schemas/base.py": "# a schema\n",
+    "sim/__init__.py": "",
+    "sim/packing.py": "# packings\n",
+    "sim/run.py": "# runs\n",
+    "sim/contact_models/__init__.py": "",
+    "sim/contact_models/cpm.py": "# CPM\n",
+    "sim/contact_models/other.py": "# another contact model\n",
+    "sim/protocols/__init__.py": "",
+    "sim/protocols/uniaxial_compression.py": "# compression\n",
+    "sim/protocols/shear.py": "# another protocol\n",
+}
+
+
+@pytest.fixture
+def package(tmp_path: Path) -> Path:
+    """Return the made-up package."""
+    root = tmp_path / "forge_yade"
+    for name, text in FILES.items():
+        write(root / name, text)
+    return root
+
+
+def write(path: Path, text: str) -> None:
+    """Write a file, making its folders."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def both(package: Path) -> tuple[str, str]:
+    """Return a CPM compression run's fingerprint, then a packing's."""
+    return (
+        run_fingerprint("cpm", "uniaxial-compression", package),
+        packing_fingerprint(package),
+    )
+
+
+@pytest.mark.req("EXP-6", "EXP-8")
+def test_a_fingerprint_hashes_each_files_path_and_checksum(package: Path) -> None:
+    """As canonical JSON (DATA-6), so anyone can recompute it."""
+    counted = [
+        "schemas/base.py",
+        "sim/__init__.py",
+        "sim/contact_models/__init__.py",
+        "sim/packing.py",
+        "sim/protocols/__init__.py",
+        "sim/run.py",
+    ]
+    files = {name: hashlib.sha256(FILES[name].encode()).hexdigest() for name in counted}
+    text = json.dumps(files, sort_keys=True, separators=(",", ":"))
+    assert packing_fingerprint(package) == hashlib.sha256(text.encode()).hexdigest()
+
+
+@pytest.mark.req("EXP-6", "EXP-8")
+@pytest.mark.parametrize(
+    "name",
+    [
+        "sim/run.py",
+        "sim/packing.py",
+        "sim/__init__.py",
+        "sim/protocols/__init__.py",
+        "schemas/base.py",
+        "schemas/new.py",
+    ],
+)
+def test_every_other_file_of_the_simulation_code_counts_for_both(
+    package: Path, name: str
+) -> None:
+    """Whether or not the code imports it, so no change goes unseen."""
+    run, packing = both(package)
+    write(package / name, "# changed, or new\n")
+    changed_run, changed_packing = both(package)
+    assert changed_run != run
+    assert changed_packing != packing
+
+
+@pytest.mark.req("EXP-6", "CONCEPT-2")
+@pytest.mark.parametrize(
+    "name", ["sim/contact_models/cpm.py", "sim/protocols/uniaxial_compression.py"]
+)
+def test_a_runs_contact_model_and_protocol_count_for_the_run_only(
+    package: Path, name: str
+) -> None:
+    """Packing generation uses no contact model or protocol."""
+    run, packing = both(package)
+    write(package / name, "# changed\n")
+    changed_run, changed_packing = both(package)
+    assert changed_run != run
+    assert changed_packing == packing
+
+
+@pytest.mark.req("EXP-6", "EXP-8")
+@pytest.mark.parametrize(
+    "name",
+    [
+        "sim/contact_models/other.py",
+        "sim/protocols/shear.py",
+        "sim/protocols/new.py",
+        "cli.py",
+        "orchestration/plan.py",
+        "sim/__pycache__/run.cpython-314.pyc",
+        "schemas/__pycache__/base.cpython-314.pyc",
+        "sim/.DS_Store",
+    ],
+)
+def test_files_that_arent_the_codes_change_neither(package: Path, name: str) -> None:
+    """Plugins the run doesn't use, other components, and Python's own files.
+
+    Python writes `__pycache__`, and file browsers hidden files such as
+    `.DS_Store`.
+    """
+    before = both(package)
+    write(package / name, "# changed, or new\n")
+    assert both(package) == before
+
+
+@pytest.mark.req("EXP-6")
+def test_moving_a_file_changes_the_fingerprints(package: Path) -> None:
+    """A file's path counts, not only its contents."""
+    before = both(package)
+    (package / "sim/run.py").rename(package / "sim/start.py")
+    after = both(package)
+    assert after[0] != before[0]
+    assert after[1] != before[1]
+
+
+@pytest.mark.req("EXP-6")
+@pytest.mark.parametrize(
+    ("contact_model", "loading", "message"),
+    [
+        ("dem", "uniaxial-compression", "sim/contact_models/ has no module for 'dem'"),
+        ("cpm", "torsion", "sim/protocols/ has no module for 'torsion': torsion.py"),
+    ],
+)
+def test_a_contact_model_or_protocol_without_its_module_is_an_error(
+    package: Path, contact_model: str, loading: str, message: str
+) -> None:
+    """Its code can't be fingerprinted, or run."""
+    with pytest.raises(LookupError, match=message):
+        run_fingerprint(contact_model, loading, package)
+
+
+@pytest.mark.req("EXP-6", "EXP-8")
+def test_the_real_package_has_both_fingerprints() -> None:
+    """CPM and uniaxial compression, the only ones so far."""
+    run = run_fingerprint("cpm", "uniaxial-compression")
+    packing = packing_fingerprint()
+    assert run != packing
+    assert run == run_fingerprint("cpm", "uniaxial-compression")
