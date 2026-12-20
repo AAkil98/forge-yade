@@ -110,6 +110,8 @@ YADE 2026.1.0 prints "Verification `!math::isnan(sigmaN)' failed!" when
 CPM's contact law gets a NaN (tests/simulation/test_entry.py)."""
 
 _COLOURS = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+"""ANSI colour codes, which YADE 2026.1.0 puts around the failed check's
+line in its log."""
 _VERSION = re.compile(r"Yade version: (\S+)")
 _TAIL = 1 << 16
 
@@ -444,7 +446,13 @@ class Launcher:
         return launch.ended("failed", end)
 
     def _start(self, launch: Launch, commit: Code, attempts: int) -> Ran:
-        """Start YADE on the entry, wait for it to end, and return what it did."""
+        """Start YADE on the entry, wait for it to end, and return what it did.
+
+        YADE runs in a session of its own, so a terminal's Ctrl-C reaches
+        forge run and not YADE. Otherwise YADE could die before forge run
+        stops it, and the run be recorded as failed, not interrupted
+        (decision 0012).
+        """
         command = [
             *self._yade,
             f"-j{launch.threads}",
