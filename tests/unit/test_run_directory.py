@@ -26,6 +26,7 @@ from forge_yade.schemas.run_directory import (
     SERIES,
     Claim,
     Failure,
+    Outcome,
     PackingInputs,
     PackingProvenance,
     RunIdentity,
@@ -44,6 +45,9 @@ FILES: list[tuple[str, type[Model]]] = [
     ("complete-run/inputs.json", RunInputs),
     ("complete-run/provenance.json", RunProvenance),
     ("failed-run/failure.json", Failure),
+    ("complete-run/outcome.json", Outcome),
+    ("failed-run/outcome.json", Outcome),
+    ("packing/outcome.json", Outcome),
     ("claimed-run/.claim/owner.json", Claim),
 ]
 RUN_INPUTS = "complete-run/inputs.json"
@@ -350,6 +354,38 @@ def test_a_failure_with_another_reason_is_refused() -> None:
     with pytest.raises(ValidationError) as raised:
         validate(Failure, data)
     assert raised.value.error_count() == 1
+
+
+# Outcomes: decision 0012.
+
+
+@pytest.mark.req("REPRO-7")
+@pytest.mark.parametrize("dotted", ["yade_version", "steps"])
+def test_an_outcome_holds_what_only_the_simulation_knows(dotted: str) -> None:
+    """The provenance record's YADE version and steps come from it (REPRO-7)."""
+    with pytest.raises(ValidationError, match="Field required") as raised:
+        validate(Outcome, changed(load("complete-run/outcome.json"), dotted, DELETE))
+    assert raised.value.error_count() == 1
+
+
+@pytest.mark.req("EXP-11")
+def test_an_outcomes_failure_names_one_of_its_reasons() -> None:
+    """The same reasons as failure.json's, which the launcher copies them into."""
+    data = load("failed-run/outcome.json")
+    for reason in ("step-limit", "non-finite", "error"):
+        validate(Outcome, changed(data, "failure.reason", reason))
+    with pytest.raises(ValidationError) as raised:
+        validate(Outcome, changed(data, "failure.reason", "timeout"))
+    assert raised.value.error_count() == 1
+
+
+@pytest.mark.req("EXP-11")
+def test_an_outcome_without_a_failure_ran_to_its_end() -> None:
+    """The failure is the only part a complete simulation leaves out."""
+    assert validate(Outcome, load("complete-run/outcome.json")).failure is None
+    failed = validate(Outcome, load("failed-run/outcome.json")).failure
+    assert failed is not None
+    assert (failed.reason, failed.step) == ("step-limit", 2_000_000)
 
 
 # The series, as DATA-5 asks.

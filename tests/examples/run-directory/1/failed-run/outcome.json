@@ -1,0 +1,10 @@
+{
+  "format": "run-directory/1",
+  "yade_version": "2026.1.0",
+  "steps": 2000000,
+  "failure": {
+    "reason": "step-limit",
+    "message": "The run reached its step limit of 2000000 before the test stopped.",
+    "step": 2000000
+  }
+}

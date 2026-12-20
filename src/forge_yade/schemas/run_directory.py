@@ -53,6 +53,9 @@ PACKING_FILE = "packing.npz"
 SERIES_FILE = "series.csv"
 """A run's measurements over time: its columns are `SERIES`'s."""
 
+OUTCOME_FILE = "outcome.json"
+"""How the simulation says it ended: written last, by YADE (decision 0012)."""
+
 READS = (FORMAT,)
 """Every format version this forge reads (ARCH-11)."""
 
@@ -194,7 +197,7 @@ class RunInputs(Model):
         return self
 
 
-# Provenance, failures and claims: REPRO-7, EXP-11, run-directory.md.
+# Provenance, outcomes, failures and claims: REPRO-7, EXP-11, run-directory.md.
 
 
 class Code(Model):
@@ -378,6 +381,40 @@ class Failure(Model):
 
     machine: Machine
     """The machine it ran on."""
+
+
+class Stopped(Model):
+    """Why a simulation stopped without its outputs: a `FailedError` (EXP-11)."""
+
+    reason: FailureReason
+    """The step limit was reached, values became NaN or infinite, or an error
+    stopped it."""
+
+    message: Text
+    """What happened, for people."""
+
+    step: Annotated[Integer, Field(ge=0)] | None = None
+    """The step it stopped at, if it got as far as stepping."""
+
+
+class Outcome(Model):
+    """`outcome.json`: how the simulation ended, as it says (decision 0012).
+
+    YADE's entry writes it last. The launcher reads it to write
+    `provenance.json` or `failure.json`. It isn't an output (REPRO-4).
+    """
+
+    format: Format
+    """The directory's format version (decision 0008)."""
+
+    yade_version: Text
+    """The YADE version that ran (YADE: `yade.config.version`)."""
+
+    steps: Annotated[Integer, Field(ge=0)]
+    """Steps run, until the simulation ended or stopped."""
+
+    failure: Stopped | None = None
+    """Why it stopped without its outputs; absent if it ran to its end."""
 
 
 class Claim(Model):
