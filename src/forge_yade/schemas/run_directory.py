@@ -56,6 +56,12 @@ SERIES_FILE = "series.csv"
 OUTCOME_FILE = "outcome.json"
 """How the simulation says it ended: written last, by YADE (decision 0012)."""
 
+PROVENANCE_FILE = "provenance.json"
+"""Written last, by the launcher: its presence means complete (run-directory.md §4)."""
+
+FAILURE_FILE = "failure.json"
+"""Present only if the last attempt failed (run-directory.md §5)."""
+
 READS = (FORMAT,)
 """Every format version this forge reads (ARCH-11)."""
 

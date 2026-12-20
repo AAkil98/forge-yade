@@ -9,6 +9,7 @@ values are made up (decision 0009 has the spike's).
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from forge_yade.schemas.ids import identity_id
 from forge_yade.schemas.run_directory import (
     INPUTS_FILE,
     PACKING_FILE,
+    PROVENANCE_FILE,
     PackingIdentity,
     RunIdentity,
 )
@@ -27,6 +29,7 @@ from forge_yade.schemas.study import Numerics
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "run-directory" / "1"
 PACKING = EXAMPLES / "packing" / INPUTS_FILE
+PACKING_PROVENANCE = EXAMPLES / "packing" / PROVENANCE_FILE
 RUN = EXAMPLES / "complete-run" / INPUTS_FILE
 BOX = 0.02
 
@@ -50,6 +53,25 @@ def packing_directory(
     directory = root / f"packing-{len(list(root.iterdir()))}"
     directory.mkdir()
     (directory / INPUTS_FILE).write_text(json.dumps(data), encoding="utf-8")
+    return directory
+
+
+def complete(directory: Path) -> Path:
+    """Mark a packing directory complete, as the launcher will, and return it.
+
+    Its `provenance.json` is the example's, with the packing's inputs and the
+    checksum of its `packing.npz` (run-directory.md §4). The code, machine
+    and timing it records are made up.
+    """
+    data = json.loads(PACKING_PROVENANCE.read_text(encoding="utf-8"))
+    inputs = json.loads((directory / INPUTS_FILE).read_text(encoding="utf-8"))
+    checksum = hashlib.sha256((directory / PACKING_FILE).read_bytes()).hexdigest()
+    data |= {
+        "packing_id": inputs["packing_id"],
+        "inputs": inputs,
+        "outputs": {PACKING_FILE: checksum},
+    }
+    (directory / PROVENANCE_FILE).write_text(json.dumps(data), encoding="utf-8")
     return directory
 
 

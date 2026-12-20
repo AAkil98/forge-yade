@@ -29,17 +29,15 @@ from forge_yade.sim.contact_models import cpm
 from forge_yade.sim.files import read_packing
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from forge_yade.schemas.catalog import CpmValues
     from forge_yade.schemas.study import Numerics
 
 
-def build(packing: Path, material: CpmValues, numerics: Numerics) -> Omega:
-    """Build the specimen from `packing.npz`, and return YADE's scene.
+def build(packing: bytes, material: CpmValues, numerics: Numerics) -> Omega:
+    """Build the specimen from `packing.npz`'s bytes, and return YADE's scene.
 
     Every pair of spheres within the material's interaction radius is bonded
-    (CONCEPT-3: one material). Raises `FailedError` if the file isn't a
+    (CONCEPT-3: one material). Raises `FailedError` if the bytes aren't a
     packing's arrays.
     """
     centers, radii = read_packing(packing)
