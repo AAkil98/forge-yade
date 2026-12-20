@@ -987,7 +987,7 @@ default margin if replicates scatter by 3% or less.
 |---|---|
 | `forge check <study>` | checks the configs |
 | `forge plan <study>` | lists runs as new, done, stale or failed, without running anything |
-| `forge run <study> --jobs N` | runs pending runs on this machine |
+| `forge run <study> [--jobs N] [--retry-failed] [--rerun-stale]` | runs pending runs on this machine: new ones, and failed or stale ones on request (decision 0012) |
 | `forge submit <study>` | submits pending runs to the cluster |
 | `forge status <study>` | shows progress |
 
