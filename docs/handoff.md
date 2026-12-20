@@ -3,120 +3,152 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Closed:** 2026-12-19, by Claude (the day's third session; the lead
-  closed it after #28 merged)
-- **main:** 96f2135 (#28, uniaxial compression and its series). This
-  handoff's own pull request merges on top of it · **spec:** spec-v1
-  (ed0c732), amended since by decisions 0003 to 0006, 0008 and 0010.
-  Decision 0007 amends the host contract; 0008, 0009 and 0011 amend the
+- **Closed:** 2026-12-20, by Claude (the lead closed the session after #33
+  merged)
+- **main:** 6b34543 (#33, the launcher and `forge run`). This handoff's own
+  pull request merges on top of it · **spec:** spec-v1 (ed0c732), amended
+  since by decisions 0003 to 0006, 0008, 0010 and 0012. Decision 0007
+  amends the host contract; 0008, 0009, 0011 and 0012 amend the
   run-directory contract; 0010 adds the data store contract
 - **Milestone:** M1, building. Done since the last handoff:
-  - the data store contract and DATA-15 (#23, decision 0010);
-  - `forge store init` (#24);
-  - the packing code, and the simulation tests in `forge test`'s full
-    tier (#25);
-  - CPM and the specimen (#26);
-  - uniaxial compression between platens (#27, decision 0011);
-  - the protocol, `series.csv`'s recorder and `sim/run.py` (#28).
+  - planning: seeds, packing and run IDs, and `forge plan` (#30);
+  - decision 0012: how the launcher starts YADE, and how a simulation
+    ends (#31);
+  - the entry YADE starts, which checks the packing's checksum and writes
+    `outcome.json` (#32);
+  - the launcher: claims, provenance and failure records, and `forge run`
+    (#33).
 
-  The simulation side of M1 now exists. What's missing is the launcher
-  that runs it.
-- **In flight:** nothing but this handoff, which the lead asked to merge
+  M1 can now run a study. What's missing is the study itself, then
+  analysis, exhibits and the paper.
+- **In flight:** nothing but this handoff
 - **Waiting on the lead:**
-  - copying the YADE lessons to the knowledge base: the three from the
-    last session, and four more (below);
-  - whether to exempt `forge check` from needing a data store, with a
-    decision record as 0007 did for `forge test` (Claude would). It's less
-    pressing now that the Mac has a store;
-  - how a study's override of a material value is credited: the run keeps
-    the catalog entry's literature source, so a methods table (PAPER-5)
-    would cite it for a value it didn't give (Claude would refuse value
-    overrides on materials);
   - where the data stores are backed up, and how M1's amd64 runs reach
-    `forge compare`, each with its own record. Claude would settle backups
-    before M3, which §13.2 allows;
+    `forge compare`, each with its own record. Backups are now pressing:
+    `forge run` can fill the Mac's store, which would hold the only copy of
+    the study's runs;
+  - how a study's override of a material value is credited. The question
+    is open as a comment thread in the online M1 status report. Claude
+    would refuse value overrides on materials;
+  - whether to exempt `forge check` from needing a data store, with a
+    decision record as 0007 did for `forge test` (Claude would);
+  - copying five lessons of this session to the knowledge base (below);
+  - removing the amd64 environment image Claude pulled on the Mac
+    (3.06 GB);
   - still open from earlier sessions: whether `CLAUDE.md`'s closing step 2
     should say that the handoff names only `main`'s commits, tags and
     pull-request numbers; around 2027-01-17, one more dry-run report of the
     image pruning, then a one-line PR so the weekly run deletes
 - **Next**, in the order I'd take them:
-  1. **5a, planning:** a study into runs, with seeds derived from the
-     study's (REPRO-3), packing and run IDs, and `forge plan` listing runs
-     as new, done, stale or failed. This is plain Python, with no YADE.
-  2. **5b, the launcher.** A decision record comes first. It covers:
-     - YADE's command line for `sim/run.py` and for packings, neither of
-       which has one yet;
-     - how failures reach the launcher: a `FailedError`'s reason, step and
-       message; exit status 134 as `non-finite` (see below); any other
-       exit as `error`.
-
-     Then the code:
-     - claims and completion (run-directory.md §3 and §4);
-     - `provenance.json` and `failure.json`;
-     - packing provenance with its checksum, so a run checks its packing by
-       checksum as well as by ID (ARCH-2);
-     - `forge run`.
-
-     Its tests include a blow-up, in a separate YADE process (EXP-11), and
-     R2 across two processes.
-  3. **The M1 study's values.** The lead decided that they come from the
-     literature. Claude researches CPM values for cellular concrete,
-     with their sources, and proposes them for approval. The packing
-     recipe, protocol, numerics, replicates and key metrics come with
-     them.
-  4. Then, as the lead's M1 status lists them:
-     - the third schema unit;
+  1. **The M1 study's values.** Claude researches CPM values for cellular
+     concrete from the literature, with their sources, and proposes them
+     for approval. The specimen's size, packing recipe, protocol, numerics,
+     replicates and key metrics come with them. Then the study's specimen
+     runs once on each architecture, before analysis builds on it (see the
+     surprises below).
+  2. Then, as the lead's M1 status lists them:
+     - the third schema unit: results, exhibit provenance and `paper.toml`;
      - analysis;
      - exhibits and the demo paper;
-     - `forge compare` on amd64;
-     - the regression reference;
-     - criterion 5's measurements. Checkpoint resume can now be tried with a
-       throwaway script.
+     - `forge compare` and the amd64 run;
+     - the regression reference, with the R2 check moved onto its run;
+     - criterion 5's measurements.
 
-     And the smaller items: QUAL-9's references; QUAL-11's uncited tests;
-     import-linter rules; the Podman check.
+     And the smaller items:
+     - QUAL-9's references;
+     - QUAL-11's uncited tests;
+     - import-linter rules;
+     - the Podman check;
+     - Ctrl-C through `./forge run` in a real terminal;
+     - in run-directory.md §3, the broken claim's name (its last heartbeat)
+       and its `taken-over` file, as #33 built them.
 
 ## Since the last handoff (what git doesn't show)
 
 - **Approved in conversation:**
-  - The lead set the Mac's data store at `~/data/forge-yade`. They then
-    asked that stores be a first-class interface instead of an
-    afterthought: decision 0010, keeping DATA-15's MUST, with the contract
-    page `docs/interfaces/data-store.md`.
-  - M1's material values come from the literature (the lead's decision).
-  - A mypy override ignores YADE's missing types, instead of stubs (the
-    lead's choice; `pyproject.toml` cites it).
-  - Unit 4 was split into a record (#27) and the code (#28). The lead
-    approved platens over moving end layers, and the 0.5% tolerance of
-    QUAL-2's stress check, by merging decision 0011.
-  - At the lead's request, Claude removed the spike image and the local
-    `:dev` builds. The quick tier still passed on the pinned images.
-- **On the Mac, outside git:**
-  - `~/data/forge-yade` is a data store: `./forge store init` made it,
-    with `created` at 2026-12-19T21:19:54Z;
-  - the gitignored `forge.local.env` sets `FORGE_DATA_STORE` to it;
-  - `./forge check <study>` now reaches its container.
-- **Checked in the pinned arm64 environment image on 2026-12-19,** on one
-  thread:
-  - CPM records each bond's starting distance (`refPD`), so a specimen
-    built from an overlapping packing stays at rest to the bit. The growth
-    packings' 2.4% overlaps are harmless;
-  - bonds are exactly the pairs within `interaction_radius` times the
-    radii's sum;
-  - **a NaN in CPM's contact law aborts YADE** ("Verification
-    `!isnan(sigmaN)` failed", then `terminate`), with exit status 134.
-    Positions checked every 10 steps never showed a NaN first, and output
-    that isn't flushed is lost;
-  - a platen–sphere contact (`Ip2_FrictMat_CpmMat_FrictPhys`) has a normal
-    stiffness of the harmonic mean of the two Young's moduli times the
-    radius, so at most twice the material's modulus times the radius, and
-    the smaller friction angle;
+  - The lead approved splitting unit 5b into three PRs: decision 0012
+    (#31), the entry (#32) and the launcher (#33).
+  - A failure that leaves no `outcome.json` takes YADE's version from
+    `yade --version`, asked once per launcher. Claude proposed it, and the
+    lead's "go ahead" approved it.
+  - #33's description listed Claude's own choices for review, and the
+    lead merged it:
+    - `forge run` exits with 1 while any of the study's packings or runs
+      has failed, earlier failures included;
+    - it exits with 128 plus the signal's number when stopped;
+    - a run whose packing isn't complete is "waiting";
+    - an abandoned claim is renamed after its last heartbeat;
+    - a directory found complete once claimed is tidied, never set aside;
+    - the code fields are measured per launch;
+    - YADE runs in a session of its own.
+  - At the lead's request, the seven YADE lessons of 2026-12-19 are in
+    the knowledge base: `performance/debugging-yade-packings-and-cpm.md`,
+    commits 8c55201 and d053d80.
+  - The M1 status report was refreshed with the `milestone-status` skill.
+    It's online, and in `~/code/drafts/` as
+    `forge-yade-state-of-M1-6b34543.md` and
+    `forge-yade-state-of-M1-latest.md`. The lead has edited
+    `forge-yade-state-of-M1.md` there by hand: it is theirs, and new
+    reports go beside it.
+- **Checked in the pinned images on 2026-12-20:**
+  - an aborting YADE returns −6 to a launcher that starts it directly,
+    and 134 through a shell (decision 0012). Its log line is
+    "Verification `!math::isnan(sigmaN)' failed!", in ANSI colour codes;
+  - `yade --version` prints "Yade version: 2026.1.0", which is
+    `yade.config.version`;
+  - YADE writes nothing to its working folder;
+  - the blow-up settings in `tests/simulation/test_entry.py` abort on both
+    architectures, in 20 mm and 40 mm cubes, in about 4 s;
+  - the 29 simulation tests take 79 s on the Mac and about 133 s in CI. A
+    CI job now takes about 3 minutes.
+- **How the amd64 probes ran:** the amd64 environment image, pulled by
+  digest from `env/images.lock` and run on the Mac with
+  `--platform linux/amd64`, under emulation. It reproduced CI's amd64
+  failure.
+- **Surprises:**
+  - **amd64 and arm64 diverge on small specimens.**
+    - In a 20 mm cube (about 70 spheres), the platens lost contact by
+      step 201 on amd64 but not on arm64. A stress of 0 ended the test
+      early, and CI on #32 failed twice before Claude found why.
+    - In 40 mm cubes both end the same way. But at the same strain, the
+      fast run's final stress was −0.21 MPa on arm64 and −0.42 MPa on
+      amd64 (emulated).
+    - The values are made up and the specimens tiny, so this proves
+      nothing about R3. But criterion 4 is now M1's main risk.
+  - **The contract's takeover had a race.** When two launchers took over
+    the same abandoned claim, the second could rename the first's new
+    claim. Naming the broken claim after its last heartbeat, and writing
+    `taken-over` into it, closes the race (`orchestration/claims.py`).
+- **Approaches dropped:**
+  - Claude's first fix for #32's amd64 failure assumed that the run had
+    stopped on its own before step 1001. Emulation showed that the platens
+    had lost contact instead. The fix was 40 mm cubes.
+- **Honest gaps:**
+  - Ctrl-C through `./forge run` with Docker's `-it` is untested; stopping
+    is tested in-process only.
+  - SLURM fields and claims on NFS wait for M3.
+  - `forge run` hasn't run a real study, since none exists.
+  - The R2 check runs a study made up for it, not a reference run.
+- **For the tests:**
+  - `tests/unit/repos.py` makes test git repos; the CLI's and the
+    records' tests share it;
+  - `tests/unit/stand_in_yade.py` plays YADE in the launcher's unit tests.
+    It ends as `STAND_IN_PACKING`, `STAND_IN_RUN` or `STAND_IN` say.
+- **Leftovers:**
+  - on the Mac: the pinned images, plus the amd64 environment image;
+    Podman's VM, never started; the data store `~/data/forge-yade`, still
+    empty;
+  - on GitHub: the merged branches `m1/planning`, `m1/launcher-record`,
+    `m1/launcher-entry` and `m1/launcher`.
+- **Still true from before:**
+  - run `git config core.hooksPath tools/hooks` on each new clone;
+  - only `-j1` runs repeat bit for bit;
+  - YADE logs carry a random cookie, so logs stay out of output checksums;
+  - use `iterPeriod`, not `realPeriod`;
+  - a NaN in CPM's contact law aborts YADE; the launcher records it as
+    `non-finite`;
   - spheres reach past the recipe's box by 0.05 mm in a 50 mm cube and up
     to 0.4 mm in a 20 mm one, so small specimens have a long seating stage;
-  - at rest, the platens' stress and the contacts' are 0.05% to 0.06%
-    apart, and more relaxation doesn't close the gap;
-  - `np.savez` writes the same bytes for the same arrays, and YADE exits
-    with the script's `sys.exit` status;
   - timings at `-j1` on arm64:
 
     | Specimen | Packing | Compression |
@@ -125,69 +157,41 @@ history is the session log.
     | 40 mm cube, 538 spheres | 10 s | to just past the peak at a strain rate of -1/s: 10 s |
     | 50 mm cube, 1051 spheres | 20 s | to half the peak: 13 s |
 
-    The 19 simulation tests take 48 s to 58 s in CI.
-- **How the probes ran:**
-  - `docker run --rm --network none`, with the repo mounted read-only at
-    `/forge/repo` and the scripts at `/probe`, on the dev image by digest,
-    running `sh -c 'cd /tmp && yade -j1 -n -x /probe/<script>.py'`;
-  - to import pytest or the test helpers inside YADE, add the tools venv's
-    `site-packages` to the end of `PYTHONPATH`. Replacing it drops
-    `/opt/forge/site`, with pydantic;
-  - Ruff on a read-only mount needs `RUFF_CACHE_DIR` set to a writable
-    folder;
-  - `Vector3` is imported from `yade`, not `yade.wrapper`.
-- **Surprises:**
-  - The CPM abort above. Blow-up detection moves to the launcher.
-  - Read literally, `stop_after_peak` would end a test at its first row,
-    since 0 is not below a fraction of 0. Hence "strictly" in decision
-    0011.
-- **Approaches dropped:**
-  - an in-process non-finite check for CPM runs: it would be dead code;
-  - moving end layers, platens at the recipe's box, and frictionless
-    platens (decision 0011's alternatives).
-- **Honest gaps, for 5b:**
-  - R2 is tested within one process only;
-  - a run checks its packing's ID but not its checksum;
-  - no test covers a blow-up;
-  - `sim/run.py` has no command line.
-- **For the gate review (ARCH-3, by inspection):** `sim/` holds two
-  geometry constants for the platens: their span, three times the
-  specimen's width and depth, and their half-thickness, the largest
-  radius. Both are justified in decision 0011 and the code as not changing
-  results. The platens' density is YADE's default; it has no effect on
-  fixed bodies.
-- **Leftovers on the Mac:** the pinned images; Podman's VM (never
-  started). The spike image and the `:dev` builds are gone.
-- Still true from before:
-  - run `git config core.hooksPath tools/hooks` on each new clone;
-  - only `-j1` runs repeat bit for bit;
-  - YADE logs carry a random cookie, so logs stay out of output checksums;
-  - use `iterPeriod`, not `realPeriod`;
+  - probes of YADE:
+    - run `docker run --rm --network none` on the environment image by
+      digest, with the repo mounted read-only at `/forge/repo` and the
+      scripts at `/probe`, as
+      `sh -c 'cd /tmp && yade -j1 -n -x /probe/<script>.py'`;
+    - to import pytest or the test helpers inside YADE, add the tools
+      venv's `site-packages` to the end of `PYTHONPATH`;
+    - Ruff on a read-only mount needs `RUFF_CACHE_DIR` set to a writable
+      folder;
+  - for the gate review (ARCH-3, by inspection): `sim/` holds the platens'
+    span and half-thickness as geometry constants, justified in decision
+    0011 as not changing results;
   - the knowledge base's master copy of `check_spec.py` is behind the
     repo's (the lead's call).
 
 ## Lessons for the knowledge base (decision 0004)
 
-Proposed to the lead, not yet copied. All apply to any project that uses
-YADE 2026.1.0, and each is written in the repo where it applies:
+Proposed to the lead, not yet copied. Each is written in the repo where it
+applies:
 
-1. `randomDensePack` in a periodic cell compacts with friction fixed at
-   0.5 rad, then crops a larger packing to the shape: rough faces and a
-   loose shell. Growing spheres inside a fixed box gives flat faces and a
-   chosen density (decision 0009).
-2. `unbalancedForce` is NaN when nothing touches, and never falls below a
-   tolerance when the spheres don't touch. A relaxation loop that stops on
-   it alone runs to its limit (`sim/packing.py`).
-3. `makeCloud` with `num` set spreads the radii evenly over their range,
-   so replicates differ only in the spheres' positions (decision 0009).
-4. CPM bonds record their starting distance. A specimen built from an
-   overlapping packing is at rest exactly, so overlaps need no relaxing
-   first (`sim/specimen.py`, `sim/contact_models/cpm.py`).
-5. A NaN in CPM's contact law aborts the YADE process with exit status 134.
-   A script can't catch a CPM blow-up; whatever starts YADE must read the
-   exit status (`sim/protocols/uniaxial_compression.py`).
-6. YADE exits with the script's `sys.exit` status, so pytest can run
-   inside YADE and report to CI (`env/README.md`).
-7. Platens of `FrictMat` against CPM spheres get a normal stiffness of at
-   most twice the material's Young's modulus times the radius, however
-   stiff the platens are (`cpm.py`).
+1. YADE: a 20 mm CPM specimen can end a compression test differently on
+   amd64 and arm64, where 40 mm cubes end it the same way. Size test
+   specimens so they don't sit on such an edge, and run the tests on both
+   architectures (`tests/simulation/test_entry.py`).
+2. YADE: started directly, a YADE that aborts on a NaN returns −6
+   (SIGABRT); 134 is 128 + 6, as a shell reports it. The failed check's
+   log line carries ANSI colour codes (decision 0012,
+   `orchestration/launch.py`).
+3. YADE: a blow-up on demand for tests. Compress far faster than any test,
+   and check the stops rarely, so nothing ends the test before the forces
+   become NaN (`BLOW_UP` in `tests/simulation/test_entry.py`).
+4. Any project: a child process started with `start_new_session=True`
+   doesn't get the terminal's Ctrl-C, so the parent can stop it and
+   record it as interrupted, not failed (`orchestration/launch.py`).
+5. Any project: claims made with `mkdir` and taken over by renaming race
+   when two takers rename the same abandoned claim. Name the broken claim
+   after its last heartbeat, and write a file into it at once: the later
+   rename then fails (`orchestration/claims.py`).
