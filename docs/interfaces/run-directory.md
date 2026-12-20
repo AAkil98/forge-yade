@@ -4,7 +4,7 @@
   `analysis/`, `store/` (§5.5)
 - **Requirements:** ARCH-2, ARCH-11, DATA-3, DATA-4, EXP-6, EXP-7, EXP-8,
   EXP-10, EXP-11, EXP-12, REPRO-4, REPRO-7
-- **Amended by:** decisions 0008, 0009 and 0011
+- **Amended by:** decisions 0008, 0009, 0011 and 0012
 - **Version:** every JSON file of a run or packing directory names the
   directory's format version: `"format": "run-directory/1"` (decision 0008).
   Readers refuse versions they don't know, and forge keeps reading every
@@ -31,6 +31,7 @@ runs/<run-id>/
 ├── series.csv         # outputs (REPRO-4)
 ├── snapshots/<step>.npz
 ├── log.txt
+├── outcome.json       # how the simulation says it ended: written last, by YADE (§4)
 ├── checkpoint/        # present only until the run completes (EXP-12)
 ├── failure.json       # present only if the last attempt failed (§5)
 ├── attempts/<n>/      # earlier failed attempts, kept until `forge clean` (§5)
@@ -38,8 +39,8 @@ runs/<run-id>/
 ```
 
 The run's **outputs** are every file it writes apart from `provenance.json`,
-`log.txt`, `checkpoint/`, `failure.json`, `attempts/` and `.claim/`
-(REPRO-4).
+`log.txt`, `outcome.json`, `checkpoint/`, `failure.json`, `attempts/` and
+`.claim/` (REPRO-4).
 
 `inputs.json` has three parts (decision 0008). Its **identity** holds
 everything that can change the outputs, and the run ID is the SHA-256 of its
@@ -88,9 +89,11 @@ Only complete directories are copied between data stores (DATA-3).
 1. The launcher writes `inputs.json` right after claiming. Planning itself
    (`forge plan`) writes nothing.
 2. YADE runs and writes outputs and `log.txt`. Checkpoints go in
-   `checkpoint/` (EXP-12).
-3. YADE exits successfully. The launcher checks that the protocol's outputs
-   are all there, and computes their checksums.
+   `checkpoint/` (EXP-12). Last, it writes `outcome.json`: the YADE
+   version, the steps run and, if it failed, why (decision 0012).
+3. YADE exits with 0, and its outcome names no failure. The launcher checks
+   that the protocol's outputs are all there, and computes their checksums.
+   Any other ending is a failure (§5).
 4. The launcher writes `provenance.json` (REPRO-7) **atomically**: it writes
    to `provenance.json.tmp-<random>` in the same folder, flushes it to disk,
    then renames it. From that rename on, the run is complete.
@@ -103,7 +106,10 @@ next launcher removes. Every other file is written in step 2 or earlier.
 ## 5. Failure, interruption and retries
 
 - **Failure** (EXP-11): a step limit, non-finite values, or an error. The
-  launcher writes `failure.json` atomically: the reason, the step, the
+  reason comes from `outcome.json` or, when YADE ended without writing one,
+  from how it ended: an abort after a failed `isnan` or `isinf` check in
+  `log.txt` is `non-finite`, and anything else is `error` (decision 0012).
+  The launcher writes `failure.json` atomically: the reason, the step, the
   times, and the same machine and code fields as a provenance record. It
   keeps every file and releases the claim. A failed run is re-run only on
   request (`forge run --retry-failed`).
@@ -124,7 +130,9 @@ next launcher removes. Every other file is written in step 2 or earlier.
   - a crash simulated after each step of §4: the run is never complete
     without its outputs, and is never redone once complete;
   - retries keeping their attempts;
-  - readers ignoring directories that aren't complete.
+  - readers ignoring directories that aren't complete;
+  - each way a simulation can end (decision 0012), with a stand-in for
+    YADE.
 - **Simulation test:** a run killed mid-way and resumed (QUAL-2, M2).
 - **Integration tier at M3:** the same races and crashes on the cluster's
   shared storage.

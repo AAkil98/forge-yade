@@ -676,7 +676,8 @@ forge-yade/
 │   ├── config/               # loading and validating config files
 │   ├── schemas/              # every format forge reads or writes (§5.5)
 │   ├── sim/                  # runs inside YADE; the only code that imports it
-│   │   ├── run.py            # entry point YADE executes for one run
+│   │   ├── __main__.py       # the entry YADE starts, for a packing or a run (decision 0012)
+│   │   ├── run.py            # one run
 │   │   ├── packing.py
 │   │   ├── structure.py      # pores and other internal structure
 │   │   ├── contact_models/   # one module per contact model: cpm.py first
