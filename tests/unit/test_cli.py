@@ -7,6 +7,7 @@ they ran, so no test runs the real tiers from inside the tiers.
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 from dataclasses import dataclass, field
@@ -16,6 +17,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from forge_yade import cli
+from forge_yade.schemas.run_directory import PackingInputs, RunInputs
+from forge_yade.store.layout import init_store
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -108,6 +111,8 @@ def repo(tmp_path: Path) -> Path:
         ["test", "extra"],
         ["check"],
         ["check", "../studies"],
+        ["plan"],
+        ["plan", "density-sweep", "--yaml"],
         ["store"],
         ["store", "frobnicate"],
         ["store", "init", "extra"],
@@ -119,6 +124,8 @@ def repo(tmp_path: Path) -> Path:
         "extra argument",
         "no study",
         "not a study's name",
+        "nothing to plan",
+        "unknown plan option",
         "no store action",
         "unknown store action",
         "extra store argument",
@@ -313,6 +320,87 @@ def test_forge_store_init_needs_the_data_store_setting(
     monkeypatch.delenv("FORGE_DATA_STORE", raising=False)
     assert cli.main(["store", "init"]) == 1
     assert "FORGE_DATA_STORE isn't set" in capsys.readouterr().err
+
+
+@pytest.mark.req("DATA-15")
+@pytest.mark.usefixtures("image", "examples", "store")
+def test_forge_plan_refuses_a_folder_that_isnt_a_data_store(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Before it reads anything there."""
+    assert cli.main(["plan", "density-sweep"]) == 1
+    assert f"{cli.STORE_SHOWN} isn't a data store" in capsys.readouterr().err
+
+
+@pytest.mark.req("EXP-5", "EXP-7")
+@pytest.mark.usefixtures("image", "examples")
+def test_forge_plan_lists_each_run_then_the_counts(
+    store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A row per run, by variation then replicate, with shortened IDs."""
+    init_store(store, cli.STORE_SHOWN)
+    assert cli.main(["plan", "density-sweep"]) == 0
+    header, *rows = capsys.readouterr().out.splitlines()
+    assert header.split() == ["variation", "replicate", "packing", "run", "state"]
+    runs, summary = rows[:42], rows[42:]
+    materials = ["cc-400-cpm", "cc-600-cpm", "cc-800-cpm"]
+    assert [row.split()[:2] for row in runs] == [
+        [f"specimen.material={material}", str(replicate)]
+        for material in materials
+        for replicate in range(1, 15)
+    ]
+    for row in runs:
+        packing, run, state = row.split()[2:]
+        assert (len(packing), len(run), state) == (cli.SHORT_ID, cli.SHORT_ID, "new")
+    assert summary == [
+        "",
+        "density-sweep: 3 variations of 14 replicates: 42 runs from 14 packings",
+        "packings: 14 new",
+        "runs: 42 new",
+    ]
+
+
+@pytest.mark.req("EXP-5")
+@pytest.mark.usefixtures("image", "examples")
+def test_forge_plan_json_shows_every_input_in_full(
+    store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """As the launcher will write them, each read back by its schema."""
+    init_store(store, cli.STORE_SHOWN)
+    assert cli.main(["plan", "rate-check", "--json"]) == 0
+    document = json.loads(capsys.readouterr().out)
+    assert document["study"] == "rate-check"
+    assert [(r["variation"], r["replicate"]) for r in document["runs"]] == [
+        (variation, replicate)
+        for variation in [
+            "protocol.strain_rate=-0.05",
+            "protocol.max_steps=20000000, protocol.strain_rate=-0.005",
+        ]
+        for replicate in range(1, 4)
+    ]
+    for run in document["runs"]:
+        inputs = RunInputs.model_validate_json(json.dumps(run["inputs"]))
+        assert (run["run_id"], run["packing_id"], run["state"]) == (
+            inputs.run_id,
+            inputs.identity.packing_id,
+            "new",
+        )
+    used = {run["packing_id"] for run in document["runs"]}
+    assert {packing["packing_id"] for packing in document["packings"]} == used
+    for packing in document["packings"]:
+        read = PackingInputs.model_validate_json(json.dumps(packing["inputs"]))
+        assert (packing["packing_id"], packing["state"]) == (read.packing_id, "new")
+
+
+@pytest.mark.req("EXP-1")
+@pytest.mark.usefixtures("image", "examples")
+def test_forge_plan_fails_on_a_study_that_doesnt_exist(
+    store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Its configs are checked before anything is planned."""
+    init_store(store, cli.STORE_SHOWN)
+    assert cli.main(["plan", "no-such-study"]) == 1
+    assert "studies/no-such-study/study.toml doesn't exist" in capsys.readouterr().err
 
 
 @pytest.mark.req("QUAL-7")

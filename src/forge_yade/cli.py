@@ -9,6 +9,7 @@ the Commands interface's (§5.5): 0 success, 1 failure, 2 usage error.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -20,10 +21,16 @@ from typing import TYPE_CHECKING, Literal
 
 from forge_yade.config.files import ConfigError
 from forge_yade.config.study import check_name, load_study
-from forge_yade.store.layout import StoreError, init_store
+from forge_yade.orchestration.plan import STATES, PlanError, make_plan
+from forge_yade.store.directories import DirectoryError
+from forge_yade.store.layout import StoreError, init_store, open_store
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
+
+    from pydantic import JsonValue
+
+    from forge_yade.orchestration.plan import Plan
 
 Tier = Literal["quick", "full"]
 """A test tier that `forge test` runs (QUAL-5)."""
@@ -40,6 +47,9 @@ MAX_FILE_BYTES = 1_000_000
 # The data store, as messages name it: the container sees it only at its
 # mount point, not at its path on the host (data-store.md §4).
 STORE_SHOWN = "FORGE_DATA_STORE's folder"
+
+# How many hex digits of an ID `forge plan` shows; --json shows them whole.
+SHORT_ID = 12
 
 
 class RefusedError(Exception):
@@ -79,6 +89,28 @@ def parser() -> argparse.ArgumentParser:
         "study", type=study_name, help="the study's name: its folder in studies/"
     )
     check.set_defaults(command=run_check)
+
+    plan = commands.add_parser(
+        "plan",
+        help="list a study's runs as new, done, stale or failed",
+        description=(
+            "Turn a study into its packings and runs, with every input resolved,"
+            " and list each as new, done, stale or failed (EXP-5, EXP-7)."
+            " Nothing runs, and nothing is written."
+        ),
+    )
+    plan.add_argument(
+        "study", type=study_name, help="the study's name: its folder in studies/"
+    )
+    plan.add_argument(
+        "--json",
+        action="store_true",
+        help=(
+            "print one JSON document instead of the table: each packing's and"
+            " run's state, and its inputs as the launcher will write them"
+        ),
+    )
+    plan.set_defaults(command=run_plan)
 
     store = commands.add_parser(
         "store",
@@ -153,6 +185,103 @@ def data_store() -> Path:
         message = "no data store: FORGE_DATA_STORE isn't set; start forge with ./forge"
         raise RefusedError(message)
     return Path(value)
+
+
+def opened_store() -> Path:
+    """Return the data store's folder, once checked to be one (DATA-15)."""
+    root = data_store()
+    open_store(root, STORE_SHOWN)
+    return root
+
+
+def run_plan(args: argparse.Namespace) -> int:
+    """List a study's packings and runs, with what each needs (EXP-5, EXP-7)."""
+    try:
+        store = opened_store()
+        study = load_study(REPO, args.study)
+        plan = make_plan(study, store, os.environ["FORGE_ENVIRONMENT_ID"])
+    except (StoreError, ConfigError, DirectoryError, PlanError) as error:
+        for problem in str(error).splitlines():
+            print(f"forge: {problem}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(plan_document(plan), indent=2, ensure_ascii=False))
+    else:
+        print(plan_table(plan))
+    return 0
+
+
+def plan_table(plan: Plan) -> str:
+    """Return a plan as people read it: a row per run, then the counts."""
+    header = ("variation", "replicate", "packing", "run", "state")
+    rows = [
+        (
+            run.variation,
+            str(run.replicate),
+            run.inputs.identity.packing_id[:SHORT_ID],
+            run.inputs.run_id[:SHORT_ID],
+            run.state,
+        )
+        for run in plan.runs
+    ]
+    widths = [max(len(row[i]) for row in [header, *rows]) for i in range(len(header))]
+    lines = [_row(row, widths) for row in [header, *rows]]
+    variations = len(dict.fromkeys(run.variation for run in plan.runs))
+    replicates = max(run.replicate for run in plan.runs)
+    lines += [
+        "",
+        (
+            f"{plan.study}: {_count(variations, 'variation')}"
+            f" of {_count(replicates, 'replicate')}:"
+            f" {_count(len(plan.runs), 'run')}"
+            f" from {_count(len(plan.packings), 'packing')}"
+        ),
+        f"packings: {_states(p.state for p in plan.packings)}",
+        f"runs: {_states(r.state for r in plan.runs)}",
+    ]
+    return "\n".join(lines)
+
+
+def _row(cells: Sequence[str], widths: Sequence[int]) -> str:
+    """Return a table's row, each cell padded to its column's width."""
+    padded = (cell.ljust(width) for cell, width in zip(cells, widths, strict=True))
+    return "  ".join(padded).rstrip()
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}{'' if number == 1 else 's'}"
+
+
+def _states(states: Iterable[str]) -> str:
+    """Count states, such as `12 done, 30 new`, in the order of STATES."""
+    found = list(states)
+    return ", ".join(f"{found.count(s)} {s}" for s in STATES if s in found)
+
+
+def plan_document(plan: Plan) -> dict[str, JsonValue]:
+    """Return a plan as one JSON document, with every input in full (EXP-5)."""
+    return {
+        "study": plan.study,
+        "packings": [
+            {
+                "packing_id": packing.inputs.packing_id,
+                "state": packing.state,
+                "inputs": packing.inputs.model_dump(mode="json", exclude_none=True),
+            }
+            for packing in plan.packings
+        ],
+        "runs": [
+            {
+                "variation": run.variation,
+                "replicate": run.replicate,
+                "run_id": run.inputs.run_id,
+                "packing_id": run.inputs.identity.packing_id,
+                "state": run.state,
+                "inputs": run.inputs.model_dump(mode="json", exclude_none=True),
+            }
+            for run in plan.runs
+        ],
+    }
 
 
 def run_store_init(_: argparse.Namespace) -> int:
