@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING, Literal
 
 from forge_yade.schemas.base import FormatError, read_versioned
 from forge_yade.schemas.run_directory import (
+    FAILURE_FILE,
+    PROVENANCE_FILE,
     READS,
     Failure,
     PackingProvenance,
@@ -33,12 +35,6 @@ PACKINGS = "packings"
 
 RUNS = "runs"
 """The store's folder of run directories (§7.2)."""
-
-PROVENANCE_FILE = "provenance.json"
-"""Written last: its presence means complete (run-directory.md §4)."""
-
-FAILURE_FILE = "failure.json"
-"""Present only if the last attempt failed (run-directory.md §5)."""
 
 State = Literal["absent", "started", "failed", "complete"]
 """What a directory holds, as far as reading it can tell (run-directory.md §2)."""

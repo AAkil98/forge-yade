@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import shutil
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -40,6 +41,7 @@ from forge_yade.sim.specimen import build
 from tests.simulation.examples import (
     RUN,
     arrays,
+    complete,
     packing_directory,
     run_directory,
     run_values,
@@ -65,16 +67,16 @@ LIMIT = 1001
 
 @pytest.fixture(scope="module")
 def packing(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Return a packing directory: the example's, in a 40 mm cube."""
+    """Return a complete packing directory: the example's, in a 40 mm cube."""
     directory = packing_directory(tmp_path_factory.mktemp("packings"), box=SIDE)
     generate(directory)
-    return directory
+    return complete(directory)
 
 
 def specimen(packing: Path) -> Omega:
     """Build the example run's specimen from `packing`."""
     material, numerics = run_values()
-    return build(packing / PACKING_FILE, material, numerics)
+    return build((packing / PACKING_FILE).read_bytes(), material, numerics)
 
 
 def protocol(**changes: float) -> UniaxialCompression:
@@ -246,5 +248,21 @@ def test_a_run_refuses_a_packing_its_inputs_do_not_name(
     directory = run_directory(tmp_path, packing, protocol=FAST)
     with pytest.raises(FailedError, match="inputs name") as failed:
         run(directory, other)
+    assert failed.value.reason == "error"
+    assert not (directory / SERIES_FILE).exists()
+
+
+@pytest.mark.req("ARCH-2")
+def test_a_run_refuses_a_packing_that_changed_since_it_was_complete(
+    packing: Path, tmp_path: Path
+) -> None:
+    """The packing is checked by its checksum before anything is built."""
+    copy = shutil.copytree(packing, tmp_path / packing.name)
+    data = bytearray((copy / PACKING_FILE).read_bytes())
+    data[-1] ^= 1
+    (copy / PACKING_FILE).write_bytes(bytes(data))
+    directory = run_directory(tmp_path / "runs", copy, protocol=FAST)
+    with pytest.raises(FailedError, match="doesn't match its checksum") as failed:
+        run(directory, copy)
     assert failed.value.reason == "error"
     assert not (directory / SERIES_FILE).exists()

@@ -3,7 +3,9 @@
 
 `run` reads the run directory's `inputs.json` and the packing directory it
 names, and writes the run's outputs into the run directory, and nowhere
-else (ARCH-2). Writing `provenance.json` or `failure.json` is the
+else (ARCH-2). It reads the packing by ID and checksum (decision 0012).
+YADE starts it through the entry, `__main__.py`, which writes
+`outcome.json`; writing `provenance.json` or `failure.json` is the
 launcher's (run-directory.md §4 and §5).
 """
 
@@ -15,13 +17,13 @@ from yade.wrapper import Omega
 
 from forge_yade.schemas.run_directory import (
     INPUTS_FILE,
-    PACKING_FILE,
     SERIES_FILE,
     PackingInputs,
     RunInputs,
     read,
 )
 from forge_yade.sim import FailedError, specimen
+from forge_yade.sim.files import packing_bytes
 from forge_yade.sim.protocols import uniaxial_compression
 from forge_yade.sim.recorders import series
 
@@ -34,7 +36,8 @@ def run(directory: Path, packing: Path) -> None:
 
     Raises `FailedError` if YADE runs on another number of threads than the
     inputs ask for (REPRO-5), if `packing` holds another packing than the
-    one they name (ARCH-2), or if the protocol fails (EXP-11).
+    one they name, or one that isn't complete or has changed since (ARCH-2),
+    or if the protocol fails (EXP-11).
     """
     identity = read(directory / INPUTS_FILE, RunInputs).identity
     threads = Omega().numThreads
@@ -51,7 +54,8 @@ def run(directory: Path, packing: Path) -> None:
             f" and the inputs name {identity.packing_id}"
         )
         raise FailedError(reason="error", message=message, step=None)
-    omega = specimen.build(packing / PACKING_FILE, identity.material, identity.numerics)
+    data = packing_bytes(packing, identity.packing_id)
+    omega = specimen.build(data, identity.material, identity.numerics)
     protocol = identity.protocol
     with series(directory / SERIES_FILE, protocol.loading) as record:
         uniaxial_compression.compress(omega, protocol, record)

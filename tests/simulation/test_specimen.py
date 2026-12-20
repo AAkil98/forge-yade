@@ -52,7 +52,7 @@ def test_a_specimen_bonds_exactly_the_pairs_within_its_interaction_radius(
 ) -> None:
     """The right answer is known from the packing's arrays alone."""
     material, numerics = run_values()
-    omega = build(packing / PACKING_FILE, material, numerics)
+    omega = build((packing / PACKING_FILE).read_bytes(), material, numerics)
     real = [i for i in omega.interactions if i.isReal]
     found = {(min(i.id1, i.id2), max(i.id1, i.id2)) for i in real}
     assert found == bonded_pairs(packing, material.interaction_radius)
@@ -68,7 +68,7 @@ def test_a_built_specimen_stays_at_rest(packing: Path) -> None:
     np.fill_diagonal(distance, np.inf)
     assert (distance < radii[:, None] + radii[None]).any(), "no spheres overlap"
     material, numerics = run_values()
-    omega = build(packing / PACKING_FILE, material, numerics)
+    omega = build((packing / PACKING_FILE).read_bytes(), material, numerics)
     omega.run(STEPS, wait=True)
     moved = np.array([tuple(body.state.pos) for body in omega.bodies])
     assert np.array_equal(moved, centers)
@@ -84,7 +84,7 @@ def test_every_setting_reaches_yade(packing: Path) -> None:
         "contact_model",
         "interaction_radius",
     }
-    omega = build(packing / PACKING_FILE, material, numerics)
+    omega = build((packing / PACKING_FILE).read_bytes(), material, numerics)
     made = omega.materials[0]
     for ours, yade in YADE_NAMES.items():
         assert getattr(made, yade) == getattr(material, ours), ours
@@ -96,7 +96,7 @@ def test_every_setting_reaches_yade(packing: Path) -> None:
 def test_bonds_reach_further_only_while_the_specimen_is_built(packing: Path) -> None:
     """After the bonding step, only spheres that touch make new contacts."""
     material, numerics = run_values()
-    omega = build(packing / PACKING_FILE, material, numerics)
+    omega = build((packing / PACKING_FILE).read_bytes(), material, numerics)
     bounds = omega.engines[1].boundDispatcher.functors[0]
     geometry = omega.engines[2].geomDispatcher.functors[0]
     assert bounds.aabbEnlargeFactor == Bo1_Sphere_Aabb().aabbEnlargeFactor
