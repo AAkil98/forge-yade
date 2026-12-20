@@ -39,7 +39,9 @@ from forge_yade.schemas.study import Numerics
 if TYPE_CHECKING:
     from pathlib import Path
 
-FORMAT = "run-directory/1"
+Format = Literal["run-directory/1"]
+
+FORMAT: Format = "run-directory/1"
 """The format version this forge writes."""
 
 INPUTS_FILE = "inputs.json"
@@ -54,7 +56,8 @@ SERIES_FILE = "series.csv"
 READS = (FORMAT,)
 """Every format version this forge reads (ARCH-11)."""
 
-Format = Literal["run-directory/1"]
+SEED_LIMIT = 2**31
+"""Seeds are below this, since YADE's `makeCloud` takes its seed as a C `int`."""
 
 Commit = Annotated[str, Field(pattern=r"^([0-9a-f]{40}|[0-9a-f]{64})$")]
 """A git commit's full hash."""
@@ -80,7 +83,7 @@ class PackingIdentity(Model):
     recipe: PackingRecipe
     """The recipe, as resolved."""
 
-    seed: Annotated[Integer, Field(ge=0)]
+    seed: Annotated[Integer, Field(ge=0, lt=SEED_LIMIT)]
     """The packing's seed, derived from the study's (REPRO-3)."""
 
     environment_id: Digest
