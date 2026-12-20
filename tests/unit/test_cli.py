@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -19,6 +18,7 @@ import pytest
 from forge_yade import cli
 from forge_yade.schemas.run_directory import PackingInputs, RunInputs
 from forge_yade.store.layout import init_store
+from tests.unit.repos import commit, git, make_repo
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -70,34 +70,10 @@ def image(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Image:
     return made
 
 
-def git(repo: Path, *args: str) -> None:
-    """Run git in a test repo."""
-    executable = shutil.which("git")
-    assert executable is not None, "git isn't installed"
-    subprocess.run(  # noqa: S603 - arguments built by this test
-        [executable, "-C", str(repo), *args], check=True, capture_output=True
-    )
-
-
-def commit(repo: Path, name: str, text: str) -> None:
-    """Write a file into a test repo, and commit it."""
-    (repo / name).write_text(text)
-    git(repo, "add", name)
-    git(
-        repo,
-        *("-c", "user.name=forge", "-c", "user.email=forge@example.invalid"),
-        *("commit", "-q", "--no-gpg-sign", "-m", f"add {name}"),
-    )
-
-
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     """Return a new git repo, with one commit."""
-    made = tmp_path / "repo"
-    made.mkdir()
-    git(made, "init", "-q")
-    commit(made, "README.md", "A test repo.\n")
-    return made
+    return make_repo(tmp_path / "repo")
 
 
 @pytest.mark.req("ARCH-10")
