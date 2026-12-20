@@ -18,11 +18,13 @@ import pytest
 
 from forge_yade.config.catalog import Catalog
 from forge_yade.config.files import ConfigError
-from forge_yade.config.study import load_study, resolve
+from forge_yade.config.study import load_study, resolve, variation_name
 from forge_yade.schemas.study import StudyConfig
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from pydantic import JsonValue
 
     from forge_yade.config.study import Variation
 
@@ -167,6 +169,86 @@ def test_an_integer_sets_a_float_parameter_as_a_float() -> None:
     """As in a catalog entry, so that `1` and `1.0` give the same value."""
     (variation,) = resolved(base_only({"material.young": 2_000_000_000}))
     assert isinstance(variation.material.young, float)
+
+
+# Tests of naming variations, for EXP-3.
+
+
+@pytest.mark.req("EXP-3")
+def test_each_variation_is_named_from_its_values() -> None:
+    """Readable, and the same each time the study is loaded."""
+    assert [v.name for v in load_study(EXAMPLES, "density-sweep").variations] == [
+        "specimen.material=cc-400-cpm",
+        "specimen.material=cc-600-cpm",
+        "specimen.material=cc-800-cpm",
+    ]
+    assert [v.name for v in load_study(EXAMPLES, "rate-check").variations] == [
+        "protocol.strain_rate=-0.05",
+        "protocol.max_steps=20000000, protocol.strain_rate=-0.005",
+    ]
+
+
+@pytest.mark.req("EXP-3")
+def test_a_study_without_variations_has_one_named_base() -> None:
+    """Its base configuration, which sets nothing of its own."""
+    (variation,) = resolved(base_only({"protocol.strain_rate": -0.01}))
+    assert variation.name == "base"
+
+
+@pytest.mark.req("EXP-3")
+def test_a_variations_name_doesnt_depend_on_the_order_of_its_values() -> None:
+    """A config may list a variation's values in any order."""
+    data = read(LISTED)
+    data["variations"][1] = dict(reversed(data["variations"][1].items()))
+    names = [v.name for v in load_study(EXAMPLES, "rate-check").variations]
+    assert [v.name for v in resolved(data)] == names
+
+
+@pytest.mark.req("EXP-3")
+def test_a_variations_name_writes_values_of_every_kind() -> None:
+    """Strings bare, and numbers, lists and tables as compact JSON."""
+    values: dict[str, JsonValue] = {
+        "packing.shape.dimensions": [0.1, 0.1, 0.2],
+        "numerics.threads": 4,
+        "specimen.material": "cc-600-cpm",
+        "material.origin": {"kind": "literature", "references": ["doi:10.0000/x"]},
+    }
+    assert variation_name(values) == (
+        'material.origin={"kind":"literature","references":["doi:10.0000/x"]},'
+        " numerics.threads=4,"
+        " packing.shape.dimensions=[0.1,0.1,0.2],"
+        " specimen.material=cc-600-cpm"
+    )
+
+
+@pytest.mark.req("EXP-3")
+@pytest.mark.parametrize(
+    ("sweep", "variations", "name"),
+    [
+        (
+            {"specimen.material": ["cc-400-cpm", "cc-600-cpm", "cc-400-cpm"]},
+            None,
+            "specimen.material=cc-400-cpm",
+        ),
+        (
+            {},
+            [{"protocol.strain_rate": -0.05}, {"protocol.strain_rate": -0.05}],
+            "protocol.strain_rate=-0.05",
+        ),
+    ],
+    ids=["a sweep value listed twice", "a variation listed twice"],
+)
+def test_a_variation_defined_twice_is_an_error(
+    sweep: dict[str, Any], variations: list[dict[str, Any]] | None, name: str
+) -> None:
+    """It would be the same variation, with the same runs."""
+    data = base_only({})
+    data["sweep"] = sweep
+    if variations is not None:
+        data["variations"] = variations
+    assert problems(data) == [
+        f"{SHOWN}: variation {name!r} is defined twice; define each once (EXP-3)"
+    ]
 
 
 # Tests of what a study can't do, for EXP-1 and ARCH-5.

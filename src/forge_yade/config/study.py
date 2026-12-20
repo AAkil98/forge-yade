@@ -16,12 +16,16 @@ A dotted path starts with the part of the configuration it sets:
    the material, by catalog name;
 3. each part is its catalog entry, or `[base.numerics]`, with the values
    set, then checked again against its schema.
+
+Each variation is named from its values (EXP-3), and two variations with
+the same name are refused, since they would be the same variation.
 """
 
 from __future__ import annotations
 
 import copy
 import itertools
+import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -76,6 +80,9 @@ class Names:
 @dataclass(frozen=True)
 class Variation:
     """One variation of a study: catalog names looked up, values set (ARCH-5)."""
+
+    name: str
+    """Its name, derived from `values` (EXP-3): see `variation_name`."""
 
     values: dict[str, JsonValue]
     """What sets it apart from the base: its sweep values or listed values,
@@ -145,15 +152,43 @@ def resolve(config: StudyConfig, catalog: Catalog, shown: str) -> list[Variation
     ]
     resolved = []
     problems: list[str] = []
+    named: set[str] = set()
     for values, own in _variations(config):
+        name = variation_name(values)
+        if name in named:
+            problem = f"variation {name!r} is defined twice; define each once (EXP-3)"
+            if problem not in problems:
+                problems.append(problem)
+            continue
+        named.add(name)
         try:
-            resolved.append(_resolve(config.base, values, [*base, *own], catalog))
+            resolved.append(_resolve(name, config.base, values, [*base, *own], catalog))
         except ConfigError as error:
             # A sweep repeats a bad value in each combination: report it once.
             problems += [p for p in str(error).splitlines() if p not in problems]
     if problems:
         raise ConfigError("\n".join(f"{shown}: {p}" for p in problems))
     return resolved
+
+
+def variation_name(values: dict[str, JsonValue]) -> str:
+    """Return a variation's name: stable, readable, and derived from its values.
+
+    A study's only variation, when it sets nothing of its own, is `base`.
+    Otherwise the name lists each value as `path=value`, sorted by path and
+    joined by `, `, such as `specimen.material=cc-400-cpm`. Strings are
+    written bare and other values as compact JSON, so the name doesn't
+    depend on the order a config lists its values in.
+    """
+    if not values:
+        return "base"
+    return ", ".join(f"{path}={_shown(values[path])}" for path in sorted(values))
+
+
+def _shown(value: JsonValue) -> str:
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
 
 
 def _variations(
@@ -174,6 +209,7 @@ def _variations(
 
 
 def _resolve(
+    name: str,
     base: Base,
     values: dict[str, JsonValue],
     settings: list[Setting],
@@ -225,6 +261,7 @@ def _resolve(
     ):
         raise ConfigError("\n".join(problems))
     return Variation(
+        name=name,
         values=values,
         names=Names(
             specimen=base.specimen,
