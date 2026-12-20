@@ -14,7 +14,6 @@ on amd64 and not on arm64, and the stress of 0 ended the test (probe of
 
 from __future__ import annotations
 
-import re
 import shutil
 import signal
 import subprocess
@@ -24,6 +23,7 @@ import pytest
 from yade import config
 
 from forge_yade import sim
+from forge_yade.orchestration.launch import NAN_CHECK
 from forge_yade.schemas.run_directory import (
     INPUTS_FILE,
     OUTCOME_FILE,
@@ -67,9 +67,6 @@ The platens move far faster than in any test, and the stops are checked
 only every 50,000 steps, so nothing ends the test before the contacts'
 forces become NaN. Found by a probe on 2026-12-20, in about 4 s.
 """
-
-NAN_CHECK = re.compile(r"Verification `!(?:\w+::)*isnan\(sigmaN\)' failed")
-"""What YADE 2026.1.0 prints before it aborts on a NaN in CPM's contact law."""
 
 
 def start(directory: Path, *arguments: str | Path, work: Path) -> int:
