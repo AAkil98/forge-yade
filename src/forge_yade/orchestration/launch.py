@@ -17,6 +17,9 @@ For each packing or run, the launcher (run-directory.md §3 to §5, decision
 
 When stopped (SIGINT or SIGTERM), it stops its YADE processes, records
 nothing for them and releases their claims, so they're interrupted.
+
+`run_study` launches a study's packings, then its runs (EXP-10), with at
+most N YADE processes at once (EXP-9).
 """
 
 from __future__ import annotations
@@ -29,8 +32,10 @@ import subprocess
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 from forge_yade.orchestration.claims import (
@@ -69,12 +74,13 @@ from forge_yade.schemas.run_directory import (
     Timing,
     read,
 )
-from forge_yade.store.directories import PACKINGS, RUNS, checksum
+from forge_yade.store.directories import PACKINGS, RUNS, checksum, packing_state
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from pathlib import Path
 
+    from forge_yade.orchestration.plan import Plan
     from forge_yade.schemas.run_directory import Code, Machine
 
 ENTRY = PACKAGE / "sim" / "__main__.py"
@@ -107,12 +113,23 @@ _COLOURS = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _VERSION = re.compile(r"Yade version: (\S+)")
 _TAIL = 1 << 16
 
-State = Literal["complete", "failed", "done", "held", "interrupted"]
+State = Literal["complete", "failed", "done", "held", "waiting", "interrupted"]
 """How a launch ended.
 
 `done`: another launcher completed it meanwhile; `held`: another launcher
-holds it; `interrupted`: stopped before it ended, with nothing recorded.
+holds it; `waiting`: a run whose packing isn't complete, so it didn't
+start; `interrupted`: stopped before it ended, with nothing recorded.
 """
+
+STATES: tuple[State, ...] = (
+    "complete",
+    "done",
+    "failed",
+    "waiting",
+    "held",
+    "interrupted",
+)
+"""Every way a launch can end, in the order reports list them."""
 
 
 @dataclass(frozen=True)
@@ -318,13 +335,15 @@ class Launcher:
         return self._launch(launch, provenance, retry=retry)
 
     def run(self, inputs: RunInputs, *, retry: bool = False) -> Launched:
-        """Carry out a run, whose packing must be complete; `retry`, as for packings.
+        """Carry out a run; `retry`, as for packings.
 
-        The run's provenance records the packing it read, by ID and by the
-        checksum in the packing's own provenance, which the run checked the
-        bytes against (decision 0012).
+        A run whose packing isn't complete waits. The run's provenance records
+        the packing it read, by ID and by the checksum in the packing's own
+        provenance, which the run checked the bytes against (decision 0012).
         """
         identity = inputs.identity
+        if packing_state(self._store, identity.packing_id) != "complete":
+            return Launched("run", inputs.run_id, "waiting")
         packing = self._store / PACKINGS / identity.packing_id
         sha256 = read(packing / PROVENANCE_FILE, PackingProvenance).outputs[
             PACKING_FILE
@@ -503,6 +522,78 @@ class Launcher:
                     else f"unknown: yade --version {_status(done.returncode)}"
                 )
             return self._version
+
+
+@dataclass(frozen=True)
+class Options:
+    """What `forge run` launches, and how many at once (decision 0012)."""
+
+    jobs: int = 1
+    """At most this many YADE processes at once (EXP-9)."""
+
+    retry_failed: bool = False
+    """Also retry failed packings and runs (EXP-11)."""
+
+    rerun_stale: bool = False
+    """Also run the current code's version of stale runs (EXP-7)."""
+
+
+def run_study(
+    plan: Plan,
+    launcher: Launcher,
+    options: Options,
+    report: Callable[[Launched], None] | None = None,
+) -> list[Launched]:
+    """Make the packings a study's runs need, then the runs (EXP-9, EXP-10).
+
+    The runs are the plan's new ones, and its failed or stale ones as
+    `options` say: stale ones go into new directories (EXP-7). Their
+    packings are made unless done; a failed one is retried only with the
+    failed runs, and until then its runs wait. `report` is told of each
+    packing and run as it ends. Returns how each ended, in the order they
+    did; once the launcher is stopped, no more are launched.
+    """
+    wanted = {"new"}
+    if options.retry_failed:
+        wanted.add("failed")
+    if options.rerun_stale:
+        wanted.add("stale")
+    runs = [run for run in plan.runs if run.state in wanted]
+    needed = {run.inputs.identity.packing_id for run in runs}
+    packings = [
+        packing
+        for packing in plan.packings
+        if packing.inputs.packing_id in needed and packing.state != "done"
+    ]
+    retry = options.retry_failed
+    launched = _all(
+        options.jobs,
+        [partial(launcher.packing, p.inputs, retry=retry) for p in packings],
+        report,
+    )
+    if launcher.stopped:
+        return launched
+    return launched + _all(
+        options.jobs,
+        [partial(launcher.run, r.inputs, retry=retry) for r in runs],
+        report,
+    )
+
+
+def _all(
+    jobs: int,
+    launches: Sequence[Callable[[], Launched]],
+    report: Callable[[Launched], None] | None,
+) -> list[Launched]:
+    """Launch each, `jobs` at a time; return how each ended, in the order they did."""
+    ended = []
+    with ThreadPoolExecutor(max_workers=jobs, thread_name_prefix="launch") as pool:
+        for future in as_completed(pool.submit(launch) for launch in launches):
+            launched = future.result()
+            ended.append(launched)
+            if report is not None:
+                report(launched)
+    return ended
 
 
 def outputs(directory: Path) -> dict[str, str]:

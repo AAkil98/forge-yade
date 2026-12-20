@@ -12,24 +12,33 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import sysconfig
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from forge_yade.config.files import ConfigError
 from forge_yade.config.study import check_name, load_study
+from forge_yade.orchestration import launch
+from forge_yade.orchestration.claims import Heartbeat
+from forge_yade.orchestration.launch import Launcher, Options, run_study
 from forge_yade.orchestration.plan import STATES, PlanError, make_plan
+from forge_yade.provenance.records import ProvenanceError, machine
+from forge_yade.schemas.base import FormatError
 from forge_yade.store.directories import DirectoryError
 from forge_yade.store.layout import StoreError, init_store, open_store
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping, Sequence
+    from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+    from types import FrameType
 
     from pydantic import JsonValue
 
+    from forge_yade.orchestration.launch import Launched
     from forge_yade.orchestration.plan import Plan
 
 Tier = Literal["quick", "full"]
@@ -50,6 +59,22 @@ STORE_SHOWN = "FORGE_DATA_STORE's folder"
 
 # How many hex digits of an ID `forge plan` shows; --json shows them whole.
 SHORT_ID = 12
+
+# The command that starts YADE (decision 0012); the tests replace it.
+YADE: tuple[str, ...] = ("yade",)
+
+# The signals that stop `forge run` (decision 0012).
+STOPPING = (signal.SIGINT, signal.SIGTERM)
+
+# What `forge run` can't do without, reported as a failure, not a traceback.
+RUN_ERRORS = (
+    StoreError,
+    ConfigError,
+    DirectoryError,
+    PlanError,
+    ProvenanceError,
+    FormatError,
+)
 
 
 class RefusedError(Exception):
@@ -112,6 +137,39 @@ def parser() -> argparse.ArgumentParser:
     )
     plan.set_defaults(command=run_plan)
 
+    run = commands.add_parser(
+        "run",
+        help="make a study's packings and runs on this machine",
+        description=(
+            "Plan a study, then make the packings its runs need, then the runs,"
+            " in the environment image (EXP-9, EXP-10, decision 0012). Only new"
+            " runs run, unless told otherwise. A run whose packing failed waits"
+            " for --retry-failed. Exits with 1 while any of the study's packings"
+            " or runs has failed."
+        ),
+    )
+    run.add_argument(
+        "study", type=study_name, help="the study's name: its folder in studies/"
+    )
+    run.add_argument(
+        "--jobs",
+        type=jobs,
+        default=1,
+        metavar="N",
+        help="run at most N YADE processes at once (EXP-9); 1 by default",
+    )
+    run.add_argument(
+        "--retry-failed",
+        action="store_true",
+        help="also retry failed packings and runs, keeping their attempts (EXP-11)",
+    )
+    run.add_argument(
+        "--rerun-stale",
+        action="store_true",
+        help="also run the current code's version of stale runs (EXP-7)",
+    )
+    run.set_defaults(command=run_run)
+
     store = commands.add_parser(
         "store",
         help="make this machine's data store",
@@ -165,6 +223,14 @@ def study_name(text: str) -> str:
         raise argparse.ArgumentTypeError(str(error)) from error
 
 
+def jobs(text: str) -> int:
+    """Return how many YADE processes may run at once; others are usage errors."""
+    if not text.isdigit() or int(text) < 1:
+        message = f"must be a whole number of 1 or more, not {text!r}"
+        raise argparse.ArgumentTypeError(message)
+    return int(text)
+
+
 def run_check(args: argparse.Namespace) -> int:
     """Check a study's configs, and list every problem found (EXP-1, ARCH-5)."""
     try:
@@ -209,6 +275,107 @@ def run_plan(args: argparse.Namespace) -> int:
     else:
         print(plan_table(plan))
     return 0
+
+
+def run_run(args: argparse.Namespace) -> int:
+    """Make a study's packings, then its runs, on this machine (decision 0012)."""
+    if (MARKERS / "dev").is_file():
+        message = (
+            "forge run runs in the environment image, not the dev image, so that"
+            " runs record the environment they ran in (REPRO-1, QUAL-4)"
+        )
+        raise RefusedError(message)
+    options = Options(
+        jobs=args.jobs, retry_failed=args.retry_failed, rerun_stale=args.rerun_stale
+    )
+    try:
+        store = opened_store()
+        study = load_study(REPO, args.study)
+        plan = make_plan(study, store, os.environ["FORGE_ENVIRONMENT_ID"])
+        with Heartbeat() as heartbeat:
+            launcher = Launcher(store, REPO, machine(), heartbeat, yade=YADE)
+            with stopped_by_signals(launcher) as received:
+                launched = run_study(plan, launcher, options, partial(_report, plan))
+    except RUN_ERRORS as error:
+        for problem in str(error).splitlines():
+            print(f"forge: {problem}", file=sys.stderr)
+        return 1
+    print(run_summary(plan, launched, options))
+    if received:
+        return 128 + received[0]
+    failed_now = any(found.state == "failed" for found in launched)
+    failed_before = not options.retry_failed and any(
+        run.state == "failed" for run in plan.runs
+    )
+    return 1 if failed_now or failed_before else 0
+
+
+@contextmanager
+def stopped_by_signals(launcher: Launcher) -> Iterator[list[int]]:
+    """Stop the launcher on SIGINT or SIGTERM; yield the signals received.
+
+    Its YADE processes are stopped, nothing is recorded for them and their
+    claims are released, so they're interrupted (decision 0012).
+    """
+    received: list[int] = []
+
+    def stop(number: int, _: FrameType | None) -> None:
+        received.append(number)
+        launcher.stop()
+
+    previous = {number: signal.signal(number, stop) for number in STOPPING}
+    try:
+        yield received
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+
+
+def _report(plan: Plan, launched: Launched) -> None:
+    """Print how one packing or run ended, as soon as it did."""
+    print(f"forge: {_named(plan, launched)}: {_ended(launched)}", flush=True)
+
+
+def _named(plan: Plan, launched: Launched) -> str:
+    """Name a packing or run: its short ID, and a run's variation and replicate."""
+    short = launched.id[:SHORT_ID]
+    if launched.kind == "packing":
+        return f"packing {short}"
+    found = next(r for r in plan.runs if r.inputs.run_id == launched.id)
+    return f"run {short} ({found.variation}, replicate {found.replicate})"
+
+
+def _ended(launched: Launched) -> str:
+    """Say how a launch ended, with why it failed if it did."""
+    failure = launched.failure
+    if failure is None:
+        return launched.state
+    at = "" if failure.step is None else f" at step {failure.step}"
+    return f"failed ({failure.reason}{at}): {failure.message}"
+
+
+def run_summary(plan: Plan, launched: Sequence[Launched], options: Options) -> str:
+    """Count how the packings and runs ended, then the runs left alone."""
+    lines = [f"{plan.study}: nothing to launch"] if not launched else []
+    for kind in ("packing", "run"):
+        ended = [found.state for found in launched if found.kind == kind]
+        if ended:
+            counts = ", ".join(
+                f"{ended.count(state)} {state}"
+                for state in launch.STATES
+                if state in ended
+            )
+            lines.append(f"{kind}s: {counts}")
+    left = {
+        "failed": "forge run --retry-failed retries them",
+        "stale": "forge run --rerun-stale runs them anew",
+    }
+    asked = {"failed": options.retry_failed, "stale": options.rerun_stale}
+    for state, how in left.items():
+        count = sum(1 for r in plan.runs if r.state == state)
+        if count and not asked[state]:
+            lines.append(f"{_count(count, 'run')} {state}, left alone: {how}")
+    return "\n".join(lines)
 
 
 def plan_table(plan: Plan) -> str:

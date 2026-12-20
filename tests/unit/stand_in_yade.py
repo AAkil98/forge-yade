@@ -8,8 +8,9 @@ the entry's arguments::
     stand_in_yade.py -j<threads> -n -x <entry> run <run-dir> <packing-dir>
 
 It first prints how it was started, as JSON on a line of its own, then
-ends as the environment variable `STAND_IN` says: one of `ENDINGS`. It
-reads none of the inputs, and imports nothing of forge's.
+ends as the environment variable `STAND_IN_PACKING` or `STAND_IN_RUN` says,
+for a packing or a run, or else `STAND_IN`: one of `ENDINGS`, `complete` by
+default. It reads none of the inputs, and imports nothing of forge's.
 """
 
 from __future__ import annotations
@@ -56,7 +57,11 @@ def main(arguments: list[str]) -> int:
     print(STARTED + json.dumps(seen), flush=True)
     directory = Path(folder)
     output = directory / ("packing.npz" if kind == "packing" else "series.csv")
-    ending = os.environ.get("STAND_IN", "complete")
+    ending = (
+        os.environ.get(f"STAND_IN_{kind.upper()}")
+        or os.environ.get("STAND_IN")
+        or "complete"
+    )
     if ending not in ENDINGS:
         message = f"STAND_IN must be one of {sorted(ENDINGS)}, not {ending!r}"
         raise ValueError(message)

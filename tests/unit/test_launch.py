@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from forge_yade.config.study import load_study
 from forge_yade.orchestration.claims import (
     ABANDONED_AFTER,
     ATTEMPTS,
@@ -32,10 +33,15 @@ from forge_yade.orchestration.claims import (
 )
 from forge_yade.orchestration.launch import (
     LOG_FILE,
+    Launched,
     Launcher,
+    Options,
     ending,
     outputs,
+    run_study,
 )
+from forge_yade.orchestration.plan import Plan, make_plan
+from forge_yade.provenance.fingerprint import PACKAGE
 from forge_yade.schemas.run_directory import (
     FAILURE_FILE,
     INPUTS_FILE,
@@ -93,10 +99,10 @@ def launcher(store: Path, repo: Path) -> Iterator[Launcher]:
         )
 
 
-def ends(monkeypatch: pytest.MonkeyPatch, how: str) -> None:
-    """Make the stand-in end as `how` says, from now on."""
+def ends(monkeypatch: pytest.MonkeyPatch, how: str, kind: str = "") -> None:
+    """Make the stand-in end as `how` says, from now on: for `kind`, or for all."""
     assert how in stand_in_yade.ENDINGS
-    monkeypatch.setenv("STAND_IN", how)
+    monkeypatch.setenv(f"STAND_IN_{kind.upper()}" if kind else "STAND_IN", how)
 
 
 def packing_inputs() -> PackingInputs:
@@ -459,3 +465,139 @@ def test_the_yade_version_comes_from_yade_when_no_outcome_says_it(
 ) -> None:
     """Asked once, from `yade --version`."""
     assert launcher.yade_version() == stand_in_yade.VERSION
+
+
+# Tests of launching a study, for EXP-7, EXP-9, EXP-10 and decision 0012.
+
+STUDIES = Path(__file__).resolve().parents[1] / "examples"
+ENVIRONMENT = "sha256:" + "2" * 64
+JOBS = 2
+"""YADE processes at once, in the test that counts them."""
+
+
+def plan_of(store: Path, package: Path = PACKAGE) -> Plan:
+    """Plan the example rate check: 2 variations of 3 replicates, 3 packings."""
+    return make_plan(load_study(STUDIES, "rate-check"), store, ENVIRONMENT, package)
+
+
+def states(launched: list[Launched], kind: str) -> list[str]:
+    """Return how each packing or each run ended, sorted."""
+    return sorted(found.state for found in launched if found.kind == kind)
+
+
+@pytest.mark.req("EXP-10", "EXP-9")
+def test_a_study_makes_its_packings_then_its_runs(
+    launcher: Launcher, store: Path
+) -> None:
+    """In two stages; then nothing is left to launch, and nothing runs twice."""
+    plan = plan_of(store)
+    reported: list[Launched] = []
+    launched = run_study(plan, launcher, Options(jobs=3), reported.append)
+    assert reported == launched
+    assert [found.kind for found in launched] == ["packing"] * 3 + ["run"] * 6
+    assert {found.state for found in launched} == {"complete"}
+    for run in plan.runs:
+        assert (store / RUNS / run.inputs.run_id / PROVENANCE_FILE).is_file()
+    again = plan_of(store)
+    assert {run.state for run in again.runs} == {"done"}
+    assert run_study(again, launcher, Options()) == []
+
+
+@pytest.mark.req("EXP-11", "EXP-10")
+def test_runs_wait_for_a_failed_packing_until_it_is_retried(
+    monkeypatch: pytest.MonkeyPatch, launcher: Launcher, store: Path
+) -> None:
+    """A failed packing is retried only with --retry-failed; its runs wait."""
+    ends(monkeypatch, "step-limit", "packing")
+    launched = run_study(plan_of(store), launcher, Options())
+    assert states(launched, "packing") == ["failed"] * 3
+    assert states(launched, "run") == ["waiting"] * 6
+    ends(monkeypatch, "complete", "packing")
+    launched = run_study(plan_of(store), launcher, Options())
+    assert states(launched, "packing") == ["failed"] * 3
+    assert states(launched, "run") == ["waiting"] * 6
+    launched = run_study(plan_of(store), launcher, Options(retry_failed=True))
+    assert {found.state for found in launched} == {"complete"}
+
+
+@pytest.mark.req("EXP-11")
+def test_failed_runs_are_retried_only_on_request(
+    monkeypatch: pytest.MonkeyPatch, launcher: Launcher, store: Path
+) -> None:
+    """Without --retry-failed, a failed run isn't launched at all."""
+    ends(monkeypatch, "exit-3", "run")
+    run_study(plan_of(store), launcher, Options())
+    plan = plan_of(store)
+    assert {run.state for run in plan.runs} == {"failed"}
+    ends(monkeypatch, "complete", "run")
+    assert run_study(plan, launcher, Options()) == []
+    launched = run_study(plan, launcher, Options(retry_failed=True))
+    assert states(launched, "run") == ["complete"] * 6
+
+
+@pytest.fixture
+def changed_package(tmp_path: Path) -> Path:
+    """Return a copy of the simulation code, with the run's protocol changed."""
+    copied = tmp_path / "forge_yade"
+    for folder in ("sim", "schemas"):
+        shutil.copytree(
+            PACKAGE / folder,
+            copied / folder,
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+    protocol = copied / "sim" / "protocols" / "uniaxial_compression.py"
+    protocol.write_text(protocol.read_text() + "\n# Changed.\n")
+    return copied
+
+
+@pytest.mark.req("EXP-7")
+def test_stale_runs_run_anew_only_on_request(
+    launcher: Launcher, store: Path, changed_package: Path
+) -> None:
+    """Into new directories, from the same packings; the stale ones stay."""
+    first = plan_of(store)
+    run_study(first, launcher, Options())
+    plan = plan_of(store, changed_package)
+    assert {run.state for run in plan.runs} == {"stale"}
+    assert {packing.state for packing in plan.packings} == {"done"}
+    assert run_study(plan, launcher, Options()) == []
+    launched = run_study(plan, launcher, Options(rerun_stale=True))
+    assert states(launched, "run") == ["complete"] * 6
+    for old, new in zip(first.runs, plan.runs, strict=True):
+        assert old.inputs.run_id != new.inputs.run_id
+        assert (store / RUNS / old.inputs.run_id / PROVENANCE_FILE).is_file()
+        assert (store / RUNS / new.inputs.run_id / PROVENANCE_FILE).is_file()
+
+
+@pytest.mark.req("EXP-9", "EXP-10")
+def test_at_most_n_yade_processes_run_at_once_until_stopped(
+    monkeypatch: pytest.MonkeyPatch, launcher: Launcher, store: Path
+) -> None:
+    """With 2 jobs, 2 of the 3 packings start; stopped, none is recorded."""
+    ends(monkeypatch, "hang")
+    plan = plan_of(store)
+    assert len(plan.packings) > JOBS
+    launched: list[Launched] = []
+    thread = threading.Thread(
+        target=lambda: launched.extend(run_study(plan, launcher, Options(jobs=JOBS)))
+    )
+    thread.start()
+    folders = [store / PACKINGS / p.inputs.packing_id for p in plan.packings]
+
+    def running() -> int:
+        return sum(1 for f in folders if (f / LOG_FILE).is_file() and started_yet(f))
+
+    deadline = time.monotonic() + WAIT
+    while running() < JOBS:
+        assert time.monotonic() < deadline, "the stand-ins didn't start"
+        time.sleep(0.05)
+    time.sleep(0.5)
+    assert sum(1 for folder in folders if (folder / LOG_FILE).is_file()) == JOBS
+    launcher.stop()
+    thread.join(WAIT)
+    assert not thread.is_alive()
+    assert [found.state for found in launched] == ["interrupted"] * len(plan.packings)
+    for folder in folders:
+        assert not (folder / CLAIM).exists()
+        assert not (folder / PROVENANCE_FILE).exists()
+        assert not (folder / FAILURE_FILE).exists()

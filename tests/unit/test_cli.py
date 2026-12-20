@@ -8,7 +8,11 @@ they ran, so no test runs the real tiers from inside the tiers.
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
+import signal
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -16,9 +20,12 @@ from typing import TYPE_CHECKING
 import pytest
 
 from forge_yade import cli
-from forge_yade.schemas.run_directory import PackingInputs, RunInputs
+from forge_yade.orchestration.claims import Heartbeat
+from forge_yade.orchestration.launch import Launcher
+from forge_yade.schemas.run_directory import Machine, PackingInputs, RunInputs
 from forge_yade.store.layout import init_store
-from tests.unit.repos import commit, git, make_repo
+from tests.unit import stand_in_yade
+from tests.unit.repos import commit, commit_all, git, make_repo
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -92,6 +99,10 @@ def repo(tmp_path: Path) -> Path:
         ["store"],
         ["store", "frobnicate"],
         ["store", "init", "extra"],
+        ["run"],
+        ["run", "rate-check", "--jobs", "0"],
+        ["run", "rate-check", "--jobs", "two"],
+        ["run", "rate-check", "--json"],
     ],
     ids=[
         "no command",
@@ -105,6 +116,10 @@ def repo(tmp_path: Path) -> Path:
         "no store action",
         "unknown store action",
         "extra store argument",
+        "nothing to run",
+        "no jobs",
+        "jobs not a number",
+        "unknown run option",
     ],
 )
 def test_a_usage_error_exits_with_2(argv: list[str]) -> None:
@@ -402,3 +417,115 @@ def test_a_secret_in_the_history_is_found(repo: Path) -> None:
     git(repo, "rm", "-q", "settings.env")
     commit(repo, "README.md", "The secret is gone, but stays in the history.\n")
     assert not cli.no_secrets(repo)
+
+
+# Tests of forge run, for decision 0012. YADE is played by the stand-in
+# of tests/unit/stand_in_yade.py.
+
+RATE_PACKINGS, RATE_RUNS = 3, 6
+"""The example rate check's packings and runs: 2 variations of 3 replicates."""
+
+
+@pytest.fixture
+def environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Return the environment image's markers, with the stand-in as YADE."""
+    markers = tmp_path / "environment-markers"
+    markers.mkdir()
+    (markers / "environment").touch()
+    monkeypatch.setattr(cli, "MARKERS", markers)
+    monkeypatch.setenv("FORGE_ENVIRONMENT_ID", "sha256:" + "2" * 64)
+    stand_in = Path(stand_in_yade.__file__)
+    monkeypatch.setattr(cli, "YADE", (sys.executable, str(stand_in)))
+    return markers
+
+
+@pytest.fixture
+def committed(examples: Path) -> Path:
+    """Return the example configs, committed in a git repo, as runs record it."""
+    git(examples, "init", "-q")
+    commit_all(examples)
+    return examples
+
+
+def ran(capsys: pytest.CaptureFixture[str]) -> tuple[list[str], list[str]]:
+    """Return what forge run printed: a line per launch, then the summary."""
+    lines = capsys.readouterr().out.splitlines()
+    reports = [line for line in lines if line.startswith("forge: ")]
+    return reports, lines[len(reports) :]
+
+
+@pytest.mark.req("EXP-9", "EXP-10")
+@pytest.mark.usefixtures("environment")
+def test_forge_run_makes_a_studys_packings_then_its_runs(
+    committed: Path, store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A line for each as it ends, then the counts; the runs record the code."""
+    init_store(store, cli.STORE_SHOWN)
+    assert cli.main(["run", "rate-check", "--jobs", "2"]) == 0
+    reports, summary = ran(capsys)
+    packings = [line for line in reports if line.startswith("forge: packing ")]
+    runs = [line for line in reports if line.startswith("forge: run ")]
+    assert (len(packings), len(runs)) == (RATE_PACKINGS, RATE_RUNS)
+    assert all(
+        re.fullmatch(r"forge: packing [0-9a-f]{12}: complete", p) for p in packings
+    )
+    shown = r"forge: run [0-9a-f]{12} \(protocol\.[^)]+, replicate [123]\): complete"
+    assert all(re.fullmatch(shown, line) for line in runs)
+    assert summary == ["packings: 3 complete", "runs: 6 complete"]
+    head = git(committed, "rev-parse", "HEAD").strip()
+    for record in (store / "runs").glob("*/provenance.json"):
+        code = json.loads(record.read_text())["code"]
+        assert code == {"commit": head, "uncommitted": False}
+
+
+@pytest.mark.req("EXP-11")
+@pytest.mark.usefixtures("environment", "committed")
+def test_forge_run_exits_with_1_while_runs_have_failed(
+    store: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Saying why each failed; then until they're retried, and pass."""
+    init_store(store, cli.STORE_SHOWN)
+    monkeypatch.setenv("STAND_IN_RUN", "step-limit")
+    assert cli.main(["run", "rate-check"]) == 1
+    reports, summary = ran(capsys)
+    failed = [line for line in reports if "failed (step-limit at step 200)" in line]
+    assert len(failed) == RATE_RUNS
+    assert summary == ["packings: 3 complete", "runs: 6 failed"]
+    monkeypatch.setenv("STAND_IN_RUN", "complete")
+    assert cli.main(["run", "rate-check"]) == 1
+    reports, summary = ran(capsys)
+    assert reports == []
+    assert summary == [
+        "rate-check: nothing to launch",
+        "6 runs failed, left alone: forge run --retry-failed retries them",
+    ]
+    assert cli.main(["run", "rate-check", "--retry-failed"]) == 0
+    assert ran(capsys)[1] == ["runs: 6 complete"]
+
+
+@pytest.mark.req("REPRO-1", "QUAL-4")
+@pytest.mark.usefixtures("image", "examples", "store")
+def test_forge_run_refuses_to_run_in_the_dev_image(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Runs record the environment they ran in, which the dev image isn't."""
+    assert cli.main(["run", "rate-check"]) == 1
+    assert "runs in the environment image, not the dev image" in capsys.readouterr().err
+
+
+@pytest.mark.req("EXP-10")
+def test_sigint_or_sigterm_stops_the_launcher_until_forge_run_ends(
+    tmp_path: Path,
+) -> None:
+    """Then the signals' handlers are what they were."""
+    machine = Machine(
+        architecture="arm64", cpu="a test CPU", cpus=1, memory=1, os="Linux"
+    )
+    launcher = Launcher(tmp_path, tmp_path, machine, Heartbeat())
+    before = [signal.getsignal(number) for number in cli.STOPPING]
+    with cli.stopped_by_signals(launcher) as received:
+        os.kill(os.getpid(), signal.SIGTERM)
+        os.kill(os.getpid(), signal.SIGINT)
+    assert received == [signal.SIGTERM, signal.SIGINT]
+    assert launcher.stopped
+    assert [signal.getsignal(number) for number in cli.STOPPING] == before

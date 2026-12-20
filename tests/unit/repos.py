@@ -43,3 +43,13 @@ def make_repo(path: Path) -> Path:
     git(path, "init", "-q")
     commit(path, "README.md", "A test repo.\n")
     return path
+
+
+def commit_all(repo: Path) -> None:
+    """Commit every file in a test repo."""
+    git(repo, "add", "--all")
+    git(
+        repo,
+        *("-c", "user.name=forge", "-c", "user.email=forge@example.invalid"),
+        *("commit", "-q", "--no-gpg-sign", "-m", "add every file"),
+    )
