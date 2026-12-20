@@ -38,8 +38,16 @@ LOG = "log.txt"
 FAST = {"strain_rate": -1.0, "stop_strain": -2e-3}
 """Made-up protocol settings for a test that stops at a small strain."""
 
-LIMIT = 1001
-"""A step limit the fast test passes: rows come at steps 1, 101, ..., 1001."""
+LIMIT = 301
+"""A step limit, with rows at steps 1, 101, 201 and 301."""
+
+ENDLESS = {"stop_strain": -0.5, "stop_after_peak": 1e-12, "max_steps": LIMIT}
+"""Made-up protocol settings that only the step limit can end.
+
+The step at which a test stops on its own can differ between
+architectures: in CI on 2026-12-20, the fast test in this packing stopped
+before step 1001 on amd64, and ran past it on arm64.
+"""
 
 BLOW_UP = {
     "strain_rate": -1e4,
@@ -138,9 +146,7 @@ def test_a_run_that_reaches_its_step_limit_exits_with_its_failure(
     packing: Path, tmp_path: Path
 ) -> None:
     """The outcome holds the reason and the step, and the status is 1."""
-    directory = run_directory(
-        tmp_path / "runs", packing, protocol=FAST | {"max_steps": LIMIT}
-    )
+    directory = run_directory(tmp_path / "runs", packing, protocol=ENDLESS)
     status = start(directory, "run", directory, packing, work=tmp_path / "work")
     assert status == 1, (directory / LOG).read_text(encoding="utf-8")
     found = outcome(directory)
