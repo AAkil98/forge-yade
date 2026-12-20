@@ -3,8 +3,13 @@
 
 Each test starts YADE in a process of its own, as the launcher will
 (decision 0012): on one thread, in an empty working folder, with its output
-in the directory's log.txt. The packing is the example's in a 20 mm cube,
-and the runs' protocol settings are made up so that each takes seconds.
+in the directory's log.txt. The runs' protocol settings are made up so that
+each takes seconds.
+
+The packing is the example's in a 40 mm cube, about 540 spheres. In a 20 mm
+cube, about 70, the platens lost contact with the specimen within 201 steps
+on amd64 and not on arm64, and the stress of 0 ended the test (probe of
+2026-12-20).
 """
 
 from __future__ import annotations
@@ -32,6 +37,9 @@ from forge_yade.sim.packing import generate
 from forge_yade.sim.run import run
 from tests.simulation.examples import complete, packing_directory, run_directory
 
+SIDE = 0.04
+"""The packing's cube, in metres: big enough for both architectures (above)."""
+
 ENTRY = Path(sim.__file__).with_name("__main__.py")
 LOG = "log.txt"
 
@@ -42,11 +50,8 @@ LIMIT = 301
 """A step limit, with rows at steps 1, 101, 201 and 301."""
 
 ENDLESS = {"stop_strain": -0.5, "stop_after_peak": 1e-12, "max_steps": LIMIT}
-"""Made-up protocol settings that only the step limit can end.
-
-The step at which a test stops on its own can differ between
-architectures: in CI on 2026-12-20, the fast test in this packing stopped
-before step 1001 on amd64, and ran past it on arm64.
+"""Made-up protocol settings that only the step limit ends: 301 steps
+compress the specimen by about 1e-5, far from the stop strain.
 """
 
 BLOW_UP = {
@@ -92,7 +97,7 @@ def outcome(directory: Path) -> Outcome:
 @pytest.fixture(scope="module")
 def packing(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Return a complete packing directory: the example's, made in this process."""
-    directory = packing_directory(tmp_path_factory.mktemp("packings"))
+    directory = packing_directory(tmp_path_factory.mktemp("packings"), box=SIDE)
     generate(directory)
     return complete(directory)
 
@@ -102,7 +107,7 @@ def test_the_entry_makes_a_packing_and_says_how_it_ended(
     packing: Path, tmp_path: Path
 ) -> None:
     """The same bytes as in this process, then the outcome: no failure (R2)."""
-    directory = packing_directory(tmp_path)
+    directory = packing_directory(tmp_path, box=SIDE)
     status = start(directory, "packing", directory, work=tmp_path / "work")
     assert status == 0, (directory / LOG).read_text(encoding="utf-8")
     found = outcome(directory)
