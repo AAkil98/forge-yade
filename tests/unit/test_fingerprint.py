@@ -13,25 +13,37 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from forge_yade.provenance.fingerprint import packing_fingerprint, run_fingerprint
+from forge_yade.provenance.fingerprint import (
+    packing_files,
+    packing_fingerprint,
+    run_files,
+    run_fingerprint,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-# The made-up package: its files and their contents.
+# The made-up package: its files and their contents. The simulation code
+# imports `schemas.catalog`, which imports `schemas.base`. Only the protocol
+# imports `schemas.protocols`, through a relative import, and only a contact
+# model no run here uses imports `schemas.results`.
 FILES = {
     "__init__.py": "",
     "cli.py": "# commands, not simulation code\n",
     "orchestration/plan.py": "# planning, not simulation code\n",
+    "schemas/__init__.py": "",
     "schemas/base.py": "# a schema\n",
+    "schemas/catalog.py": "from forge_yade.schemas.base import Model\n",
+    "schemas/protocols.py": "# a protocol's schema\n",
+    "schemas/results.py": "from forge_yade.schemas.base import Model\n",
     "sim/__init__.py": "",
     "sim/packing.py": "# packings\n",
-    "sim/run.py": "# runs\n",
+    "sim/run.py": "from forge_yade.schemas.catalog import Material\n",
     "sim/contact_models/__init__.py": "",
     "sim/contact_models/cpm.py": "# CPM\n",
-    "sim/contact_models/other.py": "# another contact model\n",
+    "sim/contact_models/other.py": "from forge_yade.schemas import results\n",
     "sim/protocols/__init__.py": "",
-    "sim/protocols/uniaxial_compression.py": "# compression\n",
+    "sim/protocols/uniaxial_compression.py": "from ...schemas import protocols\n",
     "sim/protocols/shear.py": "# another protocol\n",
 }
 
@@ -63,13 +75,16 @@ def both(package: Path) -> tuple[str, str]:
 def test_a_fingerprint_hashes_each_files_path_and_checksum(package: Path) -> None:
     """As canonical JSON (DATA-6), so anyone can recompute it."""
     counted = [
+        "schemas/__init__.py",
         "schemas/base.py",
+        "schemas/catalog.py",
         "sim/__init__.py",
         "sim/contact_models/__init__.py",
         "sim/packing.py",
         "sim/protocols/__init__.py",
         "sim/run.py",
     ]
+    assert packing_files(package) == counted
     files = {name: hashlib.sha256(FILES[name].encode()).hexdigest() for name in counted}
     text = json.dumps(files, sort_keys=True, separators=(",", ":"))
     assert packing_fingerprint(package) == hashlib.sha256(text.encode()).hexdigest()
@@ -83,14 +98,16 @@ def test_a_fingerprint_hashes_each_files_path_and_checksum(package: Path) -> Non
         "sim/packing.py",
         "sim/__init__.py",
         "sim/protocols/__init__.py",
+        "sim/new.py",
+        "schemas/__init__.py",
+        "schemas/catalog.py",
         "schemas/base.py",
-        "schemas/new.py",
     ],
 )
 def test_every_other_file_of_the_simulation_code_counts_for_both(
     package: Path, name: str
 ) -> None:
-    """Whether or not the code imports it, so no change goes unseen."""
+    """Any file in sim/, and the schemas it imports, however indirectly (0014)."""
     run, packing = both(package)
     write(package / name, "# changed, or new\n")
     changed_run, changed_packing = both(package)
@@ -100,12 +117,17 @@ def test_every_other_file_of_the_simulation_code_counts_for_both(
 
 @pytest.mark.req("EXP-6", "CONCEPT-2")
 @pytest.mark.parametrize(
-    "name", ["sim/contact_models/cpm.py", "sim/protocols/uniaxial_compression.py"]
+    "name",
+    [
+        "sim/contact_models/cpm.py",
+        "sim/protocols/uniaxial_compression.py",
+        "schemas/protocols.py",
+    ],
 )
 def test_a_runs_contact_model_and_protocol_count_for_the_run_only(
     package: Path, name: str
 ) -> None:
-    """Packing generation uses no contact model or protocol."""
+    """With the schemas only they import: packing generation uses none."""
     run, packing = both(package)
     write(package / name, "# changed\n")
     changed_run, changed_packing = both(package)
@@ -120,6 +142,8 @@ def test_a_runs_contact_model_and_protocol_count_for_the_run_only(
         "sim/contact_models/other.py",
         "sim/protocols/shear.py",
         "sim/protocols/new.py",
+        "schemas/results.py",
+        "schemas/new.py",
         "cli.py",
         "orchestration/plan.py",
         "sim/__pycache__/run.cpython-314.pyc",
@@ -128,14 +152,61 @@ def test_a_runs_contact_model_and_protocol_count_for_the_run_only(
     ],
 )
 def test_files_that_arent_the_codes_change_neither(package: Path, name: str) -> None:
-    """Plugins the run doesn't use, other components, and Python's own files.
+    """Unused plugins and schemas, other components, and Python's own files.
 
-    Python writes `__pycache__`, and file browsers hidden files such as
+    `schemas/results.py` is imported only by a contact model the run doesn't
+    use. Python writes `__pycache__`, and file browsers hidden files such as
     `.DS_Store`.
     """
     before = both(package)
     write(package / name, "# changed, or new\n")
     assert both(package) == before
+
+
+@pytest.mark.req("EXP-6", "EXP-8")
+@pytest.mark.parametrize(
+    "imports",
+    [
+        "import forge_yade.schemas.results\n",
+        "from forge_yade.schemas import results\n",
+        "from forge_yade.schemas.results import Results\n",
+        "from ..schemas import results\n",
+        "from ..schemas.results import Results\n",
+        "if TYPE_CHECKING:\n    from forge_yade.schemas.results import Results\n",
+        "def run() -> None:\n    from forge_yade.schemas import results\n",
+    ],
+)
+def test_a_schema_counts_once_the_simulation_code_imports_it(
+    package: Path, imports: str
+) -> None:
+    """However the import is written: relative, or for type checkers only."""
+    write(package / "sim/run.py", FILES["sim/run.py"] + imports)
+    assert "schemas/results.py" in packing_files(package)
+    before = both(package)
+    write(package / "schemas/results.py", "# changed\n")
+    changed_run, changed_packing = both(package)
+    assert changed_run != before[0]
+    assert changed_packing != before[1]
+
+
+@pytest.mark.req("EXP-6", "ARCH-9")
+@pytest.mark.parametrize(
+    ("imports", "module"),
+    [
+        ("from forge_yade.orchestration import plan\n", "forge_yade.orchestration"),
+        ("import forge_yade.cli\n", "forge_yade.cli"),
+        ("from .. import cli\n", "forge_yade"),
+        ("import forge_yade\n", "forge_yade"),
+    ],
+)
+def test_an_import_from_outside_sim_and_schemas_is_refused(
+    package: Path, imports: str, module: str
+) -> None:
+    """Its code would reach results without counting in the fingerprint."""
+    write(package / "sim/run.py", imports)
+    message = f"sim/run.py imports {module}: the simulation code imports only"
+    with pytest.raises(LookupError, match=message):
+        packing_fingerprint(package)
 
 
 @pytest.mark.req("EXP-6")
@@ -171,3 +242,13 @@ def test_the_real_package_has_both_fingerprints() -> None:
     packing = packing_fingerprint()
     assert run != packing
     assert run == run_fingerprint("cpm", "uniaxial-compression")
+
+
+@pytest.mark.req("EXP-6")
+def test_the_real_simulation_code_counts_its_schemas_and_no_others() -> None:
+    """Its run directories' schemas count; results and data stores don't."""
+    schemas = {
+        name for name in run_files("cpm", "uniaxial-compression") if "schemas/" in name
+    }
+    assert {"schemas/catalog.py", "schemas/run_directory.py"} <= schemas
+    assert not {"schemas/results.py", "schemas/data_store.py"} & schemas
