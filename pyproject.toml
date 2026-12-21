@@ -60,3 +60,123 @@ testpaths = ["tests"]
 pythonpath = ["src", "tools"]
 addopts = ["--strict-markers", "-p", "no:cacheprovider"]
 markers = ["req(*ids): the requirements this test checks (QUAL-11)"]
+
+# The import rules (ARCH-9, ARCH-1, ARCH-4), checked by a unit test:
+# tests/unit/test_imports.py. Each component may import only the components
+# its arrows in the spec's dependency diagram reach (§5.2), plus schemas/;
+# the test checks that these contracts say exactly what the diagram says.
+# A component gets its contract when it's created.
+[tool.importlinter]
+root_package = "forge_yade"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "cli"
+name = "ARCH-9: cli imports only along the diagram's arrows"
+type = "forbidden"
+source_modules = ["forge_yade.cli"]
+forbidden_modules = ["forge_yade.sim"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "orchestration"
+name = "ARCH-9: orchestration imports only along the diagram's arrows"
+type = "forbidden"
+source_modules = ["forge_yade.orchestration"]
+forbidden_modules = ["forge_yade.cli", "forge_yade.sim"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "config"
+name = "ARCH-9: config imports only along the diagram's arrows"
+type = "forbidden"
+source_modules = ["forge_yade.config"]
+forbidden_modules = [
+  "forge_yade.cli",
+  "forge_yade.orchestration",
+  "forge_yade.provenance",
+  "forge_yade.sim",
+  "forge_yade.store",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "store"
+name = "ARCH-9: store imports only along the diagram's arrows"
+type = "forbidden"
+source_modules = ["forge_yade.store"]
+forbidden_modules = [
+  "forge_yade.cli",
+  "forge_yade.config",
+  "forge_yade.orchestration",
+  "forge_yade.sim",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "provenance"
+name = "ARCH-9: provenance imports only along the diagram's arrows"
+type = "forbidden"
+source_modules = ["forge_yade.provenance"]
+forbidden_modules = [
+  "forge_yade.cli",
+  "forge_yade.config",
+  "forge_yade.orchestration",
+  "forge_yade.sim",
+  "forge_yade.store",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "sim"
+name = "ARCH-9: sim imports only schemas"
+type = "forbidden"
+source_modules = ["forge_yade.sim"]
+forbidden_modules = [
+  "forge_yade.cli",
+  "forge_yade.config",
+  "forge_yade.orchestration",
+  "forge_yade.provenance",
+  "forge_yade.store",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "schemas"
+name = "ARCH-9: schemas imports no other component"
+type = "forbidden"
+source_modules = ["forge_yade.schemas"]
+forbidden_modules = [
+  "forge_yade.cli",
+  "forge_yade.config",
+  "forge_yade.orchestration",
+  "forge_yade.provenance",
+  "forge_yade.sim",
+  "forge_yade.store",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "yade"
+name = "ARCH-1: only sim imports YADE, directly or not"
+type = "forbidden"
+source_modules = [
+  "forge_yade.cli",
+  "forge_yade.config",
+  "forge_yade.orchestration",
+  "forge_yade.provenance",
+  "forge_yade.schemas",
+  "forge_yade.store",
+]
+forbidden_modules = ["yade"]
+
+[[tool.importlinter.contracts]]
+id = "contact-models"
+name = "ARCH-4: packing generation, protocols and recorders import no contact model"
+type = "forbidden"
+source_modules = [
+  "forge_yade.sim.packing",
+  "forge_yade.sim.protocols",
+  "forge_yade.sim.recorders",
+]
+forbidden_modules = ["forge_yade.sim.contact_models"]

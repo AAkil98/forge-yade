@@ -616,16 +616,17 @@ Which component does which job:
 | Run tests and code checks, report traceability | QUAL-1 to QUAL-11 | `cli.py`, calling pytest, Ruff, mypy, ShellCheck, gitleaks and the spec checker in `tools/` |
 | Build, test and publish images | ENV-1 to ENV-5, QUAL-8 | `env/` and `.github/workflows/` |
 
-Components depend on each other only along these arrows (ARCH-9):
+Components depend on each other only along these arrows (ARCH-9, decision
+0015):
 
 ```mermaid
 flowchart TD
-  cli --> publishing & calibration & exhibits & orchestration & analysis & store & config
+  cli --> publishing & calibration & exhibits & orchestration & analysis & store & config & provenance
   publishing --> exhibits & store & provenance
   calibration --> orchestration & analysis
   exhibits --> analysis & store & provenance
   orchestration --> config & store & provenance
-  analysis --> store
+  analysis --> store & provenance
   store --> provenance
   sim["sim (inside YADE)"]
 ```
@@ -662,7 +663,7 @@ flowchart TD
   unit test checks the imports (QUAL-1).
 
   **Choice:** import-linter, which checks import rules declared in the
-  project's configuration.
+  project's configuration (`pyproject.toml`, decision 0015).
 
 ### 5.3 Repo layout
 
