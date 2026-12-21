@@ -1,0 +1,61 @@
+{
+  "format": "exhibits/1",
+  "paper": "demo",
+  "commit": "dac5fe48c12762b190ce56a7b12e7b6b98a279c8",
+  "fingerprint": "e7786afd8e190622baa0ca66090930ac91b56c99819cd053287250709700f502",
+  "environment": "sha256:bbbb531b653bd6c9c4279177b9c8224e873bb78ed6f5b7ec26f73215b02d121a",
+  "files": {
+    "metrics.csv": "e94abb0bc9c49e70be153e9817d829ec4b1e72d6a1a2a4959cb3a1bad2c3060c",
+    "metrics.tex": "1e1e7af298c83b48c355b1a97e29466dae2d8c7cc52d1c7dbafa766da1c424ff",
+    "stress-strain.pdf": "75933534a3e533225d2be3aaa7fedc8b3b8281c96a14ea49d28d530e9c2396a9",
+    "stress-strain.png": "7d128c302dc58ffdda0df8a7aac1838fd1619f2e307f6f932ab9f69657767293",
+    "values.tex": "327db2f124b5723116c61fcf482b31081c7973de355e47f3fd3505fad48db2dc"
+  },
+  "exhibits": [
+    {
+      "name": "stress-strain",
+      "kind": "figure",
+      "read": {
+        "runs": {
+          "d3b223d260502f6d769ce848919ff0094ae0f167a7c5b2fdf22caab742d9452f": {
+            "series.csv": "52be5bf5efa84f5d50758006dd3cc1e79dd2ff38a8a6ceefd22c1863e1ba13f5"
+          },
+          "778601ef1028bf66d13bdfdd0d6e2d93ccd891e669d6727dad4d591d1433ba75": {
+            "series.csv": "6779b084de395c67401aadb8848e3af51604d51bfddf7fa0df11a65b1bc276ac"
+          },
+          "c2a660c7dc7be5d41fa0cec1b6f99eee686ab6a41bcd132831d50728cd65c75c": {
+            "series.csv": "d09311e1953c5af2ab244e755ef048d9018c657af37014d640b719e869d25cad"
+          }
+        }
+      }
+    },
+    {
+      "name": "metrics",
+      "kind": "table",
+      "read": {
+        "results": {
+          "a08c5d2904d0b9c1f58f7e991670bd1131654a6e70f0598871962a39883e17f5": {
+            "study": "rate-check",
+            "files": {
+              "statistics.csv": "bc52fded98c1bd337f7d00aa703c6e240f66bcc6c07596f97d8ed3221594787e"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "peakStressMean",
+      "kind": "value",
+      "read": {
+        "results": {
+          "a08c5d2904d0b9c1f58f7e991670bd1131654a6e70f0598871962a39883e17f5": {
+            "study": "rate-check",
+            "files": {
+              "statistics.csv": "bc52fded98c1bd337f7d00aa703c6e240f66bcc6c07596f97d8ed3221594787e"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
