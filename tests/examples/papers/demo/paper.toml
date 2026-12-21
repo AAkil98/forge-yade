@@ -1,0 +1,7 @@
+# An example for the tests: a paper that cites the example study rate-check.
+journal = "example-journal"
+studies = ["rate-check"]
+
+[[allowed_numbers]]
+text = "100 mm"
+reason = "the cube size of the lab test the paper compares with, not a result"

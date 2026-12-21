@@ -2,7 +2,7 @@
 """Unit tests of loading and resolving configs, src/forge_yade/config/.
 
 They read the example configs in tests/examples/, which are laid out like
-the repo's catalog/ and studies/ folders, or a copy of them in a temporary
+the repo's catalog/, studies/ and papers/ folders, or a copy of them in a temporary
 folder when a test breaks a file.
 """
 
@@ -15,10 +15,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from pydantic import TypeAdapter
 
+from forge_yade.config import files
 from forge_yade.config.catalog import Catalog
 from forge_yade.config.files import ConfigError
 from forge_yade.config.study import load_study, resolve, variation_name
+from forge_yade.schemas.paper import PAPER_FILE, PaperConfig, PaperName
 from forge_yade.schemas.study import StudyConfig
 
 if TYPE_CHECKING:
@@ -63,7 +66,7 @@ def problems(data: dict[str, Any]) -> list[str]:
 
 
 def load_every_config(root: Path) -> list[str]:
-    """Load every catalog entry and study under `root`; return their paths."""
+    """Load every catalog entry, study and paper under `root`; return their paths."""
     catalog = Catalog(root)
     entries = sorted((root / "catalog").glob("*/*.toml"))
     for path in entries:
@@ -71,7 +74,12 @@ def load_every_config(root: Path) -> list[str]:
     studies = sorted((root / "studies").glob("*/study.toml"))
     for path in studies:
         load_study(root, path.parent.name, catalog)
-    return [path.relative_to(root).as_posix() for path in entries + studies]
+    papers = sorted((root / "papers").glob(f"*/{PAPER_FILE}"))
+    for path in papers:
+        shown = path.relative_to(root).as_posix()
+        TypeAdapter(PaperName).validate_python(path.parent.name, strict=True)
+        files.read(path, PaperConfig, shown)
+    return [path.relative_to(root).as_posix() for path in entries + studies + papers]
 
 
 @pytest.fixture
@@ -418,6 +426,7 @@ def test_every_example_config_loads() -> None:
         "catalog/specimens/cube-50mm.toml",
         "studies/density-sweep/study.toml",
         "studies/rate-check/study.toml",
+        "papers/demo/paper.toml",
     ]
 
 
