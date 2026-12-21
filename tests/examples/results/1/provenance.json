@@ -1,0 +1,60 @@
+{
+  "format": "results/1",
+  "results_id": "a08c5d2904d0b9c1f58f7e991670bd1131654a6e70f0598871962a39883e17f5",
+  "identity": {
+    "study": "rate-check",
+    "loading": "uniaxial-compression",
+    "variations": [
+      {
+        "name": "protocol.strain_rate=-0.05",
+        "runs": [
+          {
+            "replicate": 1,
+            "run_id": "d3b223d260502f6d769ce848919ff0094ae0f167a7c5b2fdf22caab742d9452f"
+          },
+          {
+            "replicate": 2,
+            "run_id": "778601ef1028bf66d13bdfdd0d6e2d93ccd891e669d6727dad4d591d1433ba75"
+          },
+          {
+            "replicate": 3,
+            "run_id": "c2a660c7dc7be5d41fa0cec1b6f99eee686ab6a41bcd132831d50728cd65c75c"
+          }
+        ]
+      },
+      {
+        "name": "protocol.max_steps=20000000, protocol.strain_rate=-0.005",
+        "runs": [
+          {
+            "replicate": 1,
+            "run_id": "5d0718610b64f7c89013cee3b8625a780c3a9b61d299b58f5db4bba15196e567"
+          }
+        ]
+      }
+    ],
+    "analysis": "9ea919b51fef538be820bd502e65456453e09b967a5372a65b71b4fb16617cc2",
+    "environment": "sha256:bbbb531b653bd6c9c4279177b9c8224e873bb78ed6f5b7ec26f73215b02d121a"
+  },
+  "code": {
+    "commit": "ba8d17fc48d30e001ee055fd65e2b9a965a9c253",
+    "uncommitted": false
+  },
+  "read": {
+    "d3b223d260502f6d769ce848919ff0094ae0f167a7c5b2fdf22caab742d9452f": {
+      "series.csv": "52be5bf5efa84f5d50758006dd3cc1e79dd2ff38a8a6ceefd22c1863e1ba13f5"
+    },
+    "778601ef1028bf66d13bdfdd0d6e2d93ccd891e669d6727dad4d591d1433ba75": {
+      "series.csv": "6779b084de395c67401aadb8848e3af51604d51bfddf7fa0df11a65b1bc276ac"
+    },
+    "c2a660c7dc7be5d41fa0cec1b6f99eee686ab6a41bcd132831d50728cd65c75c": {
+      "series.csv": "d09311e1953c5af2ab244e755ef048d9018c657af37014d640b719e869d25cad"
+    },
+    "5d0718610b64f7c89013cee3b8625a780c3a9b61d299b58f5db4bba15196e567": {
+      "series.csv": "e97fec505ceaccc88d2dda67917411a92a51a5195cd955289199af2f1baa9b0e"
+    }
+  },
+  "outputs": {
+    "metrics.csv": "71998431a8f1a233507287a229c038ba399c15e94fb524af5d6118e924b7837a",
+    "statistics.csv": "bc52fded98c1bd337f7d00aa703c6e240f66bcc6c07596f97d8ed3221594787e"
+  }
+}

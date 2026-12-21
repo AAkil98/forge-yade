@@ -1039,7 +1039,8 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 │   ├── snapshots/<step>.npz   # particle and contact states, at steps the protocol names
 │   ├── checkpoint/            # deleted as the run completes
 │   └── log.txt
-├── results/<study>/           # metrics, statistics and curves, with provenance (DATA-7)
+├── results/<study>/<results-id>/  # metrics and statistics, with provenance;
+│                                  # never changed (DATA-7, decision 0013)
 └── lab/<dataset>/             # lab data that can't go into git (DATA-9)
 ```
 

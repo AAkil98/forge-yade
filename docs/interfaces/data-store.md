@@ -6,6 +6,7 @@
 - **Requirements:** DATA-1, DATA-2, DATA-3, DATA-4, DATA-8, DATA-15,
   ARCH-7, ARCH-10, ARCH-11
 - **Made by:** decision 0010
+- **Amended by:** decision 0013
 - **Version:** `store.json` names the layout's version:
   `"format": "data-store/1"`. Readers refuse versions they don't know
   (ARCH-11). Version 1 is a draft until the first real run is written to a
@@ -27,7 +28,7 @@ and packing directories is the run-directory contract's.
 ├── store.json             # marks the folder as a store, and names its version (§2)
 ├── packings/<packing-id>/ # the run-directory contract
 ├── runs/<run-id>/         # the run-directory contract
-├── results/<study>/       # DATA-7
+├── results/<study>/<results-id>/  # DATA-7, decision 0013
 └── lab/<dataset>/         # DATA-9
 ```
 
@@ -40,7 +41,9 @@ and packing directories is the run-directory contract's.
   missing.
 - The store's version covers only this top level. Each run and packing
   directory names its own, `run-directory/<n>` (decision 0008), and a store
-  holds directories of every version forge reads.
+  holds directories of every version forge reads. Each results folder names
+  its own, `results/<n>`, and is rebuilt rather than read when its version
+  is old (decision 0013).
 
 ## 2. `store.json`
 
