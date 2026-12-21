@@ -60,7 +60,10 @@ class CpmValues(Model):
     """Friction angle of the contacts (YADE: `CpmMat.frictionAngle`)."""
 
     sigma_t: Annotated[Pascal, Field(gt=0)]
-    """Tensile strength of the contacts (YADE: `CpmMat.sigmaT`)."""
+    """Initial cohesion of the contacts in shear (YADE: `CpmMat.sigmaT`).
+
+    Not their tensile strength: in tension a contact peaks at `young` times
+    `eps_crack_onset`, whatever this value."""
 
     eps_crack_onset: Annotated[Dimensionless, Field(gt=0)]
     """Normal strain at which contacts start to crack (YADE: `CpmMat.epsCrackOnset`)."""

@@ -1,0 +1,33 @@
+# Autoclaved aerated concrete (AAC) of about 500 kg/m^3, for M1 (§12.1).
+# Literature values, not calibrated: each comes from a published property
+# through a stated relation. Approved by the project lead on 2026-12-21.
+#
+# Targets they were derived from: AAC of 506 kg/m^3 oven-dry, at 6 ± 2 %
+# moisture, loaded perpendicular to the rise.
+# - Compressive strength f_c: 3.94 MPa on 100 mm cubes (Michelini et al. 2022).
+# - Young's modulus E: 888 * f_c^0.6 (MPa) = 2.0 GPa (Argudo 2003).
+# - Splitting tensile strength f_t: 0.20 * sqrt(f_c) (MPa) = 0.40 MPa (Argudo 2003).
+# - Fracture energy G_F: about 6 N/m (Isu et al. 1994).
+#
+# In the pinned YADE, CPM's contacts never damage in compression, and their
+# tensile strength is young * eps_crack_onset; sigma_t is their cohesion in
+# shear. These values are expected to overshoot f_c, perhaps twofold.
+contact_model = "cpm"
+young = 2.2e9             # Pa: E / 0.92, the E/young ratio measured in decision 0011's spike
+poisson = 0.2             # 1: ks/kn, Šmilauer's default; gives a macro Poisson's ratio of about 0.19
+friction_angle = 0.675    # rad: atan(0.8), as in YADE's examples/concrete/uniax.py
+sigma_t = 6.4e5           # Pa: uniax.py's cohesion, sigmaT / (young * poisson * eps_crack_onset) = 7.3
+eps_crack_onset = 2.0e-4  # 1: f_t / E
+rel_ductility = 12.0      # 1: E * G_F / (f_t^2 * h), with a crack band h = 6.25 mm for 2.5 mm spheres
+density = 890.0           # kg/m^3: 536 kg/m^3 at 6 % moisture, over the packing's solid fraction of 0.6
+interaction_radius = 1.5  # 1: Šmilauer's recommendation
+
+[origin]
+kind = "literature"
+references = [
+  "doi:10.14311/APP.2022.33.0370",
+  "Argudo, J. F. (2003). Evaluation and synthesis of experimental data for autoclaved aerated concrete. Thesis, The University of Texas at Austin.",
+  "doi:10.2109/jcersj.102.785",
+  "Šmilauer, V. (2010). Cohesive particle model using the discrete element method on the Yade platform. PhD thesis, Czech Technical University in Prague and Université Grenoble I. https://theses.hal.science/tel-00502402",
+  "YADE 2026.1.0, examples/concrete/uniax.py. https://gitlab.com/yade-dev/trunk",
+]

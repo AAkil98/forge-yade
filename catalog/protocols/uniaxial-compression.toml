@@ -1,0 +1,13 @@
+# Uniaxial compression between steel platens (decision 0011), for M1.
+# The strain rate is the one the M1 pilot expects to keep; the pilot checks it.
+loading = "uniaxial-compression"
+strain_rate = -0.1        # 1/s
+stop_strain = -0.02       # 1: past the seating and a peak strain of up to twice AAC's
+stop_after_peak = 0.5     # 1: as in YADE's examples/concrete/uniax.py
+max_steps = 3_000_000     # 1: 1.5 times what -0.03/s needs to reach stop_strain at a time step factor of 0.3
+record_every = 100        # 1
+
+[platens]
+young = 2.0e11            # Pa: steel
+poisson = 0.3             # 1
+friction_angle = 0.23     # rad: atan(0.235), steel on concrete, measured by Hao et al. as cited by Wang et al. 2024 (PMC10935021)
