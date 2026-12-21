@@ -20,12 +20,15 @@ from typing import TYPE_CHECKING
 import pytest
 
 from forge_yade import cli
+from forge_yade.config.study import load_study
 from forge_yade.orchestration.claims import Heartbeat
 from forge_yade.orchestration.launch import Launcher
+from forge_yade.orchestration.plan import make_plan
 from forge_yade.schemas.run_directory import Machine, PackingInputs, RunInputs
 from forge_yade.store.layout import init_store
 from tests.unit import stand_in_yade
 from tests.unit.repos import commit, commit_all, git, make_repo
+from tests.unit.stores import complete_run, series
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -103,6 +106,8 @@ def repo(tmp_path: Path) -> Path:
         ["run", "rate-check", "--jobs", "0"],
         ["run", "rate-check", "--jobs", "two"],
         ["run", "rate-check", "--json"],
+        ["results"],
+        ["results", "rate-check", "--json"],
     ],
     ids=[
         "no command",
@@ -120,6 +125,8 @@ def repo(tmp_path: Path) -> Path:
         "no jobs",
         "jobs not a number",
         "unknown run option",
+        "no results to compute",
+        "unknown results option",
     ],
 )
 def test_a_usage_error_exits_with_2(argv: list[str]) -> None:
@@ -529,3 +536,76 @@ def test_sigint_or_sigterm_stops_the_launcher_until_forge_run_ends(
     assert received == [signal.SIGTERM, signal.SIGINT]
     assert launcher.stopped
     assert [signal.getsignal(number) for number in cli.STOPPING] == before
+
+
+# Tests of forge results, for DATA-7 and decision 0013.
+
+
+def completed(store: Path, count: int) -> None:
+    """Complete the example rate check's first `count` runs, with made-up curves."""
+    environment = os.environ["FORGE_ENVIRONMENT_ID"]
+    runs = make_plan(load_study(EXAMPLES, "rate-check"), store, environment).runs
+    for index, run in enumerate(runs[:count]):
+        complete_run(store, run.inputs, series(4e6 + 1e5 * index, 2e9))
+
+
+@pytest.mark.req("DATA-7")
+@pytest.mark.usefixtures("environment", "committed")
+def test_forge_results_computes_results_then_finds_them(
+    store: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """From the complete runs alone: nothing is launched, and no run changes."""
+    init_store(store, cli.STORE_SHOWN)
+    completed(store, RATE_RUNS)
+    runs = sorted((store / "runs").rglob("*"))
+
+    def no_launcher(*_: object, **__: object) -> None:
+        message = "forge results launched a run"
+        raise AssertionError(message)
+
+    monkeypatch.setattr(cli, "Launcher", no_launcher)
+    assert cli.main(["results", "rate-check"]) == 0
+    first, summary = capsys.readouterr().out.splitlines()
+    assert re.fullmatch(r"forge: results/rate-check/[0-9a-f]{64}: made", first)
+    assert summary == "from 6 of 6 planned runs"
+    assert cli.main(["results", "rate-check"]) == 0
+    shown = first.removesuffix("made") + "already there, unchanged"
+    assert capsys.readouterr().out.splitlines() == [shown, summary]
+    assert sorted((store / "runs").rglob("*")) == runs
+
+
+@pytest.mark.req("DATA-7")
+@pytest.mark.usefixtures("environment", "committed")
+def test_forge_results_says_which_runs_it_left_out(
+    store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Those not complete, by state."""
+    init_store(store, cli.STORE_SHOWN)
+    completed(store, 4)
+    assert cli.main(["results", "rate-check"]) == 0
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        "from 4 of 6 planned runs",
+        "left out, not complete: 2 new",
+    ]
+
+
+@pytest.mark.req("DATA-7")
+@pytest.mark.usefixtures("environment", "committed")
+def test_forge_results_fails_without_complete_runs(
+    store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """And writes nothing."""
+    init_store(store, cli.STORE_SHOWN)
+    assert cli.main(["results", "rate-check"]) == 1
+    assert "rate-check has no complete runs" in capsys.readouterr().err
+    assert not any((store / "results").iterdir())
+
+
+@pytest.mark.req("REPRO-1")
+@pytest.mark.usefixtures("image", "examples", "store")
+def test_forge_results_refuses_to_run_in_the_dev_image(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Results record the environment they were computed in."""
+    assert cli.main(["results", "rate-check"]) == 1
+    assert "results runs in the environment image" in capsys.readouterr().err

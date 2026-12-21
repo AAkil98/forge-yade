@@ -36,6 +36,9 @@ PACKINGS = "packings"
 RUNS = "runs"
 """The store's folder of run directories (§7.2)."""
 
+RESULTS = "results"
+"""The store's folder of results: `results/<study>/<results-id>/` (decision 0013)."""
+
 State = Literal["absent", "started", "failed", "complete"]
 """What a directory holds, as far as reading it can tell (run-directory.md §2)."""
 
@@ -63,6 +66,18 @@ def run_state(store: Path, run_id: str) -> State:
 def packing_state(store: Path, packing_id: str) -> State:
     """Return the state of the packing directory `packings/<packing_id>/`."""
     return _state(store / PACKINGS / packing_id, PackingProvenance)
+
+
+def run_record(store: Path, run_id: str) -> RunProvenance:
+    """Return the provenance record of a complete run (run-directory.md §2).
+
+    A run that isn't complete raises `DirectoryError`, as does a damaged one.
+    """
+    directory = store / RUNS / run_id
+    if not (directory / PROVENANCE_FILE).is_file():
+        message = f"{_shown(directory)} isn't complete: it has no {PROVENANCE_FILE}"
+        raise DirectoryError(message)
+    return _record(directory, RunProvenance)
 
 
 def complete_runs(store: Path) -> Iterator[RunProvenance]:

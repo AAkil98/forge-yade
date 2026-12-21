@@ -51,6 +51,9 @@ PROVENANCE_FILE = "provenance.json"
 OUTPUTS = (METRICS_FILE, STATISTICS_FILE)
 """The files `provenance.json` holds the checksums of."""
 
+Loading = Literal["uniaxial-compression"]
+"""A loading type that results have metrics for."""
+
 RUN_COLUMNS: tuple[Column, ...] = (
     Column(name="run_id", unit="1", meaning="The run's ID (EXP-6)."),
     Column(name="variation", unit="1", meaning="The variation's name (EXP-3)."),
@@ -72,17 +75,19 @@ METRICS: dict[str, tuple[Column, ...]] = {
             name="strain_at_peak",
             unit="1",
             meaning=(
-                "The compressive axial strain at the peak, as a positive"
-                " magnitude, measured from the platens' initial gap, seating"
-                " included (decision 0011)."
+                "The compressive axial strain where the curve first reaches"
+                " its peak, as a positive magnitude, measured from the"
+                " platens' initial gap, seating included (decision 0011)."
             ),
         ),
         Column(
             name="elastic_modulus",
             unit="Pa",
             meaning=(
-                "The slope of the rising branch of stress against strain,"
-                " fitted as the analysis code defines (§2.1)."
+                "The least-squares slope of compressive stress against strain"
+                " over the rows before the peak whose stress lies between 15 %"
+                " and a third of the peak's, within EN 12390-13's bounds"
+                " (analysis/metrics.py)."
             ),
         ),
     ),
@@ -160,7 +165,7 @@ class ResultsIdentity(Model):
     study: StudyName
     """The study's name: its folder in `studies/`."""
 
-    loading: Literal["uniaxial-compression"]
+    loading: Loading
     """The study's loading type, which names its metrics."""
 
     variations: Annotated[list[ResultsVariation], Field(min_length=1)]

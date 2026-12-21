@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Fingerprints of the simulation code (EXP-6, EXP-8, decision 0014).
+"""Fingerprints of the simulation and analysis code (EXP-6, EXP-8, DATA-7).
 
 A fingerprint is the SHA-256 of a list of files: each file's path in the
 package, such as `sim/run.py`, with the SHA-256 of its bytes, written as
@@ -26,6 +26,10 @@ the source, not run. The simulation code imports only `sim/` and
 `schemas/` (ARCH-9): an import of any other part of the package is refused,
 since its code would reach results unseen. Changing how fingerprints are
 computed changes every run ID, so it needs a decision record (ARCH-11).
+
+The analysis code's fingerprint covers `analysis/` and the results schema,
+so a change to how metrics are computed or written gives results a new ID
+(decision 0013).
 """
 
 from __future__ import annotations
@@ -49,6 +53,12 @@ CONTACT_MODELS = "sim/contact_models"
 
 PROTOCOLS = "sim/protocols"
 """The folder with a module per test protocol."""
+
+ANALYSIS = "analysis"
+"""The package's folder of analysis code: metrics and results (decision 0013)."""
+
+RESULTS_SCHEMA = "schemas/results.py"
+"""The schema of results, which the analysis code's fingerprint covers."""
 
 
 def run_fingerprint(contact_model: str, loading: str, package: Path = PACKAGE) -> str:
@@ -80,6 +90,16 @@ def packing_files(package: Path = PACKAGE) -> list[str]:
     return _files(package, {CONTACT_MODELS: None, PROTOCOLS: None})
 
 
+def analysis_fingerprint(package: Path = PACKAGE) -> str:
+    """Return the fingerprint of the analysis code, which results record (DATA-7)."""
+    return _hash(package, analysis_files(package))
+
+
+def analysis_files(package: Path = PACKAGE) -> list[str]:
+    """Return the files the analysis code's fingerprint covers, sorted."""
+    return sorted([*_folder(package, ANALYSIS), RESULTS_SCHEMA])
+
+
 def _module(package: Path, folder: str, name: str) -> str:
     """Return the module's name in `folder` for a contact model or loading type."""
     module = name.replace("-", "_")
@@ -107,17 +127,24 @@ def _files(package: Path, used: dict[str, str | None]) -> list[str]:
     `used` gives, for each folder of plugins, the module that counts, or
     None for none. Each folder's `__init__.py` always counts.
     """
-    files: set[str] = set()
-    for path in sorted((package / SIM).rglob("*")):
+    files = {name for name in _folder(package, SIM) if not _unused(name, used)}
+    return sorted(files | _schemas(package, files))
+
+
+def _folder(package: Path, folder: str) -> list[str]:
+    """Return a folder's files, as paths in the package, sorted.
+
+    `__pycache__` folders and hidden files, which Python and file browsers
+    write, are left out.
+    """
+    files = []
+    for path in sorted((package / folder).rglob("*")):
         relative = path.relative_to(package)
-        if not path.is_file() or any(
+        if path.is_file() and not any(
             part.startswith(".") or part == "__pycache__" for part in relative.parts
         ):
-            continue
-        name = relative.as_posix()
-        if not _unused(name, used):
-            files.add(name)
-    return sorted(files | _schemas(package, files))
+            files.append(relative.as_posix())
+    return files
 
 
 def _unused(name: str, used: dict[str, str | None]) -> bool:

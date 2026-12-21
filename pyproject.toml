@@ -83,7 +83,20 @@ id = "orchestration"
 name = "ARCH-9: orchestration imports only along the diagram's arrows"
 type = "forbidden"
 source_modules = ["forge_yade.orchestration"]
-forbidden_modules = ["forge_yade.cli", "forge_yade.sim"]
+forbidden_modules = ["forge_yade.analysis", "forge_yade.cli", "forge_yade.sim"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "analysis"
+name = "ARCH-9: analysis imports only along the diagram's arrows"
+type = "forbidden"
+source_modules = ["forge_yade.analysis"]
+forbidden_modules = [
+  "forge_yade.cli",
+  "forge_yade.config",
+  "forge_yade.orchestration",
+  "forge_yade.sim",
+]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -92,6 +105,7 @@ name = "ARCH-9: config imports only along the diagram's arrows"
 type = "forbidden"
 source_modules = ["forge_yade.config"]
 forbidden_modules = [
+  "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.orchestration",
   "forge_yade.provenance",
@@ -106,6 +120,7 @@ name = "ARCH-9: store imports only along the diagram's arrows"
 type = "forbidden"
 source_modules = ["forge_yade.store"]
 forbidden_modules = [
+  "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.config",
   "forge_yade.orchestration",
@@ -119,6 +134,7 @@ name = "ARCH-9: provenance imports only along the diagram's arrows"
 type = "forbidden"
 source_modules = ["forge_yade.provenance"]
 forbidden_modules = [
+  "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.config",
   "forge_yade.orchestration",
@@ -133,6 +149,7 @@ name = "ARCH-9: sim imports only schemas"
 type = "forbidden"
 source_modules = ["forge_yade.sim"]
 forbidden_modules = [
+  "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.config",
   "forge_yade.orchestration",
@@ -147,6 +164,7 @@ name = "ARCH-9: schemas imports no other component"
 type = "forbidden"
 source_modules = ["forge_yade.schemas"]
 forbidden_modules = [
+  "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.config",
   "forge_yade.orchestration",
@@ -161,6 +179,7 @@ id = "yade"
 name = "ARCH-1: only sim imports YADE, directly or not"
 type = "forbidden"
 source_modules = [
+  "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.config",
   "forge_yade.orchestration",
