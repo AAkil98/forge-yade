@@ -915,10 +915,11 @@ default margin if replicates scatter by 3% or less.
   - its resolved inputs (EXP-5), apart from execution settings and the
     description;
   - the environment ID (ENV-9);
-  - the fingerprint of its simulation code: a hash of the files in `sim/` and
-    `schemas/`, leaving out the modules for contact models and protocols that
-    the run doesn't use. Adding a protocol therefore changes no other run's
-    ID.
+  - the fingerprint of its simulation code: a hash of the files in `sim/`
+    and of the schemas they import (decision 0014), leaving out the modules
+    for contact models and protocols that the run doesn't use. Adding a
+    protocol, or a schema the simulation code doesn't import, therefore
+    changes no other run's ID.
 
   Execution settings change how a run is carried out, not its outputs: the
   checkpoint interval (EXP-12) and the resources a job requests. They're
