@@ -21,6 +21,12 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from forge_yade.analysis.results import (
+    PlannedStudy,
+    PlannedVariation,
+    ResultsError,
+    build_results,
+)
 from forge_yade.config.files import ConfigError
 from forge_yade.config.study import check_name, load_study
 from forge_yade.orchestration import launch
@@ -74,6 +80,17 @@ RUN_ERRORS = (
     PlanError,
     ProvenanceError,
     FormatError,
+)
+
+
+# What `forge results` can't do without, reported as a failure.
+RESULTS_ERRORS = (
+    StoreError,
+    ConfigError,
+    DirectoryError,
+    PlanError,
+    ProvenanceError,
+    ResultsError,
 )
 
 
@@ -169,6 +186,22 @@ def parser() -> argparse.ArgumentParser:
         help="also run the current code's version of stale runs (EXP-7)",
     )
     run.set_defaults(command=run_run)
+
+    results = commands.add_parser(
+        "results",
+        help="compute a study's metrics and statistics",
+        description=(
+            "Compute each complete run's metrics, and each variation's statistics"
+            " across its replicates, into results/<study>/<results-id>/ in the"
+            " data store (DATA-7, decision 0013). Nothing runs: results come only"
+            " from the study's complete runs, and results already there are left"
+            " as they are."
+        ),
+    )
+    results.add_argument(
+        "study", type=study_name, help="the study's name: its folder in studies/"
+    )
+    results.set_defaults(command=run_results)
 
     store = commands.add_parser(
         "store",
@@ -329,6 +362,54 @@ def stopped_by_signals(launcher: Launcher) -> Iterator[list[int]]:
     finally:
         for number, handler in previous.items():
             signal.signal(number, handler)
+
+
+def run_results(args: argparse.Namespace) -> int:
+    """Compute a study's results from its complete runs (DATA-7, decision 0013)."""
+    if (MARKERS / "dev").is_file():
+        message = (
+            "forge results runs in the environment image, not the dev image, so"
+            " that results record the environment they were computed in (REPRO-1)"
+        )
+        raise RefusedError(message)
+    environment = os.environ["FORGE_ENVIRONMENT_ID"]
+    try:
+        store = opened_store()
+        plan = make_plan(load_study(REPO, args.study), store, environment)
+        built = build_results(store, planned_study(plan), environment, REPO)
+    except RESULTS_ERRORS as error:
+        for problem in str(error).splitlines():
+            print(f"forge: {problem}", file=sys.stderr)
+        return 1
+    shown = f"results/{plan.study}/{built.results_id}"
+    done = "made" if built.made else "already there, unchanged"
+    print(f"forge: {shown}: {done}")
+    print(f"from {built.runs} of {_count(len(plan.runs), 'planned run')}")
+    missing = [run.state for run in plan.runs if run.state != "done"]
+    if missing:
+        print(f"left out, not complete: {_states(missing)}")
+    return 0
+
+
+def planned_study(plan: Plan) -> PlannedStudy:
+    """Return what a study's results are computed from, as its plan has it."""
+    loadings = {run.inputs.identity.protocol.loading for run in plan.runs}
+    if len(loadings) != 1:
+        message = f"{plan.study}'s variations must share one loading type"
+        raise ResultsError(message)
+    names = list(dict.fromkeys(run.variation for run in plan.runs))
+    variations = tuple(
+        PlannedVariation(
+            name=name,
+            runs=tuple(
+                (run.replicate, run.inputs.run_id)
+                for run in plan.runs
+                if run.variation == name
+            ),
+        )
+        for name in names
+    )
+    return PlannedStudy(plan.study, loadings.pop(), variations)
 
 
 def _report(plan: Plan, launched: Launched) -> None:

@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from forge_yade.provenance.fingerprint import (
+    analysis_files,
+    analysis_fingerprint,
     packing_files,
     packing_fingerprint,
     run_files,
@@ -29,6 +31,8 @@ if TYPE_CHECKING:
 # model no run here uses imports `schemas.results`.
 FILES = {
     "__init__.py": "",
+    "analysis/__init__.py": "",
+    "analysis/metrics.py": "from forge_yade.schemas.results import METRICS\n",
     "cli.py": "# commands, not simulation code\n",
     "orchestration/plan.py": "# planning, not simulation code\n",
     "schemas/__init__.py": "",
@@ -252,3 +256,52 @@ def test_the_real_simulation_code_counts_its_schemas_and_no_others() -> None:
     }
     assert {"schemas/catalog.py", "schemas/run_directory.py"} <= schemas
     assert not {"schemas/results.py", "schemas/data_store.py"} & schemas
+
+
+# The analysis code's fingerprint: DATA-7 and decision 0013.
+
+
+@pytest.mark.req("DATA-7")
+def test_the_analysis_fingerprint_covers_analysis_and_the_results_schema(
+    package: Path,
+) -> None:
+    """But not files Python or file browsers write."""
+    write(package / "analysis/__pycache__/metrics.cpython-314.pyc", "bytecode")
+    write(package / "analysis/.DS_Store", "a file browser's")
+    assert analysis_files(package) == [
+        "analysis/__init__.py",
+        "analysis/metrics.py",
+        "schemas/results.py",
+    ]
+
+
+@pytest.mark.req("DATA-7")
+@pytest.mark.parametrize(
+    ("name", "counts"),
+    [
+        ("analysis/metrics.py", True),
+        ("schemas/results.py", True),
+        ("schemas/base.py", False),
+        ("sim/run.py", False),
+        ("cli.py", False),
+    ],
+)
+def test_only_analysis_and_the_results_schema_change_it(
+    package: Path, name: str, *, counts: bool
+) -> None:
+    """So results get a new ID when how they're computed or written changes."""
+    before = analysis_fingerprint(package)
+    write(package / name, (package / name).read_text() + "# changed\n")
+    assert (analysis_fingerprint(package) != before) == counts
+
+
+@pytest.mark.req("DATA-7")
+def test_the_real_analysis_fingerprint_counts_analysis_and_results() -> None:
+    """And nothing of the simulation code or the store."""
+    files = analysis_files()
+    assert {"analysis/metrics.py", "analysis/results.py", "schemas/results.py"} <= set(
+        files
+    )
+    assert all(
+        name.startswith("analysis/") or name == "schemas/results.py" for name in files
+    )
