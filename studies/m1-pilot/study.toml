@@ -1,0 +1,41 @@
+# M1's pilot: the settings M1's study keeps, checked before it runs.
+# The base loads at -0.1/s with a time step factor of 0.3 and damping 0.4.
+# The variations load faster and slower, halve the time step, and lower
+# the damping. M1's study keeps the fastest rate whose results match the
+# next slower one within the lead's tolerance. Replicate k shares its
+# packing across variations (REPRO-3), so comparisons are paired.
+[study]
+question = "At which strain rate, time step and damping does AAC 500's compression test stop depending on them?"
+seed = 20261221
+replicates = 3
+key_metrics = ["peak_stress", "elastic_modulus"]   # margins: 2% by default (REPRO-6)
+
+[study.computing]
+core_time = 10_800.0            # s: about 3 h, most of it at -0.03/s and the halved time step
+memory_per_run = 500_000_000    # B
+disk = 200_000_000              # B
+
+[base]
+specimen = "aac-500-cube-50mm"
+protocol = "uniaxial-compression"
+
+[base.numerics]
+time_step_factor = 0.3    # 1: Šmilauer (2010) for CPM at an interaction radius of 1.5
+damping = 0.4             # 1: as in YADE's examples/concrete/uniax.py
+
+[[variations]]            # the base, at -0.1/s
+
+[[variations]]
+"protocol.strain_rate" = -1.0       # 1/s
+
+[[variations]]
+"protocol.strain_rate" = -0.3       # 1/s
+
+[[variations]]
+"protocol.strain_rate" = -0.03      # 1/s
+
+[[variations]]
+"numerics.time_step_factor" = 0.15  # 1
+
+[[variations]]
+"numerics.damping" = 0.2            # 1

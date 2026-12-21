@@ -1,0 +1,29 @@
+# A 50 mm cube of spheres of 2.5 mm mean radius, about 1050 of them: ten
+# diameters per edge, as in YADE's CPM compression example. Grown in the
+# box with decision 0009's settings, those of its spike.
+[shape]
+kind = "box"
+dimensions = [0.05, 0.05, 0.05]  # m
+
+[particles]
+radius = 2.5e-3          # m
+relative_spread = 0.3    # 1
+
+[method]
+kind = "growth"
+solid_fraction = 0.6     # 1
+start_scale = 0.7        # 1
+growth_steps = 60        # 1
+relax_steps = 200        # 1
+max_unbalanced = 1.0e-3  # 1
+max_steps = 200_000      # 1
+
+[method.numerics]
+time_step_factor = 0.5   # 1
+damping = 0.7            # 1
+
+[method.contacts]
+young = 1.0e8            # Pa
+poisson = 0.5            # 1
+friction_angle = 0.0     # rad
+density = 2600.0         # kg/m^3
