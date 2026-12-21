@@ -55,6 +55,13 @@ glossary's terms with its meanings (CONCEPT-1).
   files must stay out of commits.
 - Open a pull request whose title is a conventional commit message. The
   project lead squash-merges it after CI passes.
+- GitHub enforces this on `main` (ruleset `main`, no bypass, set
+  2026-12-21): changes only through pull requests, squash merges only, both
+  CI checks passing, and the branch up to date with `main`. Merged branches
+  delete themselves.
+- Squash merges leave a merged branch's commits out of `main`, so
+  `git branch -d` calls it unmerged. Before deleting one with `-D`, check
+  that its tip is the head of its merged pull request.
 - One-time setup on each clone: `git config core.hooksPath tools/hooks`.
 
 ## Changing the spec (ROAD-3)
