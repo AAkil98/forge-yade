@@ -48,7 +48,12 @@ def diagram() -> dict[str, set[str]]:
 
 
 def existing() -> set[str]:
-    """Return the diagram's components that exist, and schemas/."""
+    """Return the diagram's components that exist, and schemas/.
+
+    A folder that holds only `__pycache__`, left behind by switching from a
+    branch that adds a component, counts as existing, and the tests fail
+    until it's deleted.
+    """
     names = {*diagram(), SCHEMAS}
     return {
         name
