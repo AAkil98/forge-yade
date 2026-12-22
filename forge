@@ -127,17 +127,32 @@ pinned() {
   [ "${#hex}" -eq 64 ] || die "$lock: bad digest for the $1 image for $arch: $digest"
 }
 
-# The paper whose manuscript is compiled once its exhibits are built (host.md
-# §3, decision 0018). The command itself refuses a bad name or other arguments.
-paper=
-if [ "$command_name" = paper ] && [ "${2-}" = build ] && [ "$#" -eq 3 ]; then
-  case $3 in
+# The papers whose manuscripts are compiled once the command has succeeded
+# (host.md §3, decisions 0018 and 0019): the one built, or in the full tier
+# each one with its exhibits. The command itself refuses a bad name or other
+# arguments.
+papers=
+add_paper() {
+  case $1 in
     *[!abcdefghijklmnopqrstuvwxyz0123456789-]* | -* | '') ;;
-    *) paper=$3 ;;
+    *) papers="$papers $1" ;;
   esac
+}
+if [ "$command_name" = paper ] && [ "${2-}" = build ] && [ "$#" -eq 3 ]; then
+  add_paper "$3"
+elif [ "$command_name" = test ] && [ "$#" -eq 1 ]; then
+  for config in "$repo"/papers/*/paper.toml; do
+    [ -f "$config" ] || continue
+    folder=${config%/paper.toml}
+    if [ -f "$folder/exhibits/provenance.json" ]; then
+      add_paper "${folder##*/}"
+    else
+      echo "forge: papers/${folder##*/} has no exhibits yet, so it won't be compiled"
+    fi
+  done
 fi
 
-if [ -n "$paper" ]; then
+if [ -n "$papers" ]; then
   pinned tex
   tex=$ref
 fi
@@ -203,13 +218,15 @@ launch() {
     "$@"
 }
 
-[ -n "$paper" ] || launch "$repo" /forge/repo "$@"
+[ -n "$papers" ] || launch "$repo" /forge/repo "$@"
 
-# A paper's exhibits, then its manuscript, in the TeX container, which sees
-# only the paper's folder.
+# The command, then each manuscript, in the TeX container, which sees only
+# that paper's folder.
 (launch "$repo" /forge/repo "$@") || exit "$?"
-(launch "$repo/papers/$paper" /forge/paper "$tex" \
-  latexmk -norc -pdf -interaction=nonstopmode -halt-on-error -silent \
-  -outdir=build manuscript.tex) ||
-  die "$paper's manuscript wasn't compiled; if LaTeX started, papers/$paper/build/manuscript.log says why"
-echo "forge: papers/$paper/build/manuscript.pdf"
+for paper in $papers; do
+  (launch "$repo/papers/$paper" /forge/paper "$tex" \
+    latexmk -norc -pdf -interaction=nonstopmode -halt-on-error -silent \
+    -outdir=build manuscript.tex) ||
+    die "$paper's manuscript wasn't compiled; if LaTeX started, papers/$paper/build/manuscript.log says why"
+  echo "forge: papers/$paper/build/manuscript.pdf"
+done
