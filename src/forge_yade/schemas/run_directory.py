@@ -3,9 +3,8 @@
 
 Every JSON file names the directory's format version (decision 0008).
 Readers refuse a version they don't know, and forge keeps reading every
-earlier one (ARCH-11). Version 1 is a draft until the first real run is
-written to a data store, so the simulation code may still change it: the
-series' final columns come with the protocol code.
+earlier one (ARCH-11). Version 1 stopped being a draft on 2026-12-22, when
+M1's pilot wrote the first real runs to a data store (decision 0016).
 """
 
 from __future__ import annotations

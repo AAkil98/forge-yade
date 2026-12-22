@@ -9,8 +9,8 @@
 - **Amended by:** decision 0013
 - **Version:** `store.json` names the layout's version:
   `"format": "data-store/1"`. Readers refuse versions they don't know
-  (ARCH-11). Version 1 is a draft until the first real run is written to a
-  store; until then it changes without a new version.
+  (ARCH-11). Version 1 stopped being a draft on 2026-12-22, when M1's pilot
+  wrote the first real runs to a store (decision 0016).
 - **Schema:** `src/forge_yade/schemas/data_store.py`, with example files in
   `tests/examples/data-store/1/`; the code is `src/forge_yade/store/layout.py`
 

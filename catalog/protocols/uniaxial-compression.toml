@@ -1,9 +1,10 @@
-# Uniaxial compression between steel platens (decision 0011), for M1.
+# Uniaxial compression between steel platens (decisions 0011 and 0016), for M1.
 # The strain rate is the one the M1 pilot expects to keep; the pilot checks it.
 loading = "uniaxial-compression"
 strain_rate = -0.1        # 1/s
 stop_strain = -0.02       # 1: past the seating and a peak strain of up to twice AAC's
 stop_after_peak = 0.5     # 1: as in YADE's examples/concrete/uniax.py
+seating_strain = -2.0e-3  # 1: where decision 0011's spike saw the seating end; for 50 mm cubes (decision 0016)
 max_steps = 3_000_000     # 1: 1.5 times what -0.03/s needs to reach stop_strain at a time step factor of 0.3
 record_every = 100        # 1
 

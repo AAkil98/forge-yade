@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Uniaxial compression along z, between two platens (decision 0011).
+"""Uniaxial compression along z, between two platens (decisions 0011, 0016).
 
 The platens are boxes of YADE's `FrictMat`, placed on the outermost spheres.
 They move toward each other at a constant speed; the sides are free. The
@@ -129,10 +129,8 @@ def compress(
     """Load the specimen until the test stops, recording a row as it goes.
 
     The first row is recorded before any loading, then one every
-    `record_every` steps. The test stops once the strain reaches
-    `stop_strain`, or once the stress falls strictly below `stop_after_peak`
-    times the largest so far. Raises `FailedError` if it would otherwise pass
-    `max_steps` (EXP-11).
+    `record_every` steps, until `ended` says the test has. Raises
+    `FailedError` if it would otherwise pass `max_steps` (EXP-11).
     """
     placed = place(omega, protocol.platens)
     move(omega, placed, protocol.strain_rate)
@@ -150,10 +148,28 @@ def compress(
         record(row)
         _, _, axial_strain, axial_stress = row
         peak = max(peak, -axial_stress)
-        if axial_strain <= protocol.stop_strain:
+        if ended(protocol, axial_strain, axial_stress, peak):
             return
-        if -axial_stress < protocol.stop_after_peak * peak:
-            return
+
+
+def ended(
+    protocol: UniaxialCompression, axial_strain: float, axial_stress: float, peak: float
+) -> bool:
+    """Return whether the test stops at a row with this strain and stress.
+
+    It does once the strain reaches `stop_strain`, or once the stress falls
+    strictly below `stop_after_peak` times `peak`, the largest compressive
+    stress so far. While each platen touches a single sphere, off-centre, the
+    specimen can rock away from them, and the stress falls long before its
+    peak. So the second stop waits until the strain reaches `seating_strain`
+    (decision 0016).
+    """
+    if axial_strain <= protocol.stop_strain:
+        return True
+    seating = protocol.seating_strain
+    if seating is not None and axial_strain > seating:
+        return False
+    return -axial_stress < protocol.stop_after_peak * peak
 
 
 def _row(omega: Omega, placed: Placed) -> Row:

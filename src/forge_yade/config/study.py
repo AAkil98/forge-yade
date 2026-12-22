@@ -15,7 +15,9 @@ A dotted path starts with the part of the configuration it sets:
 2. `specimen` paths come first, since they choose the packing recipe and
    the material, by catalog name;
 3. each part is its catalog entry, or `[base.numerics]`, with the values
-   set, then checked again against its schema.
+   set, then checked again against its schema;
+4. the protocol must set `seating_strain`, which its schema leaves optional
+   only for runs made before decision 0016.
 
 Each variation is named from its values (EXP-3), and two variations with
 the same name are refused, since they would be the same variation.
@@ -250,6 +252,14 @@ def _resolve(
         part["protocol"],
         problems,
     )
+    if protocol is not None and protocol.seating_strain is None:
+        problems.append(
+            f"[base] protocol = {base.protocol!r}:"
+            f" catalog/protocols/{base.protocol}.toml: seating_strain: missing;"
+            " without it, a test can end while the platens are still seating"
+            " (decision 0016)"
+        )
+        protocol = None
     numerics = _set(base.numerics, part["numerics"], problems)
     # Each part is None exactly when a problem was found in it.
     if (

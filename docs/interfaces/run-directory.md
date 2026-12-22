@@ -4,12 +4,14 @@
   `analysis/`, `store/` (§5.5)
 - **Requirements:** ARCH-2, ARCH-11, DATA-3, DATA-4, EXP-6, EXP-7, EXP-8,
   EXP-10, EXP-11, EXP-12, REPRO-4, REPRO-7
-- **Amended by:** decisions 0008, 0009, 0011 and 0012
+- **Amended by:** decisions 0008, 0009, 0011, 0012 and 0016
 - **Version:** every JSON file of a run or packing directory names the
   directory's format version: `"format": "run-directory/1"` (decision 0008).
   Readers refuse versions they don't know, and forge keeps reading every
-  earlier one (ARCH-11). Version 1 is a draft until the first real run is
-  written to a data store; until then it changes without a new version.
+  earlier one (ARCH-11). Version 1 stopped being a draft on 2026-12-22, when
+  M1's pilot wrote the first real runs to a data store. An optional setting
+  added since, such as the protocol's `seating_strain`, keeps the version:
+  files without it keep their meaning and their IDs (decision 0016).
 - **Schemas:** `src/forge_yade/schemas/run_directory.py`, with example files
   in `tests/examples/run-directory/1/`
 

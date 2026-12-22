@@ -185,6 +185,7 @@ def test_a_wrong_type_or_form_is_an_error(
         (PackingRecipe, PACKING, "method.contacts.friction_angle", math.pi / 2),
         (UniaxialCompression, PROTOCOL, "strain_rate", 0.05),
         (UniaxialCompression, PROTOCOL, "stop_after_peak", 1.0),
+        (UniaxialCompression, PROTOCOL, "seating_strain", 0.0),
         (UniaxialCompression, PROTOCOL, "platens.young", 0.0),
         (UniaxialCompression, PROTOCOL, "platens.poisson", -0.1),
         (UniaxialCompression, PROTOCOL, "platens.friction_angle", math.pi / 2),
@@ -299,14 +300,27 @@ def test_every_setting_of_the_packing_method_is_required(dotted: str) -> None:
 @pytest.mark.parametrize(
     "dotted",
     [
-        *UniaxialCompression.model_fields,
+        *(n for n in UniaxialCompression.model_fields if n != "seating_strain"),
         *(f"platens.{name}" for name in Platens.model_fields),
     ],
 )
 def test_every_setting_of_the_protocol_is_required(dotted: str) -> None:
-    """So no default in our code can change a run (decision 0011)."""
+    """So no default in our code can change a run (decision 0011).
+
+    Runs made before decision 0016 have no `seating_strain`, so the schema
+    can't require it. Loading a study does (test_config.py).
+    """
     deleted = changed(PROTOCOL, dotted, DELETE)
     assert errors(UniaxialCompression, deleted) == ["missing"]
+
+
+@pytest.mark.req("EXP-1")
+def test_the_specimen_is_seated_before_the_test_stops() -> None:
+    """Otherwise `stop_after_peak` could never apply (decision 0016)."""
+    stop = read(PROTOCOL)["stop_strain"]
+    with pytest.raises(ValidationError, match="stop_strain before seating_strain"):
+        UniaxialCompression.model_validate(changed(PROTOCOL, "seating_strain", stop))
+    UniaxialCompression.model_validate(changed(PROTOCOL, "seating_strain", stop / 2))
 
 
 @pytest.mark.req("EXP-11")

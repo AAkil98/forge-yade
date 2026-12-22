@@ -10,11 +10,13 @@ test's, so each test takes seconds.
 
 from __future__ import annotations
 
+import io
 import json
 import math
 import shutil
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import pytest
 from yade import utils
 from yade.wrapper import Box, Omega, Sphere
@@ -30,6 +32,7 @@ from forge_yade.sim.packing import generate
 from forge_yade.sim.protocols.uniaxial_compression import (
     Row,
     compress,
+    ended,
     move,
     place,
     strain,
@@ -60,6 +63,12 @@ SETTLED = 1e-3
 
 TOLERANCE = 0.005
 """How far the platens' stress may be from the contacts' (decision 0011)."""
+
+ALONG = 8
+"""How many spheres the lattice has along each edge of its `SIDE` cube."""
+
+PROUD = 2e-5
+"""How far a sphere stands out of each end of the lattice, in metres."""
 
 LIMIT = 1001
 """A step limit the fast test passes: rows come at steps 1, 101, ..., 1001."""
@@ -159,6 +168,93 @@ def test_a_test_stops_once_the_stress_falls_past_its_peak(packing: Path) -> None
         for m, p in zip(magnitudes[:-1], peaks[:-1], strict=True)
     )
     assert rows[-1][2] > settings.stop_strain
+
+
+SEATED: dict[str, Any] = {
+    "stop_strain": -1e-2,
+    "stop_after_peak": 0.5,
+    "seating_strain": -1e-3,
+}
+"""Made-up settings: the stress halving ends a test between these strains."""
+
+
+@pytest.mark.req("QUAL-2")
+@pytest.mark.parametrize(
+    ("axial_strain", "axial_stress", "ends"),
+    [
+        (-9e-4, -4e5, False),
+        (-1e-3, -4e5, True),
+        (-2e-3, -4e5, True),
+        (-2e-3, -5e5, False),
+        (-1e-2, -1e6, True),
+    ],
+    ids=[
+        "fallen while seating",
+        "still fallen once seated",
+        "fallen after seating",
+        "at the fraction, not below it",
+        "at the strain limit",
+    ],
+)
+def test_a_falling_stress_ends_a_test_only_once_seated(
+    axial_strain: float, axial_stress: float, *, ends: bool
+) -> None:
+    """Decision 0016's rule, for a largest stress so far of 1 MPa."""
+    assert ended(protocol(**SEATED), axial_strain, axial_stress, 1e6) is ends
+
+
+@pytest.mark.req("QUAL-2", "ARCH-11")
+def test_without_a_seating_strain_a_falling_stress_ends_a_test_at_once() -> None:
+    """What runs from before decision 0016 did, and their inputs still mean."""
+    settings = protocol(stop_strain=-1e-2, stop_after_peak=0.5)
+    assert settings.seating_strain is None
+    assert ended(settings, -1e-6, -4e5, 1e6)
+    assert not ended(settings, -1e-6, -5e5, 1e6)
+
+
+def lattice() -> bytes:
+    """Return a packing.npz of a cubic lattice that rocks between the platens.
+
+    At each end one sphere stands out by `PROUD`, and the two are at opposite
+    edges, so the platens push off-centre. Made here rather than grown, the
+    lattice is the same on every architecture.
+    """
+    radius = SIDE / (2 * ALONG)
+    grid = np.arange(ALONG) * 2 * radius + radius
+    z, y, x = (axis.ravel() for axis in np.meshgrid(grid, grid, grid, indexing="ij"))
+    middle = y == grid[ALONG // 2]
+    z[middle & (z == grid[0]) & (x == grid[0])] -= PROUD
+    z[middle & (z == grid[-1]) & (x == grid[-1])] += PROUD
+    data = io.BytesIO()
+    np.savez(data, centers=np.stack([x, y, z], axis=1), radii=np.full(x.size, radius))
+    return data.getvalue()
+
+
+@pytest.mark.req("QUAL-2")
+def test_a_specimen_that_rocks_before_its_seated_doesnt_end_the_test() -> None:
+    """As in M1's pilot, where decision 0011's rule ended it (decision 0016).
+
+    Until the platens reach the other spheres, the specimen swings away from
+    them, and the stress falls to nothing.
+    """
+    others_reached = -2 * PROUD / SIDE
+    old: dict[str, Any] = {
+        "strain_rate": RATE,
+        "stop_strain": 1.5 * others_reached,
+        "stop_after_peak": 0.5,
+        "record_every": 20,
+    }
+    new = old | {"seating_strain": 1.25 * others_reached}
+    material, numerics = run_values()
+    before: list[Row] = []
+    now: list[Row] = []
+    compress(build(lattice(), material, numerics), protocol(**old), before.append)
+    compress(build(lattice(), material, numerics), protocol(**new), now.append)
+    assert before[-1][2] > others_reached
+    assert now[: len(before)] == before
+    assert now[-1][2] <= new["stop_strain"]
+    # The old end missed almost all of the load the specimen goes on to carry.
+    assert max(-row[3] for row in now) > 10 * max(-row[3] for row in before)
 
 
 @pytest.mark.req("EXP-11")

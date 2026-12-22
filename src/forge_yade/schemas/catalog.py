@@ -233,7 +233,9 @@ class UniaxialCompression(Model):
     The platens start touching the outermost spheres, then move toward each
     other, each at half the strain rate times the initial height; the sides
     are free (decision 0011). The test stops at a strain limit, or once the
-    stress has fallen past its peak, whichever comes first.
+    stress has fallen past its peak, whichever comes first. While the platens
+    are still reaching the first spheres, a falling stress isn't a peak, so
+    `seating_strain` says when the second stop starts (decision 0016).
     """
 
     loading: Literal["uniaxial-compression"]
@@ -252,9 +254,22 @@ class UniaxialCompression(Model):
     """After the peak, the test stops once the axial stress falls strictly
     below this fraction of the largest stress so far."""
 
+    seating_strain: Annotated[Dimensionless, Field(lt=0)] | None = None
+    """`stop_after_peak` applies once the axial strain has reached this value,
+    when the platens are seated on the specimen. Runs from before decision
+    0016 don't have it: unset, `stop_after_peak` applies from the start.
+    Studies must set it."""
+
     max_steps: Annotated[Integer, Field(gt=0)]
     """Step limit: a run that reaches it fails (EXP-11)."""
 
     record_every: Annotated[Integer, Field(gt=0)]
     """Measurements are recorded every this many steps, never by clock time
     (YADE: `iterPeriod`, REPRO-4)."""
+
+    @model_validator(mode="after")
+    def _seated_before_the_stop(self) -> Self:
+        if self.seating_strain is not None and self.seating_strain <= self.stop_strain:
+            message = "the test would reach stop_strain before seating_strain"
+            raise ValueError(message)
+        return self
