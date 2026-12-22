@@ -795,3 +795,18 @@ def test_only_the_full_tier_compiles_papers_with_exhibits(
     """The quick tier stays quick, and a new paper's exhibits come after it (0018)."""
     add_paper(host, "demo", exhibits=exhibits)
     assert host.run(*args).container().image == PINS["dev", "arm64"]
+
+
+@pytest.mark.req("PAPER-8", "ENV-9")
+def test_forge_paper_check_needs_no_data_store(host: Host) -> None:
+    """Nor forge.local.env, so any clone can check a paper (decision 0020)."""
+    cache = host.root / "cache"
+    cache.mkdir()
+    host.settings(f"FORGE_DATA_STORE={host.store}\nFORGE_INDEX_CACHE={cache}\n")
+    for _ in range(2):
+        started = host.run("paper", "check", "demo").container()
+        assert started.image == PINS["environment", "arm64"]
+        assert started.mounts() == {"/forge/repo": str(host.repo.resolve())}
+        assert not {"FORGE_DATA_STORE", "FORGE_INDEX_CACHE"} & set(started.variables())
+        (host.repo / "forge.local.env").unlink(missing_ok=True)
+        host.forget()

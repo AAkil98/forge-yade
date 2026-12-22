@@ -143,34 +143,7 @@ def make_plan(
     `store` is a folder already checked to be a data store (DATA-15), and
     `package` the package whose simulation code is fingerprinted.
     """
-    try:
-        _DIGEST.validate_python(environment_id, strict=True)
-    except ValidationError as error:
-        message = f"the environment ID isn't an image digest: {environment_id!r}"
-        raise PlanError(message) from error
-    packing_code = packing_fingerprint(package)
-    settings = study.config.study
-    packings: dict[str, PackingInputs] = {}
-    runs: list[tuple[str, int, RunInputs]] = []
-    defined: dict[str, str] = {}
-    for variation in study.variations:
-        run_code = run_fingerprint(
-            variation.material.contact_model, variation.protocol.loading, package
-        )
-        for replicate in range(1, settings.replicates + 1):
-            packing_seed = seed(settings.seed, replicate, "packing")
-            packing = _packing(variation, packing_seed, environment_id, packing_code)
-            packings.setdefault(packing.packing_id, packing)
-            run = _run(variation, packing.packing_id, environment_id, run_code)
-            this = f"variation {variation.name!r}, replicate {replicate}"
-            if run.run_id in defined:
-                message = (
-                    f"{defined[run.run_id]} and {this} are the same run,"
-                    " so the study would count it twice (EXP-3)"
-                )
-                raise PlanError(message)
-            defined[run.run_id] = this
-            runs.append((variation.name, replicate, run))
+    packings, runs = defined_runs(study, environment_id, package)
     packing_keys, run_keys = _stored_keys(store)
     return Plan(
         study=study.name,
@@ -200,6 +173,44 @@ def make_plan(
             for name, replicate, inputs in runs
         ],
     )
+
+
+def defined_runs(
+    study: Study, environment_id: str, package: Path = PACKAGE
+) -> tuple[dict[str, PackingInputs], list[tuple[str, int, RunInputs]]]:
+    """Return a study's packings, by ID, and runs, without reading a data store.
+
+    Each run comes with its variation's name and its replicate's number.
+    """
+    try:
+        _DIGEST.validate_python(environment_id, strict=True)
+    except ValidationError as error:
+        message = f"the environment ID isn't an image digest: {environment_id!r}"
+        raise PlanError(message) from error
+    packing_code = packing_fingerprint(package)
+    settings = study.config.study
+    packings: dict[str, PackingInputs] = {}
+    runs: list[tuple[str, int, RunInputs]] = []
+    defined: dict[str, str] = {}
+    for variation in study.variations:
+        run_code = run_fingerprint(
+            variation.material.contact_model, variation.protocol.loading, package
+        )
+        for replicate in range(1, settings.replicates + 1):
+            packing_seed = seed(settings.seed, replicate, "packing")
+            packing = _packing(variation, packing_seed, environment_id, packing_code)
+            packings.setdefault(packing.packing_id, packing)
+            run = _run(variation, packing.packing_id, environment_id, run_code)
+            this = f"variation {variation.name!r}, replicate {replicate}"
+            if run.run_id in defined:
+                message = (
+                    f"{defined[run.run_id]} and {this} are the same run,"
+                    " so the study would count it twice (EXP-3)"
+                )
+                raise PlanError(message)
+            defined[run.run_id] = this
+            runs.append((variation.name, replicate, run))
+    return packings, runs
 
 
 def _packing(
