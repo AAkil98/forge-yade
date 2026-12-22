@@ -15,6 +15,7 @@ import math
 import shutil
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import pytest
 from yade import utils
 from yade.wrapper import Box, Omega, Sphere
@@ -30,6 +31,7 @@ from forge_yade.sim.packing import generate
 from forge_yade.sim.protocols.uniaxial_compression import (
     Row,
     compress,
+    ended,
     move,
     place,
     strain,
@@ -60,6 +62,9 @@ SETTLED = 1e-3
 
 TOLERANCE = 0.005
 """How far the platens' stress may be from the contacts' (decision 0011)."""
+
+PROUD = 2e-5
+"""How far a sphere is moved out of each end, in metres, to stand alone there."""
 
 LIMIT = 1001
 """A step limit the fast test passes: rows come at steps 1, 101, ..., 1001."""
@@ -159,6 +164,83 @@ def test_a_test_stops_once_the_stress_falls_past_its_peak(packing: Path) -> None
         for m, p in zip(magnitudes[:-1], peaks[:-1], strict=True)
     )
     assert rows[-1][2] > settings.stop_strain
+
+
+SEATED: dict[str, Any] = {
+    "stop_strain": -1e-2,
+    "stop_after_peak": 0.5,
+    "seating_strain": -1e-3,
+}
+"""Made-up settings: the stress halving ends a test between these strains."""
+
+
+@pytest.mark.req("QUAL-2")
+@pytest.mark.parametrize(
+    ("axial_strain", "axial_stress", "ends"),
+    [
+        (-9e-4, -4e5, False),
+        (-1e-3, -4e5, True),
+        (-2e-3, -4e5, True),
+        (-2e-3, -5e5, False),
+        (-1e-2, -1e6, True),
+    ],
+    ids=[
+        "fallen while seating",
+        "still fallen once seated",
+        "fallen after seating",
+        "at the fraction, not below it",
+        "at the strain limit",
+    ],
+)
+def test_a_falling_stress_ends_a_test_only_once_seated(
+    axial_strain: float, axial_stress: float, *, ends: bool
+) -> None:
+    """Decision 0016's rule, for a largest stress so far of 1 MPa."""
+    assert ended(protocol(**SEATED), axial_strain, axial_stress, 1e6) is ends
+
+
+@pytest.mark.req("QUAL-2", "ARCH-11")
+def test_without_a_seating_strain_a_falling_stress_ends_a_test_at_once() -> None:
+    """What runs from before decision 0016 did, and their inputs still mean."""
+    settings = protocol(stop_strain=-1e-2, stop_after_peak=0.5)
+    assert settings.seating_strain is None
+    assert ended(settings, -1e-6, -4e5, 1e6)
+    assert not ended(settings, -1e-6, -5e5, 1e6)
+
+
+@pytest.mark.req("QUAL-2")
+def test_a_lone_spheres_rebound_doesnt_end_the_test(
+    packing: Path, tmp_path: Path
+) -> None:
+    """As M1's pilot saw (decision 0016): a sphere stands out at each end.
+
+    Until the platens reach the other spheres, the lone ones rebound, which
+    ended the test under decision 0011's rule.
+    """
+    others_reached = -2 * PROUD / SIDE
+    rough = tmp_path / "rough"
+    shutil.copytree(packing, rough)
+    found = arrays(packing)
+    centers, radii = found["centers"], found["radii"]
+    centers[(centers[:, 2] - radii).argmin(), 2] -= PROUD
+    centers[(centers[:, 2] + radii).argmax(), 2] += PROUD
+    np.savez(rough / PACKING_FILE, centers=centers, radii=radii)
+
+    old: dict[str, Any] = {
+        "strain_rate": RATE,
+        "stop_strain": 3 * others_reached,
+        "stop_after_peak": 0.5,
+    }
+    new = old | {"seating_strain": 2 * others_reached}
+    before: list[Row] = []
+    now: list[Row] = []
+    compress(specimen(rough), protocol(**old), before.append)
+    compress(specimen(rough), protocol(**new), now.append)
+    assert before[-1][2] > others_reached
+    assert now[: len(before)] == before
+    assert now[-1][2] <= new["stop_strain"]
+    # The old end missed almost all of the load the specimen goes on to carry.
+    assert max(-row[3] for row in now) > 10 * max(-row[3] for row in before)
 
 
 @pytest.mark.req("EXP-11")

@@ -405,6 +405,34 @@ def test_a_bad_study_file_is_an_error(copied: Path, start: str, message: str) ->
         load_study(copied, "density-sweep")
 
 
+@pytest.mark.req("ARCH-3")
+def test_a_protocol_without_a_seating_strain_is_an_error(copied: Path) -> None:
+    """The schema allows it, for older runs, but no new run may lack it (0016)."""
+    path = copied / "catalog/protocols/uniaxial-compression.toml"
+    lines = path.read_text().splitlines(keepends=True)
+    kept = [line for line in lines if not line.startswith("seating_strain")]
+    assert len(kept) == len(lines) - 1
+    path.write_text("".join(kept))
+    with pytest.raises(ConfigError) as raised:
+        load_study(copied, "density-sweep")
+    (problem,) = str(raised.value).splitlines()
+    assert problem.startswith(
+        "studies/density-sweep/study.toml: [base] protocol = 'uniaxial-compression':"
+        " catalog/protocols/uniaxial-compression.toml: seating_strain: missing"
+    )
+
+
+@pytest.mark.req("ARCH-3")
+def test_a_study_can_set_the_seating_strain_itself(copied: Path) -> None:
+    """As any other parameter, by its dotted path, where the entry has none."""
+    path = copied / "catalog/protocols/uniaxial-compression.toml"
+    path.write_text(path.read_text().replace("seating_strain", "# seating_strain"))
+    seating = -5e-4
+    data = base_only({"protocol.seating_strain": seating})
+    (variation,) = resolve(StudyConfig.model_validate(data), Catalog(copied), SHOWN)
+    assert variation.protocol.seating_strain == seating
+
+
 # Tests of loading every config, for ARCH-11.
 
 

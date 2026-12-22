@@ -265,6 +265,17 @@ def test_an_optional_field_left_unset_changes_no_id() -> None:
     )
 
 
+@pytest.mark.req("ARCH-11", "EXP-6")
+def test_a_run_from_before_the_seating_strain_keeps_its_id() -> None:
+    """The example has none; a run that sets it is another run (decision 0016)."""
+    record = read(V1 / RUN_PROVENANCE, RunProvenance)
+    assert "seating_strain" not in identity()["protocol"]
+    assert record.inputs.identity.protocol.seating_strain is None
+    assert identity_id(record.inputs.identity) == record.run_id
+    seated = changed(identity(), "protocol.seating_strain", -1e-3)
+    assert run_id(seated) != record.run_id
+
+
 # Provenance and failures: REPRO-7, EXP-11.
 
 

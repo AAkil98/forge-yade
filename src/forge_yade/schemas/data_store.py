@@ -2,8 +2,9 @@
 """A data store's `store.json` (docs/interfaces/data-store.md, DATA-15).
 
 The file marks a folder as a data store and names its layout's version.
-Readers refuse a version they don't know (ARCH-11). Version 1 is a draft
-until the first real run is written to a store (decision 0010).
+Readers refuse a version they don't know (ARCH-11). Version 1 stopped being
+a draft on 2026-12-22, when M1's pilot wrote the first real runs to a store
+(decisions 0010 and 0016).
 """
 
 from __future__ import annotations
