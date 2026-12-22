@@ -3,7 +3,8 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Closed:** [TO FILL: date], by Claude. The second session of 2026-12-22
+- **Closed:** 2026-12-22, by Claude, at the lead's request: the second session
+  of that day, with the Mac's runs still going
 - **main:** 6a0cb95 (#52). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
   0008, 0010, 0012 to 0015 and 0021. The host contract is amended by 0007 and
@@ -13,13 +14,20 @@ history is the session log.
   study, `m1-amd64-comparison`, and the workflow that runs it on amd64 (#51),
   then more parts for slow runners (#52)
 - **In flight: the comparison with amd64 (criterion 4).** The Mac's side
-  started on 2026-12-22 at 21:29 UTC, from a clean clone at 927a5b0:
-  [TO FILL: 290 runs made / failures / when it ended]
-- **Next:** [TO FILL: keep one]
-  - *`forge plan` doesn't warn, so 300 stands:* on the lead's go-ahead, start
-    the amd64 runs. See "For the comparison" below;
-  - *`forge plan` warns:* a pull request raises `replicates` to the number it
-    gives, once. Then the Mac's extra runs, then amd64's.
+  started on 2026-12-22 at 21:29 UTC, from a clean clone at 927a5b0. By 21:57
+  all 290 packings and 6 of the 290 runs were made, none failed. At that pace
+  it ends about 01:15 UTC on 2026-12-23. It runs inside the session that
+  started it, so closing that session early stops it: nothing complete is lost
+- **Next: finish the Mac's side, then settle the number.**
+  1. `./forge plan m1-amd64-comparison`. If any run is still `new`, run
+     `caffeinate -is ./forge run m1-amd64-comparison --jobs 6` from a clean
+     clone of `main` with the Mac's `forge.local.env`: it makes only what's
+     missing;
+  2. once all 300 are `done`, `forge plan` decides. No warning: 300 stands. A
+     warning: a pull request raises `replicates` to the number it gives, once,
+     and the Mac makes the extra runs;
+  3. `./forge results m1-amd64-comparison` gives the scatter to report;
+  4. on the lead's go-ahead, start the amd64 runs. See "For the comparison".
 - **After that,** to finish M1:
   - rebuild the demo paper's exhibits from `main`, in a pull request of their
     own. They've been stale since #49, as agreed: `forge paper check demo`
@@ -75,8 +83,8 @@ history is the session log.
     raised once, to the one it gives. The study's config holds this rule;
   - "the same study" is this second study, with M1's settings and seed;
   - the amd64 store is uploaded as an artifact of a public repo.
-- **The Mac's scatter over 300:** peak stress [TO FILL], modulus [TO FILL].
-  300 are enough up to about 8.4%.
+- **300 are enough up to a scatter of about 8.4%.** Over the first ten, the
+  Mac's was 4.7% for the peak stress and 6.7% for the modulus.
 - **Running amd64:** `gh workflow run amd64-comparison.yml --ref main`. It
   takes 7 to 14 h, in up to six parts. Every part uploads its store as
   `store-part-<n>`, kept 90 days; part 6 has the whole of it, results
@@ -96,8 +104,9 @@ history is the session log.
   again.
 - **Runners differ.** Loading runs went at about 585 steps/s on an Intel Xeon
   6973P-C, 420 on an AMD EPYC 9V45, and 290 to 400 on an EPYC 9V74. The trial's
-  runner made about 650, and the Mac makes 755 to 1200. One run made on both an Intel and an AMD runner came out
-  identical to the byte. That's one run: no proof that all do.
+  runner made about 650, and the Mac makes 755 to 1200. One run made on both an
+  Intel and an AMD runner came out identical to the byte. That's one run: no
+  proof that all do.
 
 ## Since the last handoff (what git doesn't show)
 
@@ -142,10 +151,12 @@ history is the session log.
 - **Leftovers:**
   - on the Mac: the arm64 images, the TeX image under two digests, and
     actionlint's (152 MB), pulled this session;
-  - the store holds [TO FILL: count and size], 18 runs of them from the
-    pilot's first attempt, before decision 0016;
-  - the scratchpad's clone that made the Mac's runs, and the rehearsals'
-    stores, are gone at the next reboot. Nothing depends on them;
+  - once the Mac's side is complete, the store holds 336 runs and 306
+    packings, about 60 MB. 18 of the runs are from the pilot's first attempt,
+    before decision 0016;
+  - the scratchpad's clone that makes the Mac's runs, and the rehearsals'
+    stores, are gone at the next reboot. Once the runs are made, nothing
+    depends on them;
   - the M1 status report is `~/code/drafts/forge-yade-state-of-M1-latest.md`,
     refreshed this session.
 - **Still true from before:**
