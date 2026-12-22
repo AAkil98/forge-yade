@@ -5,8 +5,8 @@ Each results folder holds `metrics.csv`, `statistics.csv` and
 `provenance.json`, and never changes once in place: rebuilding gives a new
 ID, or the same folder. `provenance.json` is written last; a folder without
 it isn't there. Readers refuse a version they don't know, and results of
-an old version are rebuilt, not read (ARCH-11). Version 1 is a draft until
-a committed exhibit first cites results.
+an old version are rebuilt, not read (ARCH-11). Version 1 stopped
+being a draft on 2026-12-22, when a committed exhibit first cited results.
 """
 
 from __future__ import annotations

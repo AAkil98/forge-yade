@@ -7,8 +7,7 @@ exhibits, committed so the manuscript compiles without the data store, and
 `provenance.json`, which says what each was built from. That record names
 its format version; readers refuse a version they don't know (ARCH-11).
 Version 1 stopped being a draft on 2026-12-22, with the demo paper's first
-exhibits. So did `results/1`, which they cite (decision 0013); its schema's
-own text still says "until", since a change there would make them stale.
+exhibits. So did `results/1`, which they cite (decision 0013).
 
 Exhibits are written as PAPER-2 says, flat in `exhibits/`, each figure and
 table named by its exhibit's name:
