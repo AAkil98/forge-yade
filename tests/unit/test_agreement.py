@@ -166,6 +166,16 @@ def test_the_replicates_needed_let_sets_that_agree_pass() -> None:
     assert passing(needed, shift=0.0) == pytest.approx(0.80, abs=0.04)
 
 
+@pytest.mark.req("REPRO-6")
+def test_sets_that_scatter_differently_are_pooled() -> None:
+    """The replicates needed depend on both sets' variances alike."""
+    original: Values = {"base": {1: 99.0, 2: 100.0, 3: 101.0}}  # 1%
+    new: Values = {"base": {1: 97.0, 2: 100.0, 3: 103.0}}  # 3%
+    pooled = ((0.01**2 + 0.03**2) / 2) ** 0.5
+    assert compare(new, original).scatter == pytest.approx(pooled)
+    assert compare(original, new).scatter == pytest.approx(pooled)
+
+
 # Several variations.
 
 

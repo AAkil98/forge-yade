@@ -10,7 +10,8 @@ rise and fall together across variations, and don't count as separate
 evidence. Each replicate is therefore averaged over the variations first,
 each value relative to its variation's original mean. The replicates, which
 are independent, are then compared by Welch's t-interval, which lets the two
-sets scatter differently.
+sets scatter differently. Replicate k isn't paired with the other set's: on
+another architecture, the same seeds gave unrelated results.
 
 The image has no SciPy, so Student's t is computed here, from the regularized
 incomplete beta function.
@@ -73,8 +74,8 @@ class Agreement:
     """Each variation's own difference: reported, not tested."""
 
     scatter: float
-    """The larger of the two sets' standard deviations between replicates,
-    each averaged over the variations, relative to the original's mean."""
+    """The two sets' pooled standard deviation between replicates, each
+    averaged over the variations, relative to the original's mean."""
 
 
 def compare(new: Values, original: Values) -> Agreement:
@@ -96,7 +97,9 @@ def compare(new: Values, original: Values) -> Agreement:
             )
             for name in original
         },
-        scatter=max(statistics.stdev(ours), statistics.stdev(theirs)),
+        scatter=math.sqrt(
+            (statistics.variance(ours) + statistics.variance(theirs)) / 2
+        ),
     )
 
 

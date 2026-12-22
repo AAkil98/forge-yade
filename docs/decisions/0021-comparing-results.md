@@ -29,6 +29,15 @@ than the 5% that REPRO-6 allows. The pilot's variations are numerical settings
 of one material, and three replicates say little about the size of a scatter.
 Other sweeps may share less of it.
 
+The same seeds could also have paired each replicate with the other set's,
+which takes far fewer runs if the two follow each other. A trial on GitHub's
+runners, on 2026-12-22, ran M1's study there with its ten replicates:
+
+- **On arm64, every packing and run repeated the Mac's bit for bit,** in the
+  same environment image.
+- **On amd64, replicate *k* had nothing to do with the Mac's.** Their
+  correlation was +0.02 for the peak stress and -0.29 for the modulus.
+
 `forge compare` also has to read results from outside the data store, which
 its container can't see (ENV-9).
 
@@ -43,8 +52,8 @@ its container can't see (ENV-9).
    scatter and a 2% margin, however many variations there are. `forge plan`
    warns by that count.
 3. **Welch's t-interval** compares the two sets, since they may scatter
-   differently. Student's t is computed in `analysis/`: the image has no
-   SciPy.
+   differently. Replicates aren't paired between the sets. Student's t is
+   computed in `analysis/`: the image has no SciPy.
 4. **When a metric fails,** the difference is too large if it's beyond the
    margin itself. Otherwise there are too few runs, and the message says about
    how many replicates it takes.
@@ -59,6 +68,8 @@ its container can't see (ENV-9).
 
 - **Keep counting runs:** cheaper, but wrong whenever variations share their
   packings, which REPRO-3 makes the rule.
+- **Pair replicates by seed between the sets:** the trial shows no gain across
+  architectures. At its scatter, pairs would take as many replicates.
 - **Give each variation its own seeds:** its runs would count separately, but
   comparisons between variations, which studies are for, would lose the
   sharpness REPRO-3 gives them.
