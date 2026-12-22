@@ -68,6 +68,45 @@ class RunReader:
         return data
 
 
+def results_record(folder: Path, shown: str) -> ResultsProvenance:
+    """Return the record of a results folder, wherever it is.
+
+    `shown` is how messages name the folder.
+    """
+    path = folder / results.PROVENANCE_FILE
+    named = f"{shown}/{results.PROVENANCE_FILE}"
+    if not path.is_file():
+        message = f"{named} doesn't exist, so the results aren't there"
+        raise DirectoryError(message)
+    try:
+        return results.read(path, named)
+    except FormatError as error:
+        raise DirectoryError(str(error)) from error
+
+
+def results_table(
+    folder: Path, record: ResultsProvenance, name: str, shown: str
+) -> bytes:
+    """Return the bytes of a results folder's table, checked against its record."""
+    named = f"{shown}/{name}"
+    expected = record.outputs.get(name)
+    if expected is None:
+        message = f"{named}: results have no such table"
+        raise DirectoryError(message)
+    try:
+        data = (folder / name).read_bytes()
+    except FileNotFoundError as error:
+        message = f"{named} is missing, and the results' record lists it (DATA-3)"
+        raise DirectoryError(message) from error
+    if hashlib.sha256(data).hexdigest() != expected:
+        message = (
+            f"{named} doesn't match its checksum in the results' record, so it"
+            " changed after they were complete (DATA-3)"
+        )
+        raise DirectoryError(message)
+    return data
+
+
 class ResultsReader:
     """Reads studies' results from a store, recording each file read."""
 
@@ -89,37 +128,19 @@ class ResultsReader:
 
         Reading it alone isn't recorded, since it holds no result.
         """
-        shown = f"{RESULTS}/{study}/{results_id}/{results.PROVENANCE_FILE}"
-        path = self._store / RESULTS / study / results_id / results.PROVENANCE_FILE
-        if not path.is_file():
-            message = f"{shown} doesn't exist, so the results aren't there"
-            raise DirectoryError(message)
-        try:
-            record = results.read(path, shown)
-        except FormatError as error:
-            raise DirectoryError(str(error)) from error
-        if (record.identity.study, record.results_id) != (study, results_id):
-            message = f"{shown} is that of {record.identity.study}/{record.results_id}"
+        shown = f"{RESULTS}/{study}/{results_id}"
+        record = results_record(self._store / RESULTS / study / results_id, shown)
+        found = f"{record.identity.study}/{record.results_id}"
+        if found != f"{study}/{results_id}":
+            message = f"{shown}/{results.PROVENANCE_FILE} is that of {found}"
             raise DirectoryError(message)
         return record
 
     def output(self, study: str, results_id: str, name: str) -> bytes:
         """Return the bytes of one of a results folder's tables."""
-        expected = self.record(study, results_id).outputs.get(name)
-        shown = f"{RESULTS}/{study}/{results_id}/{name}"
-        if expected is None:
-            message = f"{shown}: results have no such table"
-            raise DirectoryError(message)
-        try:
-            data = (self._store / RESULTS / study / results_id / name).read_bytes()
-        except FileNotFoundError as error:
-            message = f"{shown} is missing, and the results' record lists it (DATA-3)"
-            raise DirectoryError(message) from error
-        if hashlib.sha256(data).hexdigest() != expected:
-            message = (
-                f"{shown} doesn't match its checksum in the results' record, so it"
-                " changed after they were complete (DATA-3)"
-            )
-            raise DirectoryError(message)
-        self._read.setdefault(results_id, (study, {}))[1][name] = expected
+        record = self.record(study, results_id)
+        folder = self._store / RESULTS / study / results_id
+        data = results_table(folder, record, name, f"{RESULTS}/{study}/{results_id}")
+        files = self._read.setdefault(results_id, (study, {}))[1]
+        files[name] = record.outputs[name]
         return data

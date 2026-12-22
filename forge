@@ -152,6 +152,27 @@ elif [ "$command_name" = test ] && [ "$#" -eq 1 ]; then
   done
 fi
 
+# The other results that `forge compare --against <folder>` reads (host.md §3,
+# decision 0021): a folder anywhere on the host. The command itself refuses
+# a missing or repeated option.
+against=
+if [ "$command_name" = compare ]; then
+  previous=
+  for argument in "$@"; do
+    case $previous in
+      --against) against=$argument ;;
+    esac
+    case $argument in
+      --against=*) against=${argument#--against=} ;;
+    esac
+    previous=$argument
+  done
+  if [ -n "$against" ]; then
+    [ -d "$against" ] || die "--against isn't a folder: $against"
+    against=$(cd -P -- "$against" && pwd -P) || die "--against can't be opened: $against"
+  fi
+fi
+
 if [ -n "$papers" ]; then
   pinned tex
   tex=$ref
@@ -194,6 +215,10 @@ if [ "$with_store" = yes ]; then
     set -- --mount "type=bind,source=$index_cache,target=/forge/cache" \
       -e FORGE_INDEX_CACHE=/forge/cache "$@"
   fi
+fi
+
+if [ -n "$against" ]; then
+  set -- --mount "type=bind,source=$against,target=/forge/against,readonly" "$@"
 fi
 
 # Replaces this shell with a container that works in host folder $1, seen as

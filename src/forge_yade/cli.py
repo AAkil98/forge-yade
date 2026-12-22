@@ -21,11 +21,20 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from forge_yade.analysis.comparison import (
+    Compared,
+    compare_metrics,
+    margins,
+    replicates,
+    shortages,
+)
 from forge_yade.analysis.results import (
     PlannedStudy,
     PlannedVariation,
     ResultsError,
     build_results,
+    results_metrics,
+    run_metrics,
 )
 from forge_yade.config.files import ConfigError
 from forge_yade.config.paper import PAPERS, check_paper_name, load_paper
@@ -41,7 +50,7 @@ from forge_yade.orchestration.plan import (
     defined_runs,
     make_plan,
 )
-from forge_yade.provenance.fingerprint import PACKAGE
+from forge_yade.provenance.fingerprint import PACKAGE, analysis_fingerprint
 from forge_yade.provenance.records import ProvenanceError, code, machine
 from forge_yade.publishing.check import (
     CurrentStudy,
@@ -60,8 +69,11 @@ if TYPE_CHECKING:
 
     from pydantic import JsonValue
 
+    from forge_yade.analysis.agreement import Interval
+    from forge_yade.config.study import Study
     from forge_yade.orchestration.launch import Launched
     from forge_yade.orchestration.plan import Plan
+    from forge_yade.schemas.results import ResultsIdentity
     from forge_yade.schemas.run_directory import RunInputs
 
 Tier = Literal["quick", "full"]
@@ -79,6 +91,10 @@ MAX_FILE_BYTES = 1_000_000
 # The data store, as messages name it: the container sees it only at its
 # mount point, not at its path on the host (data-store.md §4).
 STORE_SHOWN = "FORGE_DATA_STORE's folder"
+
+# Where the forge script mounts the folder that `forge compare --against`
+# names (host.md §3); messages show the path as it was typed.
+AGAINST = Path("/forge/against")
 
 # How many hex digits of an ID `forge plan` shows; --json shows them whole.
 SHORT_ID = 12
@@ -225,6 +241,33 @@ def parser() -> argparse.ArgumentParser:
         "study", type=study_name, help="the study's name: its folder in studies/"
     )
     results.set_defaults(command=run_results)
+
+    compare = commands.add_parser(
+        "compare",
+        help="test whether a study's results agree with another set",
+        description=(
+            "Test whether each of a study's key metrics agrees with another set of"
+            " its results, such as another machine's, within its margin (REPRO-6,"
+            " decision 0021). The study's side comes from its complete runs in the"
+            " data store. Nothing is written. Exits with 1 unless every key metric"
+            " agrees; too few runs count as not agreeing."
+        ),
+        # The forge script looks for --against in full, to mount its folder.
+        allow_abbrev=False,
+    )
+    compare.add_argument(
+        "study", type=study_name, help="the study's name: its folder in studies/"
+    )
+    compare.add_argument(
+        "--against",
+        required=True,
+        metavar="FOLDER",
+        help=(
+            "the other set: a results folder, results/<study>/<results-id>/ in a"
+            " data store, anywhere on this machine"
+        ),
+    )
+    compare.set_defaults(command=run_compare)
 
     paper = commands.add_parser(
         "paper",
@@ -374,7 +417,125 @@ def run_plan(args: argparse.Namespace) -> int:
         print(json.dumps(plan_document(plan), indent=2, ensure_ascii=False))
     else:
         print(plan_table(plan))
+    for warning in too_few_runs(store, study, plan):
+        print(f"forge: warning: {warning}", file=sys.stderr)
     return 0
+
+
+def too_few_runs(store: Path, study: Study, plan: Plan) -> list[str]:
+    """Say which key metrics need more replicates than planned (REPRO-6).
+
+    A plan is still a plan when this can't be told: the warning says why.
+    """
+    try:
+        planned = planned_study(plan)
+        margin = margins(study.config.study, planned.loading)
+        count = study.config.study.replicates
+        short = shortages(run_metrics(store, planned), margin, count)
+    except (ResultsError, DirectoryError) as error:
+        return [f"can't tell whether its runs are enough: {error}"]
+    return [
+        f"{found.metric} scatters by {found.scatter:.1%} over"
+        f" {_count(found.replicates, 'replicate')} so far, so comparing it within"
+        f" {found.margin:.1%} of its value takes about {found.needed} replicates in"
+        f" each set, and the study has {count} (REPRO-6)"
+        for found in short
+    ]
+
+
+def run_compare(args: argparse.Namespace) -> int:
+    """Test a study's results against another set's (REPRO-6, decision 0021)."""
+    environment = os.environ["FORGE_ENVIRONMENT_ID"]
+    try:
+        store = opened_store()
+        study = load_study(REPO, args.study)
+        planned = planned_study(make_plan(study, store, environment))
+        margin = margins(study.config.study, planned.loading)
+        identity, theirs = results_metrics(AGAINST, args.against)
+        check_comparable(planned, identity, args.against)
+        ours = run_metrics(store, planned)
+        compared = compare_metrics(ours, theirs, margin)
+    except RESULTS_ERRORS as error:
+        for problem in str(error).splitlines():
+            print(f"forge: {problem}", file=sys.stderr)
+        return 1
+    print(f"{study.name}: {_count(replicates(ours), 'replicate')} in {environment}")
+    print(
+        f"against {_count(replicates(theirs), 'replicate')} in {identity.environment}"
+    )
+    if identity.analysis != analysis_fingerprint():
+        print("their metrics were computed by another version of the analysis code")
+    print()
+    print(comparison_table(compared))
+    print()
+    failed = [found for found in compared if found.verdict not in ("agrees", None)]
+    for found in failed:
+        print(f"forge: {study.name}: {_disagreement(found)}", file=sys.stderr)
+    if failed:
+        return 1
+    print(f"forge: {study.name}: every key metric agrees within its margin")
+    return 0
+
+
+def check_comparable(
+    planned: PlannedStudy, identity: ResultsIdentity, shown: str
+) -> None:
+    """Refuse results of another study, or that share runs with this one's."""
+    if (planned.name, planned.loading) != (identity.study, identity.loading):
+        message = f"{shown} holds results of {identity.study}, not {planned.name}"
+        raise ResultsError(message)
+    ours = {variation.name for variation in planned.variations}
+    theirs = {variation.name for variation in identity.variations}
+    if ours != theirs:
+        message = (
+            f"{shown} has other variations than {planned.name} has now:"
+            f" {', '.join(sorted(ours ^ theirs))} only on one side"
+        )
+        raise ResultsError(message)
+    runs = {run_id for variation in planned.variations for _, run_id in variation.runs}
+    if shared := runs & identity.run_ids():
+        message = (
+            f"{shown} holds {_count(len(shared), 'run')} of this study's own, which"
+            " can't show that others agree with them"
+        )
+        raise ResultsError(message)
+
+
+def comparison_table(compared: Sequence[Compared]) -> str:
+    """Return a comparison as people read it: each metric, then its variations."""
+    header = ("metric", "variation", "difference", "90% interval", "margin", "")
+    rows = []
+    for found in compared:
+        margin = "" if found.margin is None else f"{found.margin:.1%}"
+        single = len(found.agreement.variations) == 1
+        if not single:
+            overall = found.agreement.overall
+            rows.append((found.metric, "average", *_shown(overall), margin, ""))
+        for name, interval in found.agreement.variations.items():
+            beyond = found.margin is not None and not interval.within(found.margin)
+            flag = "reaches beyond the margin" if beyond else ""
+            rows.append((found.metric, name, *_shown(interval), margin, flag))
+    widths = [max(len(row[i]) for row in [header, *rows]) for i in range(len(header))]
+    return "\n".join(_row(row, widths) for row in [header, *rows])
+
+
+def _shown(interval: Interval) -> tuple[str, str]:
+    """Return a difference and its interval, in percent of the original value."""
+    return (
+        f"{interval.difference:+.1%}",
+        f"{interval.low:+.1%} to {interval.high:+.1%}",
+    )
+
+
+def _disagreement(found: Compared) -> str:
+    """Say why a key metric doesn't agree: too different, or too few runs."""
+    if found.verdict == "differs":
+        return f"{found.metric} differs by more than its margin"
+    return (
+        f"{found.metric} can't be told to agree, for lack of runs: with this"
+        f" scatter ({found.agreement.scatter:.1%}), it takes about {found.needed}"
+        " replicates in each set"
+    )
 
 
 def run_run(args: argparse.Namespace) -> int:

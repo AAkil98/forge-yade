@@ -810,3 +810,59 @@ def test_forge_paper_check_needs_no_data_store(host: Host) -> None:
         assert not {"FORGE_DATA_STORE", "FORGE_INDEX_CACHE"} & set(started.variables())
         (host.repo / "forge.local.env").unlink(missing_ok=True)
         host.forget()
+
+
+@pytest.mark.req("REPRO-6", "ENV-9")
+@pytest.mark.parametrize("joined", [False, True], ids=["--against F", "--against=F"])
+def test_forge_compare_sees_the_other_results_read_only(
+    host: Host, *, joined: bool
+) -> None:
+    """At a fixed place, beside the store; the arguments stay unchanged."""
+    other = host.root / "other results"
+    other.mkdir()
+    option = (f"--against={other}",) if joined else ("--against", str(other))
+    started = host.run("compare", "s", *option).container()
+    assert started.image == PINS["environment", "arm64"]
+    assert started.mounts() == {
+        "/forge/repo": str(host.repo.resolve()),
+        "/forge/store": str(host.store),
+        "/forge/against": str(other.resolve()),
+    }
+    readonly = [mount for mount in started.values("--mount") if "readonly" in mount]
+    assert readonly == [
+        f"type=bind,source={other.resolve()},target=/forge/against,readonly"
+    ]
+    assert started.command[-len(option) - 2 :] == ["compare", "s", *option]
+
+
+@pytest.mark.req("REPRO-6", "ENV-9")
+def test_forge_compare_takes_a_folder_from_where_it_is_started(host: Host) -> None:
+    """A relative path is the caller's, not the repo's."""
+    (host.root / "elsewhere" / "other").mkdir(parents=True)
+    done = subprocess.run(  # noqa: S603 - arguments built by this test
+        [*host.shell, str(host.repo / "forge"), "compare", "s", "--against", "other"],
+        cwd=host.root / "elsewhere",
+        env={"PATH": str(host.bin)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    source = (host.root / "elsewhere" / "other").resolve()
+    readonly = f"type=bind,source={source},target=/forge/against,readonly"
+    assert readonly in container(host.recorded()[0]).values("--mount")
+
+
+@pytest.mark.req("REPRO-6")
+def test_forge_compare_stops_without_the_other_folder(host: Host) -> None:
+    """The message names it as it was typed."""
+    host.run("compare", "s", "--against", "no/such").stopped(
+        "--against isn't a folder: no/such"
+    )
+
+
+@pytest.mark.req("ENV-9")
+def test_only_forge_compare_mounts_another_folder(host: Host) -> None:
+    """The option means nothing to the script in other commands."""
+    started = host.run("plan", "s", "--against", str(host.root)).container()
+    assert set(started.mounts()) == {"/forge/repo", "/forge/store"}

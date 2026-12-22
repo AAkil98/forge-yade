@@ -37,6 +37,7 @@ from forge_yade.schemas.results import (
     METRICS,
     METRICS_FILE,
     PROVENANCE_FILE,
+    RUN_COLUMNS,
     STATISTICS_FILE,
     Loading,
     ResultsIdentity,
@@ -49,13 +50,17 @@ from forge_yade.schemas.results import (
 )
 from forge_yade.schemas.run_directory import SERIES, SERIES_FILE
 from forge_yade.store.directories import RESULTS, run_state
-from forge_yade.store.readers import RunReader
+from forge_yade.store.readers import RunReader, results_record, results_table
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
+    from forge_yade.analysis.agreement import Values
     from forge_yade.schemas.base import Column
+
+    Metrics = dict[str, Values]
+    """Each metric's values, by name, in the order of `METRICS`."""
 
 
 class ResultsError(Exception):
@@ -153,6 +158,57 @@ def build_results(
     parent.mkdir(parents=True, exist_ok=True)
     made = _write(parent, results_id, tables, record)
     return Built(results_id, folder, made=made, runs=runs)
+
+
+def run_metrics(store: Path, study: PlannedStudy) -> Metrics:
+    """Return the metrics of a study's complete runs, without writing anything."""
+    reader = RunReader(store)
+    found: Metrics = {
+        metric.name: {variation.name: {} for variation in study.variations}
+        for metric in METRICS[study.loading]
+    }
+    for variation in study.variations:
+        for replicate, run_id in variation.runs:
+            if run_state(store, run_id) == "complete":
+                metrics = _metrics(reader, run_id, study.loading)
+                for name, value in metrics.items():
+                    found[name][variation.name][replicate] = value
+    return found
+
+
+def results_metrics(folder: Path, shown: str) -> tuple[ResultsIdentity, Metrics]:
+    """Return the metrics that a results folder holds, wherever it is.
+
+    With them comes what they were computed from. Its files are checked
+    against their checksums; `shown` is how messages name the folder.
+    """
+    record = results_record(folder, shown)
+    identity = record.identity
+    data = results_table(folder, record, METRICS_FILE, shown)
+    table = csv.reader(io.StringIO(data.decode("utf-8")))
+    names = [column.name for column in metrics_columns(identity.loading)]
+    rows = {(row[1], int(row[2]), row[0]): row for row in list(table)[1:]}
+    listed = [
+        (variation.name, run.replicate, run.run_id)
+        for variation in identity.variations
+        for run in variation.runs
+    ]
+    if sorted(rows) != sorted(listed):
+        message = f"{shown}/{METRICS_FILE} lists other runs than its record"
+        raise ResultsError(message)
+    return identity, {
+        name: {
+            variation.name: {
+                run.replicate: float(
+                    rows[variation.name, run.replicate, run.run_id][column]
+                )
+                for run in variation.runs
+            }
+            for variation in identity.variations
+        }
+        for column, name in enumerate(names)
+        if column >= len(RUN_COLUMNS)
+    }
 
 
 def _identity(
