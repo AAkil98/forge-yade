@@ -22,7 +22,7 @@ replicates = 300
 key_metrics = ["peak_stress", "elastic_modulus"]   # margins: 2% by default (REPRO-6)
 
 [study.computing]
-core_time = 100_000.0           # s, on each architecture: up to 330 s for a run and its packing
+core_time = 210_000.0           # s, on the slowest amd64 runner seen; about 85_000 on the Mac
 memory_per_run = 500_000_000    # B
 disk = 60_000_000               # B: up to 0.16 MB a run, and the packings
 

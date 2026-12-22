@@ -2,12 +2,17 @@
 # §12.1's criterion 4). Started by hand, from main only, so that runs name a
 # commit that main holds.
 #
-# The study takes about 7 h, and GitHub stops a job at 6 h. So it runs in
+# The study takes 7 to 14 h, and GitHub stops a job at 6 h. So it runs in
 # parts, one after the other: each restores the data store the last one left,
 # runs `forge run` until the study is complete or time is up, and passes the
 # store on. forge takes being stopped as an interruption, and the next part
-# runs only what's missing (EXP-7, decision 0012). Two parts are enough for
-# about 480 replicates.
+# runs only what's missing (EXP-7, decision 0012).
+#
+# GitHub picks each part's CPU, and their speeds differ twofold: a part holds
+# about 220 replicates on the fastest seen, and 110 on the slowest. Six parts
+# hold 660 even then, more than the study's sizing rule may ask for. Once the
+# study is complete, a part takes about a minute. A run's provenance names its
+# CPU (REPRO-7).
 #
 # Pull requests that change this file rehearse it: a few minutes of the pilot
 # study, never complete, so none of the comparison's runs are made early.
@@ -35,7 +40,7 @@ jobs:
     strategy:
       max-parallel: 1 # one part after the other, in this order
       matrix:
-        part: [1, 2]
+        part: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[1, 2, 3, 4, 5, 6]' || '[1, 2]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 358
     permissions:
