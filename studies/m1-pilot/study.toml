@@ -4,6 +4,7 @@
 # the damping. M1's study keeps the fastest rate whose results match the
 # next slower one within the lead's tolerance. Replicate k shares its
 # packing across variations (REPRO-3), so comparisons are paired.
+# It ran on 2026-12-22: decision 0017 has its findings and what they settled.
 [study]
 question = "At which strain rate, time step and damping does AAC 500's compression test stop depending on them?"
 seed = 20261221
