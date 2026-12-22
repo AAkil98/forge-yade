@@ -736,3 +736,62 @@ def test_a_missing_tex_pin_stops_the_build_before_the_exhibits(host: Host) -> No
     """Rather than after them."""
     host.lock(LOCK.replace(f"tex arm64 {PINS['tex', 'arm64']}\n", ""))
     host.run("paper", "build", "demo").stopped("pins no tex image for arm64")
+
+
+def add_paper(host: Host, name: str, *, exhibits: bool) -> None:
+    """Add a paper to the made-up repo, with or without built exhibits."""
+    folder = host.repo / "papers" / name
+    (folder / "exhibits").mkdir(parents=True)
+    (folder / "paper.toml").touch()
+    if exhibits:
+        (folder / "exhibits" / "provenance.json").touch()
+
+
+@pytest.mark.req("PAPER-6", "ENV-9")
+def test_the_full_tier_compiles_each_paper_without_the_data_store(host: Host) -> None:
+    """After the tests, from its committed exhibits, seeing only its folder."""
+    for name in ("demo", "second"):
+        add_paper(host, name, exhibits=True)
+    (host.repo / "forge.local.env").unlink()  # as in CI
+    result = host.run("test")
+    assert result.returncode == 0, result.stderr
+    tests, *manuscripts = (container(call) for call in result.calls)
+    assert tests.image == PINS["dev", "arm64"]
+    assert [m.image for m in manuscripts] == [PINS["tex", "arm64"]] * 2
+    papers = host.repo.resolve() / "papers"
+    assert [m.mounts() for m in manuscripts] == [
+        {"/forge/paper": str(papers / name)} for name in ("demo", "second")
+    ]
+    assert not any("FORGE_DATA_STORE" in m.variables() for m in manuscripts)
+
+
+@pytest.mark.req("PAPER-6")
+def test_a_paper_that_doesnt_compile_fails_the_full_tier(host: Host) -> None:
+    """The error names it."""
+    add_paper(host, "demo", exhibits=True)
+    host.runtime("docker", 0, 12)
+    result = host.run("test")
+    assert result.returncode == 1
+    assert "forge: demo's manuscript wasn't compiled" in result.stderr
+
+
+@pytest.mark.req("PAPER-6", "QUAL-5")
+def test_failing_tests_compile_nothing(host: Host) -> None:
+    """The full tier has already failed."""
+    add_paper(host, "demo", exhibits=True)
+    host.runtime("docker", 1)
+    result = host.run("test")
+    assert result.returncode == 1
+    assert len(result.calls) == 1
+
+
+@pytest.mark.req("PAPER-6", "QUAL-5")
+@pytest.mark.parametrize(
+    ("args", "exhibits"), [(("test", "--quick"), True), (("test",), False)]
+)
+def test_only_the_full_tier_compiles_papers_with_exhibits(
+    host: Host, args: tuple[str, ...], *, exhibits: bool
+) -> None:
+    """The quick tier stays quick, and a new paper's exhibits come after it (0018)."""
+    add_paper(host, "demo", exhibits=exhibits)
+    assert host.run(*args).container().image == PINS["dev", "arm64"]

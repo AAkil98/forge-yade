@@ -4,7 +4,7 @@
   containers (§5.5)
 - **Requirements:** ARCH-7, ENV-5, ENV-6, ENV-9, ENV-10, DATA-2, REPRO-1,
   QUAL-4, PAPER-9
-- **Amended by:** decisions 0007 and 0018
+- **Amended by:** decisions 0007, 0018 and 0019
 - **Version:** none; the script and the code it starts come from the same
   checkout
 
@@ -68,7 +68,7 @@ and gets what §4 gives every container.
 
 | Command | Container | Extra access |
 |---|---|---|
-| `forge test` | dev | none, and no data store: no `/forge/store` or `/forge/cache` mount, no `FORGE_DATA_STORE` or `FORGE_INDEX_CACHE` (QUAL-4). It needs no `forge.local.env` (decision 0007) |
+| `forge test` | dev, then TeX for each paper with built exhibits, unless `--quick` is given (decision 0019) | none, and no data store: no `/forge/store` or `/forge/cache` mount, no `FORGE_DATA_STORE` or `FORGE_INDEX_CACHE` (QUAL-4). It needs no `forge.local.env` (decision 0007) |
 | `forge paper build` | environment, then TeX for the manuscript | the TeX container sees only `papers/<paper>/`, at `/forge/paper` (decision 0018) |
 | `forge pull`, `forge push` | environment | network; SSH agent; `~/.ssh` read-only (DATA-13) |
 | `forge import` | environment | network (ARCH-8) |
@@ -83,7 +83,8 @@ mounted at `/forge/paper`, is its only mount and its working directory. Its
 command is `latexmk -norc -pdf -interaction=nonstopmode -halt-on-error
 -silent -outdir=build manuscript.tex`, so the PDF is
 `papers/<paper>/build/manuscript.pdf`. If it fails, the script exits with 1
-and names LaTeX's log.
+and names LaTeX's log. `forge test` compiles each paper the same way, once its
+tests have passed (decision 0019).
 
 Host-side steps (§5.5): pulling images (after the runtime's own registry
 login), compiling in the TeX container, `sbatch`, building SIF files, and
