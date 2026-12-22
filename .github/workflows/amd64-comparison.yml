@@ -1,0 +1,117 @@
+# Run the comparison study on amd64, for `forge compare` on the Mac (REPRO-6,
+# §12.1's criterion 4). Started by hand, from main only, so that runs name a
+# commit that main holds.
+#
+# The study takes about 7 h, and GitHub stops a job at 6 h. So it runs in
+# parts, one after the other: each restores the data store the last one left,
+# runs `forge run` until the study is complete or time is up, and passes the
+# store on. forge takes being stopped as an interruption, and the next part
+# runs only what's missing (EXP-7, decision 0012). Two parts are enough for
+# about 480 replicates.
+#
+# Pull requests that change this file rehearse it: a few minutes of the pilot
+# study, never complete, so none of the comparison's runs are made early.
+# Stores hold nothing but runs, but this repo is public: so are its artifacts.
+name: amd64-comparison
+
+on:
+  pull_request:
+    paths: [".github/workflows/amd64-comparison.yml"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: amd64-comparison-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  STUDY: ${{ github.event_name == 'workflow_dispatch' && 'm1-amd64-comparison' || 'm1-pilot' }}
+  LIMIT: ${{ github.event_name == 'workflow_dispatch' && '330m' || '5m' }}
+
+jobs:
+  run:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    strategy:
+      max-parallel: 1 # one part after the other, in this order
+      matrix:
+        part: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 358
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A part that starts out of order finds no store to restore, and fails.
+      - id: previous
+        env:
+          PART: ${{ matrix.part }}
+        run: echo "part=$((PART - 1))" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the last part's data store
+        if: matrix.part > 1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-part-${{ steps.previous.outputs.part }}
+          path: ${{ runner.temp }}/previous
+
+      - name: Data store
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          set -eu
+          mkdir "$RUNNER_TEMP/store"
+          echo "FORGE_DATA_STORE=$RUNNER_TEMP/store" > forge.local.env
+          if [ "$PART" -gt 1 ]; then
+            tar -xf "$RUNNER_TEMP/previous/store.tar" -C "$RUNNER_TEMP/store"
+          fi
+          ./forge store init
+          ./forge plan "$STUDY"
+
+      # `timeout` exits with 124 when it stopped forge, whatever forge
+      # exited with; anything else but 0 is a failure.
+      - name: Run the study
+        id: study
+        run: |
+          set -eu
+          status=0
+          timeout --kill-after=5m "$LIMIT" ./forge run "$STUDY" --jobs "$(nproc)" || status=$?
+          case $status in
+            0) echo "complete=true" >> "$GITHUB_OUTPUT" ;;
+            124) echo "complete=false" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$status" ;;
+          esac
+
+      # A rehearsal's results come from the pilot's runs so far.
+      - name: Results
+        if: steps.study.outputs.complete == 'true' || github.event_name == 'pull_request'
+        run: ./forge results "$STUDY"
+
+      # As a tar file, since artifacts lose permissions and empty folders.
+      - name: Pack the data store
+        if: ${{ !cancelled() }}
+        run: tar -cf "$RUNNER_TEMP/store.tar" -C "$RUNNER_TEMP/store" .
+
+      - name: Pass the data store on
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/store.tar
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'workflow_dispatch' && 90 || 1 }}
+
+      - name: Check that the last part completed the study
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          COMPLETE: ${{ steps.study.outputs.complete }}
+          INDEX: ${{ strategy.job-index }} # from 0
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          if [ "$COMPLETE" != true ] && [ "$((INDEX + 1))" -eq "$PARTS" ]; then
+            echo "The last part ended with runs still to make: add a part."
+            exit 1
+          fi

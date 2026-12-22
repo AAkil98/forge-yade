@@ -65,7 +65,6 @@ history is the session log.
     for a 2% margin at 3% scatter;
   - the text and the author of `papers/demo/manuscript.tex`. Claude drafted
     the text, and "The forge-yade authors" is a placeholder;
-  - the lessons for the knowledge base, below;
   - still open from earlier sessions:
     - whether the modulus fit needs more than two rows in its band;
     - how a study's override of a material value is credited;
@@ -178,8 +177,8 @@ history is the session log.
 
 ## Lessons for the knowledge base (decision 0004)
 
-Proposed to the lead, not yet copied. The five of 2026-12-20 (#34) and the
-five of 2026-12-21 (#41) are in this file's history. New ones:
+All copied by the end of 2026-12-22: these, and the five each of 2026-12-20
+(#34) and 2026-12-21 (#41), which are in this file's history.
 
 1. **A correction:** `recipes/reproducibility-equivalence-test.md` treats a
    study's variations as independent. When replicate *k* shares its seeds

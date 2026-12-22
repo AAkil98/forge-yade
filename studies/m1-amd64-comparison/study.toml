@@ -1,0 +1,37 @@
+# The comparison with amd64 (§12.1, criterion 4; REPRO-6): M1's study, with
+# as many replicates as its margins need. It runs on the Mac (arm64) and on an
+# amd64 runner (.github/workflows/amd64-comparison.yml), and `forge compare`
+# tests the two. Its settings and seed are m1-cube-compression's, so that
+# study's ten runs on the Mac are this one's first ten. They're two studies
+# so that rebuilding the demo paper from a fresh clone takes ten runs.
+#
+# How many replicates, settled before any of this study's amd64 runs:
+# - 300, from the scatter of ten replicates on each architecture: 7.8% for the
+#   modulus, pooled. If the two agree, 300 then pass 86% of the time. But ten
+#   replicates say little about a scatter: its 95% confidence interval runs
+#   from 5.9% to 11.6%, where 300 would pass only 36% of the time.
+# - So the Mac's 300 run first. If `forge plan` still warns that they're too
+#   few (above a scatter of about 8.4%), the number is raised to the one it
+#   gives, once.
+# - Then amd64 runs, and the test is made once. If it fails, that's the
+#   finding: no replicates are added until it passes.
+[study]
+question = "Does M1's compression test reach the same peak stress and elastic modulus on amd64 as on arm64?"
+seed = 20261222     # m1-cube-compression's
+replicates = 300
+key_metrics = ["peak_stress", "elastic_modulus"]   # margins: 2% by default (REPRO-6)
+
+[study.computing]
+core_time = 100_000.0           # s, on each architecture: up to 330 s for a run and its packing
+memory_per_run = 500_000_000    # B
+disk = 60_000_000               # B: up to 0.16 MB a run, and the packings
+
+[base]
+specimen = "aac-500-cube-50mm"
+protocol = "uniaxial-compression"
+
+[base.numerics]
+time_step_factor = 0.3    # 1: Šmilauer (2010) for CPM at an interaction radius of 1.5
+damping = 0.4             # 1: as in YADE's examples/concrete/uniax.py
+
+[[variations]]            # the base alone
