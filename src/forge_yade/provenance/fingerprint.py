@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Fingerprints of the simulation and analysis code (EXP-6, EXP-8, DATA-7).
+"""Fingerprints of the code behind runs, results and exhibits (EXP-6, PAPER-8).
 
 A fingerprint is the SHA-256 of a list of files: each file's path in the
 package, such as `sim/run.py`, with the SHA-256 of its bytes, written as
@@ -30,6 +30,10 @@ computed changes every run ID, so it needs a decision record (ARCH-11).
 The analysis code's fingerprint covers `analysis/` and the results schema,
 so a change to how metrics are computed or written gives results a new ID
 (decision 0013).
+
+The exhibit code's covers what the analysis code's does, `exhibits/` with
+the paper's own journal style and no other, and the paper's `exhibits.py`,
+so `forge paper check` finds exhibits that older code built (PAPER-8).
 """
 
 from __future__ import annotations
@@ -56,6 +60,12 @@ PROTOCOLS = "sim/protocols"
 
 ANALYSIS = "analysis"
 """The package's folder of analysis code: metrics and results (decision 0013)."""
+
+EXHIBITS = "exhibits"
+"""The package's folder of exhibit builders (PAPER-1)."""
+
+STYLES = "exhibits/styles"
+"""The folder with a style file per journal (PAPER-3)."""
 
 RESULTS_SCHEMA = "schemas/results.py"
 """The schema of results, which the analysis code's fingerprint covers."""
@@ -100,6 +110,31 @@ def analysis_files(package: Path = PACKAGE) -> list[str]:
     return sorted([*_folder(package, ANALYSIS), RESULTS_SCHEMA])
 
 
+def exhibits_fingerprint(script: Path, journal: str, package: Path = PACKAGE) -> str:
+    """Return the fingerprint of the code that builds a paper's exhibits (PAPER-8).
+
+    `script` is the paper's `exhibits.py`, and `journal` names its style. The
+    script counts by its contents, under its file name, wherever the paper is.
+    """
+    checksums = _checksums(package, exhibits_files(journal, package))
+    checksums[script.name] = hashlib.sha256(script.read_bytes()).hexdigest()
+    return _digest(checksums)
+
+
+def exhibits_files(journal: str, package: Path = PACKAGE) -> list[str]:
+    """Return the package's files that an exhibit's fingerprint covers, sorted."""
+    style = f"{STYLES}/{journal}.mplstyle"
+    builders = [
+        name
+        for name in _folder(package, EXHIBITS)
+        if name == style or not name.startswith(f"{STYLES}/")
+    ]
+    if style not in builders:
+        message = f"{STYLES}/ has no style for the journal {journal!r}"
+        raise LookupError(message)
+    return sorted([*analysis_files(package), *builders])
+
+
 def _module(package: Path, folder: str, name: str) -> str:
     """Return the module's name in `folder` for a contact model or loading type."""
     module = name.replace("-", "_")
@@ -111,10 +146,19 @@ def _module(package: Path, folder: str, name: str) -> str:
 
 def _hash(package: Path, files: list[str]) -> str:
     """Return the SHA-256 of each file's path and checksum, as canonical JSON."""
-    checksums = {
+    return _digest(_checksums(package, files))
+
+
+def _checksums(package: Path, files: list[str]) -> dict[str, str]:
+    """Return each file's checksum, by its path in the package."""
+    return {
         name: hashlib.sha256((package / name).read_bytes()).hexdigest()
         for name in files
     }
+
+
+def _digest(checksums: dict[str, str]) -> str:
+    """Return the SHA-256 of checksums by path, as canonical JSON."""
     text = json.dumps(
         checksums, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     )

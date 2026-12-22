@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Unit tests of the simulation code's fingerprints.
+"""Unit tests of the fingerprints of the code behind runs, results and exhibits.
 
 They cover src/forge_yade/provenance/fingerprint.py on a made-up package in a
 temporary folder, laid out like the real one, and on the real package once.
@@ -16,6 +16,8 @@ import pytest
 from forge_yade.provenance.fingerprint import (
     analysis_files,
     analysis_fingerprint,
+    exhibits_files,
+    exhibits_fingerprint,
     packing_files,
     packing_fingerprint,
     run_files,
@@ -34,6 +36,10 @@ FILES = {
     "analysis/__init__.py": "",
     "analysis/metrics.py": "from forge_yade.schemas.results import METRICS\n",
     "cli.py": "# commands, not simulation code\n",
+    "exhibits/__init__.py": "",
+    "exhibits/builders.py": "# builders\n",
+    "exhibits/styles/one.mplstyle": "font.size: 7\n",
+    "exhibits/styles/other.mplstyle": "font.size: 8\n",
     "orchestration/plan.py": "# planning, not simulation code\n",
     "schemas/__init__.py": "",
     "schemas/base.py": "# a schema\n",
@@ -305,3 +311,70 @@ def test_the_real_analysis_fingerprint_counts_analysis_and_results() -> None:
     assert all(
         name.startswith("analysis/") or name == "schemas/results.py" for name in files
     )
+
+
+# The exhibit code: REPRO-8 and PAPER-8.
+
+
+@pytest.mark.req("REPRO-8", "PAPER-8")
+def test_the_exhibits_fingerprint_covers_the_builders_and_the_papers_style(
+    package: Path,
+) -> None:
+    """With the analysis code, and without other journals' styles."""
+    assert exhibits_files("one", package) == [
+        "analysis/__init__.py",
+        "analysis/metrics.py",
+        "exhibits/__init__.py",
+        "exhibits/builders.py",
+        "exhibits/styles/one.mplstyle",
+        "schemas/results.py",
+    ]
+
+
+@pytest.mark.req("REPRO-8", "PAPER-8")
+@pytest.mark.parametrize(
+    ("name", "counts"),
+    [
+        ("exhibits/builders.py", True),
+        ("exhibits/styles/one.mplstyle", True),
+        ("exhibits/styles/other.mplstyle", False),
+        ("analysis/metrics.py", True),
+        ("schemas/results.py", True),
+        ("sim/run.py", False),
+        ("cli.py", False),
+    ],
+)
+def test_only_the_code_that_builds_exhibits_changes_it(
+    package: Path, tmp_path: Path, name: str, *, counts: bool
+) -> None:
+    """So `forge paper check` finds the exhibits that older code built."""
+    script = tmp_path / "exhibits.py"
+    write(script, "# a paper's exhibits\n")
+    before = exhibits_fingerprint(script, "one", package)
+    write(package / name, (package / name).read_text() + "# changed\n")
+    assert (exhibits_fingerprint(script, "one", package) != before) == counts
+
+
+@pytest.mark.req("REPRO-8", "PAPER-8")
+def test_the_papers_script_counts_by_its_contents(
+    package: Path, tmp_path: Path
+) -> None:
+    """Wherever the repo is checked out."""
+    first, copy, changed = (tmp_path / n / "exhibits.py" for n in ("a", "b", "c"))
+    write(first, "# a paper's exhibits\n")
+    write(copy, "# a paper's exhibits\n")
+    write(changed, "# a paper's other exhibits\n")
+    before = exhibits_fingerprint(first, "one", package)
+    assert exhibits_fingerprint(copy, "one", package) == before
+    assert exhibits_fingerprint(changed, "one", package) != before
+
+
+@pytest.mark.req("PAPER-3", "PAPER-8")
+def test_a_journal_without_a_style_has_no_fingerprint(
+    package: Path, tmp_path: Path
+) -> None:
+    """The error names it."""
+    script = tmp_path / "exhibits.py"
+    write(script, "")
+    with pytest.raises(LookupError, match="no style for the journal 'none'"):
+        exhibits_fingerprint(script, "none", package)
