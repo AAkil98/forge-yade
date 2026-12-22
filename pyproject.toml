@@ -82,6 +82,20 @@ forbidden_modules = ["forge_yade.sim"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
+id = "publishing"
+name = "ARCH-9: publishing imports only along the diagram's arrows"
+type = "forbidden"
+source_modules = ["forge_yade.publishing"]
+forbidden_modules = [
+  "forge_yade.analysis",
+  "forge_yade.cli",
+  "forge_yade.config",
+  "forge_yade.orchestration",
+  "forge_yade.sim",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 id = "orchestration"
 name = "ARCH-9: orchestration imports only along the diagram's arrows"
 type = "forbidden"
@@ -90,6 +104,7 @@ forbidden_modules = [
   "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.exhibits",
+  "forge_yade.publishing",
   "forge_yade.sim",
 ]
 allow_indirect_imports = true
@@ -103,6 +118,7 @@ forbidden_modules = [
   "forge_yade.cli",
   "forge_yade.config",
   "forge_yade.orchestration",
+  "forge_yade.publishing",
   "forge_yade.sim",
 ]
 allow_indirect_imports = true
@@ -117,6 +133,7 @@ forbidden_modules = [
   "forge_yade.config",
   "forge_yade.exhibits",
   "forge_yade.orchestration",
+  "forge_yade.publishing",
   "forge_yade.sim",
 ]
 allow_indirect_imports = true
@@ -132,6 +149,7 @@ forbidden_modules = [
   "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.provenance",
+  "forge_yade.publishing",
   "forge_yade.sim",
   "forge_yade.store",
 ]
@@ -148,6 +166,7 @@ forbidden_modules = [
   "forge_yade.config",
   "forge_yade.exhibits",
   "forge_yade.orchestration",
+  "forge_yade.publishing",
   "forge_yade.sim",
 ]
 allow_indirect_imports = true
@@ -163,6 +182,7 @@ forbidden_modules = [
   "forge_yade.config",
   "forge_yade.exhibits",
   "forge_yade.orchestration",
+  "forge_yade.publishing",
   "forge_yade.sim",
   "forge_yade.store",
 ]
@@ -180,6 +200,7 @@ forbidden_modules = [
   "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.provenance",
+  "forge_yade.publishing",
   "forge_yade.store",
 ]
 allow_indirect_imports = true
@@ -196,6 +217,7 @@ forbidden_modules = [
   "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.provenance",
+  "forge_yade.publishing",
   "forge_yade.sim",
   "forge_yade.store",
 ]
@@ -212,6 +234,7 @@ source_modules = [
   "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.provenance",
+  "forge_yade.publishing",
   "forge_yade.schemas",
   "forge_yade.store",
 ]

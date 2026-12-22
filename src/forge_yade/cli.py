@@ -35,8 +35,20 @@ from forge_yade.exhibits.builders import ExhibitError
 from forge_yade.orchestration import launch
 from forge_yade.orchestration.claims import Heartbeat
 from forge_yade.orchestration.launch import Launcher, Options, run_study
-from forge_yade.orchestration.plan import STATES, PlanError, make_plan
+from forge_yade.orchestration.plan import (
+    STATES,
+    PlanError,
+    defined_runs,
+    make_plan,
+)
+from forge_yade.provenance.fingerprint import PACKAGE
 from forge_yade.provenance.records import ProvenanceError, code, machine
+from forge_yade.publishing.check import (
+    CurrentStudy,
+    built_exhibits,
+    check_exhibits,
+    check_manuscript,
+)
 from forge_yade.schemas.base import FormatError
 from forge_yade.schemas.paper import EXHIBITS
 from forge_yade.store.directories import DirectoryError
@@ -50,6 +62,7 @@ if TYPE_CHECKING:
 
     from forge_yade.orchestration.launch import Launched
     from forge_yade.orchestration.plan import Plan
+    from forge_yade.schemas.run_directory import RunInputs
 
 Tier = Literal["quick", "full"]
 """A test tier that `forge test` runs (QUAL-5)."""
@@ -99,6 +112,9 @@ RESULTS_ERRORS = (
 
 # What `forge paper build` can't do without: a study's results, among others.
 PAPER_ERRORS = (*RESULTS_ERRORS, ExhibitError)
+
+# What `forge paper check` can't do without; it reads no data store.
+CHECK_ERRORS = (ConfigError, PlanError, ProvenanceError, FormatError, ResultsError)
 
 
 class RefusedError(Exception):
@@ -212,7 +228,7 @@ def parser() -> argparse.ArgumentParser:
 
     paper = commands.add_parser(
         "paper",
-        help="build a paper",
+        help="build a paper, or check it",
         description="Papers: their exhibits, and the manuscripts that show them.",
     )
     actions = paper.add_subparsers(title="actions", metavar="action", required=True)
@@ -231,6 +247,20 @@ def parser() -> argparse.ArgumentParser:
         "paper", type=paper_name, help="the paper's name: its folder in papers/"
     )
     build.set_defaults(command=run_paper_build)
+    checked = actions.add_parser(
+        "check",
+        help="find stale or edited exhibits, and typed numbers",
+        description=(
+            "Report a paper's exhibits that are stale or were edited by hand, and"
+            " the numbers with units typed into its manuscript, which may be"
+            " copied results, unless paper.toml allows them (PAPER-8). Nothing is"
+            " changed, and no data store is needed (decision 0020)."
+        ),
+    )
+    checked.add_argument(
+        "paper", type=paper_name, help="the paper's name: its folder in papers/"
+    )
+    checked.set_defaults(command=run_paper_check)
 
     store = commands.add_parser(
         "store",
@@ -430,23 +460,29 @@ def run_results(args: argparse.Namespace) -> int:
 
 def planned_study(plan: Plan) -> PlannedStudy:
     """Return what a study's results are computed from, as its plan has it."""
-    loadings = {run.inputs.identity.protocol.loading for run in plan.runs}
+    return _grouped(
+        plan.study, [(run.variation, run.replicate, run.inputs) for run in plan.runs]
+    )
+
+
+def _grouped(study: str, runs: Sequence[tuple[str, int, RunInputs]]) -> PlannedStudy:
+    """Group a study's runs by variation, in the study's order."""
+    loadings = {inputs.identity.protocol.loading for _, _, inputs in runs}
     if len(loadings) != 1:
-        message = f"{plan.study}'s variations must share one loading type"
+        message = f"{study}'s variations must share one loading type"
         raise ResultsError(message)
-    names = list(dict.fromkeys(run.variation for run in plan.runs))
     variations = tuple(
         PlannedVariation(
             name=name,
             runs=tuple(
-                (run.replicate, run.inputs.run_id)
-                for run in plan.runs
-                if run.variation == name
+                (replicate, inputs.run_id)
+                for variation, replicate, inputs in runs
+                if variation == name
             ),
         )
-        for name in names
+        for name in dict.fromkeys(variation for variation, _, _ in runs)
     )
-    return PlannedStudy(plan.study, loadings.pop(), variations)
+    return PlannedStudy(study, loadings.pop(), variations)
 
 
 def run_paper_build(args: argparse.Namespace) -> int:
@@ -492,6 +528,43 @@ def run_paper_build(args: argparse.Namespace) -> int:
     built = ", ".join(f"{e.name} ({e.kind})" for e in record.exhibits)
     print(f"forge: {PAPERS}/{args.paper}/{EXHIBITS}: {built}", flush=True)
     return 0
+
+
+def run_paper_check(args: argparse.Namespace) -> int:
+    """List what's wrong with a paper's exhibits and manuscript (PAPER-8)."""
+    name = args.paper
+    try:
+        paper = Paper(name, REPO / PAPERS / name, load_paper(REPO, name))
+        record = built_exhibits(paper)
+        if record is None:
+            problems = ["it has no built exhibits"]
+        else:
+            studies = [
+                current_study(study, record.environment)
+                for study in paper.config.studies
+            ]
+            problems = check_exhibits(paper, record, studies, REPO)
+    except CHECK_ERRORS as error:
+        for problem in str(error).splitlines():
+            print(f"forge: {problem}", file=sys.stderr)
+        return 1
+    if problems:
+        problems.append(f"forge paper build {name} rebuilds its exhibits")
+    typed = check_manuscript(paper)
+    for problem in (*problems, *typed):
+        print(f"forge: {name}: {problem}", file=sys.stderr)
+    if problems or typed:
+        return 1
+    print(f"forge: {name}: exhibits current, and no number with a unit typed")
+    return 0
+
+
+def current_study(name: str, environment: str, package: Path = PACKAGE) -> CurrentStudy:
+    """Return a study's runs as its configs and the code define them now."""
+    _, runs = defined_runs(load_study(REPO, name), environment, package)
+    planned = _grouped(name, runs)
+    variations = tuple((v.name, v.runs) for v in planned.variations)
+    return CurrentStudy(planned.name, planned.loading, variations)
 
 
 def _unready(plan: Plan) -> list[str]:

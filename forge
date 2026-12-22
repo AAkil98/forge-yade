@@ -164,6 +164,8 @@ environment_id=$digest
 if [ "$command_name" = test ]; then
   pinned dev
   with_store=no
+elif [ "$command_name" = paper ] && [ "${2-}" = check ]; then
+  with_store=no
 else
   with_store=yes
   if [ -z "$data_store" ]; then

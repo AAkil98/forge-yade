@@ -18,7 +18,9 @@ import pytest
 from forge_yade import cli
 from forge_yade.config.paper import load_paper
 from forge_yade.config.study import load_study
+from forge_yade.exhibits.build import Paper
 from forge_yade.orchestration.plan import make_plan
+from forge_yade.publishing.check import check_manuscript
 from forge_yade.schemas.paper import PROVENANCE_FILE, VALUES_FILE, read
 from forge_yade.store.layout import init_store
 from tests.unit.repos import commit_all, git
@@ -84,3 +86,11 @@ def test_a_paper_shows_exactly_the_exhibits_it_builds(
     )
     for name in values:
         assert re.search(rf"\\{name}(?![A-Za-z])", text), f"\\{name} isn't shown"
+
+
+@pytest.mark.req("PAPER-8")
+@pytest.mark.parametrize("paper", PAPERS)
+def test_a_paper_types_no_number_that_may_be_a_result(paper: str) -> None:
+    """But those its `paper.toml` allows, each still in the text."""
+    folder = REPO / "papers" / paper
+    assert check_manuscript(Paper(paper, folder, load_paper(REPO, paper))) == []

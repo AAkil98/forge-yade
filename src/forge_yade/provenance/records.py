@@ -59,6 +59,12 @@ def code(repo: Path) -> Code:
     return Code(commit=commit, uncommitted=uncommitted(status))
 
 
+def changed_since(repo: Path, commit: str, paths: list[Path]) -> list[str]:
+    """Return which of `paths` differ now from `commit`, as paths in `repo`."""
+    names = [path.relative_to(repo).as_posix() for path in paths]
+    return _git(repo, "diff", "--name-only", commit, "--", *names).splitlines()
+
+
 def uncommitted(status: str) -> bool:
     """Return whether `git status --porcelain=v1 -z` shows a change REPRO-9 counts."""
     entries = iter(status.split("\0"))
