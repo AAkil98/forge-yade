@@ -159,9 +159,10 @@ def ended(
 
     It does once the strain reaches `stop_strain`, or once the stress falls
     strictly below `stop_after_peak` times `peak`, the largest compressive
-    stress so far. A platen that touches a lone sphere sees it rebound, and
-    the stress falls long before the specimen's peak, so the second stop
-    waits until the strain reaches `seating_strain` (decision 0016).
+    stress so far. While each platen touches a single sphere, off-centre, the
+    specimen can rock away from them, and the stress falls long before its
+    peak. So the second stop waits until the strain reaches `seating_strain`
+    (decision 0016).
     """
     if axial_strain <= protocol.stop_strain:
         return True

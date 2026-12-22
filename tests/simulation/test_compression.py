@@ -10,6 +10,7 @@ test's, so each test takes seconds.
 
 from __future__ import annotations
 
+import io
 import json
 import math
 import shutil
@@ -63,8 +64,11 @@ SETTLED = 1e-3
 TOLERANCE = 0.005
 """How far the platens' stress may be from the contacts' (decision 0011)."""
 
+ALONG = 8
+"""How many spheres the lattice has along each edge of its `SIDE` cube."""
+
 PROUD = 2e-5
-"""How far a sphere is moved out of each end, in metres, to stand alone there."""
+"""How far a sphere stands out of each end of the lattice, in metres."""
 
 LIMIT = 1001
 """A step limit the fast test passes: rows come at steps 1, 101, ..., 1001."""
@@ -208,34 +212,44 @@ def test_without_a_seating_strain_a_falling_stress_ends_a_test_at_once() -> None
     assert not ended(settings, -1e-6, -5e5, 1e6)
 
 
-@pytest.mark.req("QUAL-2")
-def test_a_lone_spheres_rebound_doesnt_end_the_test(
-    packing: Path, tmp_path: Path
-) -> None:
-    """As M1's pilot saw (decision 0016): a sphere stands out at each end.
+def lattice() -> bytes:
+    """Return a packing.npz of a cubic lattice that rocks between the platens.
 
-    Until the platens reach the other spheres, the lone ones rebound, which
-    ended the test under decision 0011's rule.
+    At each end one sphere stands out by `PROUD`, and the two are at opposite
+    edges, so the platens push off-centre. Made here rather than grown, the
+    lattice is the same on every architecture.
+    """
+    radius = SIDE / (2 * ALONG)
+    grid = np.arange(ALONG) * 2 * radius + radius
+    z, y, x = (axis.ravel() for axis in np.meshgrid(grid, grid, grid, indexing="ij"))
+    middle = y == grid[ALONG // 2]
+    z[middle & (z == grid[0]) & (x == grid[0])] -= PROUD
+    z[middle & (z == grid[-1]) & (x == grid[-1])] += PROUD
+    data = io.BytesIO()
+    np.savez(data, centers=np.stack([x, y, z], axis=1), radii=np.full(x.size, radius))
+    return data.getvalue()
+
+
+@pytest.mark.req("QUAL-2")
+def test_a_specimen_that_rocks_before_its_seated_doesnt_end_the_test() -> None:
+    """As in M1's pilot, where decision 0011's rule ended it (decision 0016).
+
+    Until the platens reach the other spheres, the specimen swings away from
+    them, and the stress falls to nothing.
     """
     others_reached = -2 * PROUD / SIDE
-    rough = tmp_path / "rough"
-    shutil.copytree(packing, rough)
-    found = arrays(packing)
-    centers, radii = found["centers"], found["radii"]
-    centers[(centers[:, 2] - radii).argmin(), 2] -= PROUD
-    centers[(centers[:, 2] + radii).argmax(), 2] += PROUD
-    np.savez(rough / PACKING_FILE, centers=centers, radii=radii)
-
     old: dict[str, Any] = {
         "strain_rate": RATE,
-        "stop_strain": 3 * others_reached,
+        "stop_strain": 1.5 * others_reached,
         "stop_after_peak": 0.5,
+        "record_every": 20,
     }
-    new = old | {"seating_strain": 2 * others_reached}
+    new = old | {"seating_strain": 1.25 * others_reached}
+    material, numerics = run_values()
     before: list[Row] = []
     now: list[Row] = []
-    compress(specimen(rough), protocol(**old), before.append)
-    compress(specimen(rough), protocol(**new), now.append)
+    compress(build(lattice(), material, numerics), protocol(**old), before.append)
+    compress(build(lattice(), material, numerics), protocol(**new), now.append)
     assert before[-1][2] > others_reached
     assert now[: len(before)] == before
     assert now[-1][2] <= new["stop_strain"]

@@ -26,13 +26,20 @@ same packing, replicate 2's:
 | -0.3/s | 1,868 Pa | 6.0e-5 | too early |
 | -1/s | 7.13 MPa | 5.3e-3 | after its real peak |
 
-- **The cause is the seating.** In this packing one sphere stands out at
-  each end: the platens would reach a second one only at a strain of about
-  2.3e-4. In the other two packings, one of the platens reaches a second
-  sphere by 5e-6. A platen that pushes a single sphere sees it rebound: the
-  stress rises, then falls below half its largest value, and the rule takes
-  that for the specimen's peak.
-- **It isn't a numerical artefact.** At the three slower rates the rebound
+- **The specimen rocks before it's seated.** In this packing one sphere
+  stands out at each end: the platens would reach a second one only at a
+  strain of about 2.3e-4. In the other two packings, one of the platens
+  reaches a second sphere by 5e-6. The two spheres sit on opposite sides of
+  the axis, about 35 mm apart, so the platens push off-centre and turn the
+  specimen, which then swings away from them. The stress rises, then
+  falls below half its largest value, and the rule takes that for the
+  specimen's peak. Replaying the base run showed it: at the bump's peak, the
+  specimen turning as one body holds 99% of the kinetic energy, and the two
+  spheres 0.2%.
+- **A regular lattice does the same.** With a sphere standing out at
+  opposite edges of its ends, the stress falls to zero before the platens
+  reach the others. With the two spheres facing each other, it never falls.
+- **It isn't a numerical artefact.** At the three slower rates the bump
   peaks at the same time, 2.0e-4 s, with a stress proportional to the rate,
   and halving the time step doesn't change it. At -1/s the platens gained
   other spheres before the stress could halve.
@@ -72,7 +79,7 @@ and 0010), and ARCH-11's rules now apply to both.
    the strain at which replicate 2's platens would each have reached six
    spheres (6.6e-4), and less than half the strain at the pilot's peaks
    (4.8e-3 to 5.3e-3). By then the stress was 1.8 to 2.9 MPa in the pilot,
-   over 900 times the largest rebound.
+   over 900 times the largest bump.
 
 Setting it too far out loses little: if a specimen breaks before
 `seating_strain`, its peak is already recorded, and the test ends at the
@@ -84,12 +91,12 @@ first row past it. Setting it too close brings the fault back.
   code, only a tiny `stop_after_peak`, but at -0.02 it takes about 3.6 times
   the steps. This is the fallback if `seating_strain` proves unreliable.
 - **A smallest stress instead of a strain:** it would have to sit above the
-  rebound, which grows with the strain rate, and below the strength of every
+  bump, which grows with the strain rate, and below the strength of every
   material the protocol loads. A strain is the same kind of setting as
   `stop_strain`.
 - **A lower `stop_after_peak`:** the stress was still falling when the runs
-  stopped, so a lower fraction may only delay the fault, and it lengthens
-  every test.
+  stopped, and it can fall to zero, as in the lattice, so a lower fraction
+  would only delay the fault. It also lengthens every test.
 - **Several rows in a row below the fraction:** the number needed depends on
   the time step and on `record_every`, so changing either could bring the
   fault back.
@@ -117,11 +124,12 @@ first row past it. Setting it too close brings the fault back.
 - Both `uniaxial-compression.toml` files, the catalog's and the tests'
   example, gain the setting in the same commit (ARCH-11). The example run
   directory stays without it, as a version 1 file that must keep reading.
-- Tests to add: a simulation test where a platen first meets a lone sphere,
-  which fails under the old rule (QUAL-2); one where the stress has already
+- Tests to add: a simulation test of the lattice that rocks, which the old
+  rule ends too early (QUAL-2); one of the rule where the stress has already
   fallen when the strain reaches `seating_strain`; and unit tests of the
   setting's bounds, of `forge check`'s refusal, and of reading files that
-  lack it.
+  lack it. The lattice is the same on both architectures; a grown packing
+  isn't, and may not rock on both.
 - A specimen rougher than the pilot's needs a larger `seating_strain`.
   Decision 0011 saw platens still on a single sphere at 2.5e-3 in a 20 mm
   cube, so small specimens can't reuse -2e-3 unchecked.
