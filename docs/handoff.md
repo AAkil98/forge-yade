@@ -3,159 +3,148 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Closed:** 2026-12-21, by Claude, at the lead's request after #40
+- **Closed:** 2026-12-22, by Claude, at the lead's suggestion after #49
   merged
-- **main:** 8c68081 (#40, analysis and `forge results`). This handoff's own
-  pull request merges on top of it · **spec:** spec-v1 (ed0c732), amended
-  since by decisions 0003 to 0006, 0008, 0010 and 0012 to 0015. Decision
-  0007 amends the host contract; 0008, 0009, 0011 and 0012 amend the
-  run-directory contract; 0010 adds the data store contract, which 0013
-  amends
+- **main:** 9c30431 (#49, `forge compare`). This handoff's own pull request
+  merges on top of it · **spec:** spec-v1 (ed0c732), amended since by
+  decisions 0003 to 0006, 0008, 0010, 0012 to 0015 and 0021. The host
+  contract is amended by 0007 and 0018 to 0021; the run-directory contract by
+  0008, 0009, 0011, 0012 and 0016; the data store contract (0010) by 0013
 - **Milestone:** M1, building. Done since the last handoff:
-  - the M1 material, `aac-500-cpm`, and its pilot study, `m1-pilot`
-    (#35);
-  - decision 0013: the results format, one folder per results ID (#36);
-  - decision 0014: the run fingerprint counts only the schemas the
-    simulation code imports (#37);
-  - exhibit provenance and `paper.toml` (#38);
-  - decision 0015: the import rules, checked by import-linter, and the
-    arrows `analysis → provenance` and `cli → provenance` (#39);
-  - metrics, results and `forge results` (#40).
-
-  M1 can now run a study and compute its results. What's missing is the
-  pilot's runs, then exhibits, the paper, `forge compare` and the
-  regression reference.
+  - the pilot, twice: it exposed a stopping rule that fired before the
+    specimen was seated (#42, decision 0016). The rerun settled the rate and
+    kept the material (#43, decision 0017);
+  - exhibits (#44), `forge paper build`, M1's study and the demo paper's
+    sources (#45, decision 0018), and the full tier compiling papers (#46,
+    decision 0019);
+  - `forge paper check` (#47, decision 0020);
+  - the demo paper's exhibits, built from `main` (#48). With them,
+    `results/1` and `exhibits/1` are no longer drafts;
+  - `forge compare`, `forge plan`'s warning about too few replicates, and
+    REPRO-6 corrected to count replicates (#49, decision 0021).
 - **In flight:** nothing but this handoff
+- **Next: the comparison with amd64 (criterion 4).** The lead agreed to all
+  three points on 2026-12-22; nothing is written yet:
+  1. **300 replicates on each architecture, and both 2% margins stay.**
+  2. **A study of its own,** with M1's settings and seed 20261222, so the ten
+     existing arm64 runs count. The demo study stays at ten replicates, so
+     that rebuilding the paper from a fresh clone stays quick. This is how the
+     lead reads criterion 4's "the same study": the unit's pull request has
+     to say so.
+  3. **The number is fixed, and the test runs once.** If it fails, that is
+     reported and decided openly; no replicates are added until it passes.
+
+  To build: the study config, and a workflow started by hand that runs it on
+  an amd64 runner and uploads the store. After both merge, run each side from
+  a commit on `main`. See "For the comparison" below.
+- **After that,** to finish M1:
+  - rebuild the demo paper's exhibits from `main`, in a pull request of their
+    own. They've been stale since #49, as agreed: `forge paper check demo`
+    fails until then, so criterion 2 waits for it;
+  - criterion 1 for real: a fresh clone, `forge run` and `forge paper build`;
+  - the regression reference, with the R2 check moved onto its run;
+  - criterion 5's measurements, written into the spec. Known so far: about
+    0.1 MB a run; arm64 runners are available; a CI job takes 4 to 5.5
+    minutes. Still to do: resuming from a checkpoint, and the benchmark;
+  - smaller items:
+    - `forge check` doesn't notice a key metric that doesn't exist. `forge
+      plan` only warns, and `forge compare` fails;
+    - each push to a pull request runs CI twice, for `push` and for
+      `pull_request`;
+    - QUAL-9's references, QUAL-11's uncited tests, the Podman check, Ctrl-C
+      through `./forge run` in a real terminal;
+    - in run-directory.md §3, the broken claim's name and its `taken-over`
+      file, as #33 built them.
+- **Then:** the long brainstorming session for the three specs (the studies,
+  a graphical interface, machine learning), which the lead put after M1.
 - **Waiting on the lead:**
-  - where the data stores and `~/code/drafts/` are backed up. The lead
-    expects a git repo for reports and drafts. Backups become pressing
-    tomorrow, when the pilot fills the Mac's store;
-  - after the pilot: the rate tolerance, that is, how close the fastest
-    rate's metrics must be to the next slower rate's for the study to adopt
-    it;
-  - whether the modulus fit needs more than two rows in its band. A floor
-    would act as a tolerance, so Claude left it at what a line needs (#40);
-  - copying this session's five lessons (below) and the previous session's
-    five to the knowledge base;
+  - **a backup of `~/data/forge-yade`.** It's now pressing: it holds the only
+    copy of the runs behind the committed exhibits (7.3 MB). `~/code/drafts/`
+    has none either;
+  - the size of §6.2's density sweep, when M2 is planned: 42 runs are too few
+    for a 2% margin at 3% scatter;
+  - the text and the author of `papers/demo/manuscript.tex`. Claude drafted
+    the text, and "The forge-yade authors" is a placeholder;
+  - the lessons for the knowledge base, below;
   - still open from earlier sessions:
+    - whether the modulus fit needs more than two rows in its band;
     - how a study's override of a material value is credited;
     - whether to exempt `forge check` from needing a data store;
-    - removing the amd64 environment image from the Mac (3.06 GB);
-    - whether `CLAUDE.md`'s closing step 2 should say that the handoff
-      names only `main`'s commits, tags and pull-request numbers;
-    - around 2027-01-17, one more dry-run report of the image pruning, then
-      a one-line PR so the weekly run deletes
-- **Next**, in the order I'd take them:
-  1. **The pilot, on 2026-12-22** (the lead's choice: not the night of the
-     21st). `./forge run m1-pilot` on the Mac: 18 runs from 3 packings,
-     estimated at about 3 core-hours in all; then `./forge results
-     m1-pilot`. It answers whether CPM's values overshoot f_c, whether the
-     seating stays below the modulus band's 15 %, the scatter between
-     replicates, and the cost per run.
-  2. Then, finishing M1:
-     - exhibits and the demo paper, with the TeX image;
-     - `forge paper check`;
-     - `forge compare` and the amd64 run;
-     - the regression reference, with the R2 check moved onto its run;
-     - criterion 5's measurements.
+    - whether `CLAUDE.md`'s closing step 2 should say that the handoff names
+      only `main`'s commits, tags and pull-request numbers;
+    - around 2027-01-17, one more dry-run report of the image pruning, then a
+      one-line PR so the weekly run deletes.
 
-     And the smaller items:
-     - QUAL-9's references;
-     - QUAL-11's uncited tests;
-     - the Podman check;
-     - Ctrl-C through `./forge run` in a real terminal;
-     - in run-directory.md §3, the broken claim's name (its last heartbeat)
-       and its `taken-over` file, as #33 built them.
-  3. **After M1: a long brainstorming session** (the lead's decision, see
-     below).
+## For the comparison
+
+- **What the trial on GitHub's runners measured** (2026-12-22, ten replicates,
+  from a throwaway branch, since deleted):
+
+  | | Mac | arm64 runner | amd64 runner |
+  |---|---|---|---|
+  | Time per run, and per packing | 248 s, 27 s (six at a time) | 290 s, 44 s (four) | 287 s, 39 s (four) |
+  | Outputs against the Mac's | | identical, 10 of 10 | all different |
+  | Peak stress | 7.15 MPa, 4.7% | same | 7.04 MPa, 4.1% |
+  | Modulus | 1.869 GPa, 6.7% | same | 1.875 GPa, 8.8% |
+
+- **How sure 300 is:** the modulus needs about 260 replicates at the pooled
+  scatter (7.8%), but ten and ten leave that between 150 and 570. If the two
+  agree, 300 pass about 86% of the time, and only about 36% if the scatter is
+  at its upper end. The lead was given the range and the 86%, not the 36%.
+- **Time:** about 3.7 h on the Mac for the 290 replicates still to run, and
+  about 7 h on an amd64 runner. A job there stops at 6 h, so it takes two in
+  a row: stop `forge run` before the limit with `timeout`, which it handles as
+  an interruption, pass the store on as an artifact, and run the same command
+  again, which launches only what's missing.
+- **The trial's amd64 runs aren't to be reused:** their records name a commit
+  that no branch holds. The ten differences were seen before the number was
+  fixed: the report has to say so.
+- **Compute the amd64 results at the same commit as the Mac's code,** so both
+  sides use the same analysis. `forge compare` says when they don't.
 
 ## Since the last handoff (what git doesn't show)
 
-- **The project's direction, decided by the lead on 2026-12-21:**
-  - **Finishing M1 comes first.** After it, the lead wants a clean, long
-    session to brainstorm the enlarged scope and prepare three specs:
-    - **the studies specification**, starting with cellular concrete;
-    - **a graphical interface.** The lead requires one, for personal
-      reasons. It overturns non-goal NG2, so it needs a decision record;
-    - **machine learning**, so that the data DEM runs generate isn't
-      wasted, for example surrogate models that speed up calibration.
-  - **No lab data.** The lead has no access to lab data or CT scans:
-    targets will always come from public sources (literature, journals).
-    This answers §7.8's question 2 and settles RISK-3 for now; the spec is
-    updated at M1's end (ROAD-1).
-  - Claude's reading, given to the lead: the foundations are strong where
-    they're built (run IDs, provenance, fingerprints, pinned environment,
-    CI on both architectures, versioned formats, enforced import rules),
-    but unproven until M1's pass criteria pass: a real study through to a
-    paper, and results that agree across architectures.
-  - Claude's suggestions, not yet decided:
-    - the interface is a front end over the same package functions and
-      config files, and results never depend on it, as with notebooks
-      (ARCH-6). Desktop or browser, and before or after the first paper,
-      are open; a browser interface would change the host contract;
-    - machine learning likely after M4, with its libraries in the
-      environment by decision record, and deterministic training.
-  - The lead finds the research report and notes in `~/code/drafts/`
-    valuable for drafting the studies spec. Claude suggested drafting it
-    there, as the main spec was, alongside a short questionnaire for the
-    lead.
-- **Approved in conversation:**
-  - the AAC-500 material values and targets, as proposed (#35);
-  - the results format: two PRs (#36, #38), results that never change,
-    and compressive metrics as positive magnitudes (decision 0013);
-  - the fingerprint fix before #38 (decision 0014);
-  - the modulus: a least-squares slope between 15 % and a third of the
-    peak; the two new arrows rather than moving `machine()` (decision
-    0015); two PRs (#39, #40);
-  - deleting every remote branch but `main` (11, each the head of a merged
-    PR), and the two local leftovers;
-  - `main`'s ruleset (id 30159530): pull requests only, squash only, both
-    CI checks, the branch up to date, linear history, no force push or
-    deletion, no bypass. And the repo settings: squash merges only,
-    merged branches deleted automatically, the PR title as the squash
-    commit's title.
-- **Checked in the pinned environment on 2026-12-21:**
-  - **CPM in YADE 2026.1.0 is the reduced model:** contacts never damage
-    in compression. In tension a contact peaks at `young ×
-    epsCrackOnset`, whatever `sigmaT`, which is the initial cohesion in
-    shear (probe: the same peak at `sigmaT` 1e5 and 1e7 Pa).
-  - `Law2_ScGeom_CpmPhys_Cpm.epsSoft = -3e-3` capped compression flat at
-    −3.0043 MPa, about `young × epsSoft`, although `relKnSoft` was 0.3.
-    It's off by default; turning it on needs a decision record, and it's
-    the first remedy if the pilot overshoots f_c.
-  - `cohesiveThresholdIter` defaults to 10; `dmgTau` and `plTau` to −1
-    (inactive).
-- **Surprises:**
-  - The research's hard read: with the approved values, a ratio seen in
-    decision 0011's spike predicts f_c of about 8 MPa, twice the
-    3.94 MPa target. The pilot will tell.
-  - Writing ARCH-9's check found that it had never existed, and that
-    `cli.py` already imported `provenance` (decision 0015).
-- **Errata left as they are (QUAL-10):** decision 0011's context calls its
-  0.3 MPa a "tensile strength"; in CPM it was `sigmaT`, the cohesion in
-  shear.
+- **Approved in conversation:** GitHub's runners for amd64, and each unit's
+  plan before it was built. The time step factor (0.3) and damping (0.4) were
+  never confirmed in words, only by merging #43.
+- **The study ran twice before #48,** in two data stores: packings, runs and
+  exhibits were identical to the byte.
+- **Three replicates understate the scatter.** The pilot gave 2.0% and 4.2%;
+  ten gave 4.7% and 6.7%. Decision 0017's estimate of about 80 runs came from
+  the pilot, and was too low.
+- **One of M1's ten replicates has a much longer seating stage** than the
+  others, and probably the lowest modulus (1.70 GPa). Not looked into.
+- **Errata left as they are:** #44's description says that the Mac's TeX image
+  isn't the pinned one. It is: `4817e449…` is the multi-architecture index
+  that contains the pinned arm64 image. Decision 0011's 0.3 MPa "tensile
+  strength" is `sigmaT`, the cohesion in shear.
 - **Honest gaps:**
-  - no metric has been computed from a real curve yet;
-  - `main`'s ruleset hasn't been tested by a direct push, which it forbids;
-    this handoff's PR is its first real use;
-  - a results write interrupted mid-way leaves a hidden folder in
-    `results/<study>/` until cleaned (DATA-4);
-  - results are per environment, since run IDs include it: that answers
-    part of §7.8's question 4, but the spec isn't edited;
-  - still from before: Ctrl-C through `./forge run` with Docker's `-it`;
-    SLURM and NFS wait for M3; the R2 check runs a made-up study.
-- **For the tests:** `tests/unit/stores.py` makes complete runs with
-  made-up curves (`complete_run`, `series`); the analysis and CLI tests
-  share it.
+  - the comparison has never passed on real data: ten replicates are too few;
+  - the curve after the peak still depends on rate and damping, and the
+    material is 1.8 times too strong (decision 0017). Both are M2's;
+  - CPM's contacts never damage in compression in the pinned YADE. `epsSoft`,
+    off by default, is the first remedy, by decision record;
+  - `main`'s ruleset hasn't been tested by a direct push.
+- **Traps:**
+  - **run long studies from a clean clone,** not from the checkout being
+    edited: a run records uncommitted changes. Its `forge.local.env` points to
+    the real store;
+  - any edit to `analysis/`, `exhibits/` or `schemas/results.py`, even to a
+    comment, makes the exhibits stale. An edit to a schema that `sim/` imports
+    can make runs stale: check with `forge plan` before committing;
+  - results computed from uncommitted code keep the same ID, and would block
+    a paper. `forge paper build` refuses to start, and names the way out;
+  - after switching branches, a folder holding only `__pycache__` can fail
+    `tests/unit/test_imports.py` (its `existing()` says why).
 - **Leftovers:**
-  - on the Mac: the pinned images, the amd64 environment image, a TeX Live
-    image (9.3 GB), Podman's VM, never started; the data store
-    `~/data/forge-yade`, still empty;
-  - outside the repo: the research report `~/code/drafts/reports/CPM
-    values for cellular concrete.md` and its four notes in
-    `~/code/drafts/research_notes/`, not in git. The PDFs and probe
-    scripts in the scratchpad are gone at the next reboot;
-  - on GitHub: nothing but `main`.
+  - on the Mac: the arm64 images; the pinned amd64 environment image is gone,
+    which settles that open item. The TeX image is listed under two digests;
+  - the store holds 46 runs, 18 of them from the pilot's first attempt, before
+    decision 0016;
+  - the scratchpad's clones and the trial's stores are gone at the next
+    reboot. Nothing depends on them;
+  - the M1 status report `~/code/drafts/forge-yade-state-of-M1-latest.md`
+    predates this session.
 - **Still true from before:**
   - run `git config core.hooksPath tools/hooks` on each new clone;
   - only `-j1` runs repeat bit for bit;
@@ -163,17 +152,10 @@ history is the session log.
   - use `iterPeriod`, not `realPeriod`;
   - a NaN in CPM's contact law aborts YADE; the launcher records it as
     `non-finite`;
-  - spheres reach past the recipe's box by 0.05 mm in a 50 mm cube and up
-    to 0.4 mm in a 20 mm one, so small specimens have a long seating stage;
-  - amd64 and arm64 diverge on 20 mm cubes; criterion 4 is M1's main risk;
-  - timings at `-j1` on arm64:
-
-    | Specimen | Packing | Compression |
-    |---|---|---|
-    | 30 mm cube, 227 spheres | 4 s | |
-    | 40 mm cube, 538 spheres | 10 s | to just past the peak at a strain rate of -1/s: 10 s |
-    | 50 mm cube, 1051 spheres | 20 s | to half the peak: 13 s |
-
+  - a results write interrupted mid-way leaves a hidden folder in
+    `results/<study>/` until cleaned (DATA-4);
+  - no lab data: targets come from public sources (the lead, 2026-12-21).
+    The spec's §7.8 and RISK-3 are updated at M1's end (ROAD-1);
   - probes of YADE:
     - run `docker run --rm --network none` on the environment image by
       digest, with the repo mounted read-only at `/forge/repo` and the
@@ -190,32 +172,28 @@ history is the session log.
     0011 as not changing results;
   - the knowledge base's master copy of `check_spec.py` is behind the
     repo's (the lead's call);
-  - the M1 status report the lead edits by hand is
-    `~/code/drafts/forge-yade-state-of-M1.md`; refreshed reports go beside
-    it as `-latest.md`.
+  - the research report `~/code/drafts/reports/CPM values for cellular
+    concrete.md` and its notes in `~/code/drafts/research_notes/` feed the
+    studies spec.
 
 ## Lessons for the knowledge base (decision 0004)
 
-Proposed to the lead, not yet copied. Each is written in the repo where it
-applies:
+Proposed to the lead, not yet copied. The five of 2026-12-20 (#34) and the
+five of 2026-12-21 (#41) are in this file's history. New ones:
 
-1. YADE: CPM in 2026.1.0 is the reduced model. Contacts never damage in
-   compression, `sigmaT` is the cohesion in shear, a contact's tensile
-   peak is `young × epsCrackOnset`, `epsSoft` caps compression flat, and
-   contacts made after `cohesiveThresholdIter` (10) aren't cohesive
-   (`catalog/materials/aac-500-cpm.toml`, `schemas/catalog.py`). It
-   belongs beside `performance/debugging-yade-packings-and-cpm.md`.
-2. Any project: fingerprint the code that produces results over the files
-   it imports, found by reading import statements with `ast`, so adding
-   an unrelated module changes no ID (decision 0014,
-   `provenance/fingerprint.py`).
-3. Any project: test that the import-linter contracts say exactly what
-   the spec's dependency diagram says, and that a copy of the package with
-   a planted break of each kind fails them (decision 0015,
-   `tests/unit/test_imports.py`).
-4. Any project: when the agent works through the lead's credentials,
-   protect `main` with a ruleset that has no bypass; otherwise only the
-   agent's instructions keep it off `main` (`CLAUDE.md`, Git).
-5. Any project: squash merges make `git branch -d` refuse merged branches.
-   Compare the branch's tip with its merged pull request's head before
-   `git branch -D` (`CLAUDE.md`, Git).
+1. **A correction:** `recipes/reproducibility-equivalence-test.md` treats a
+   study's variations as independent. When replicate *k* shares its seeds
+   across variations, that makes the interval too narrow. Average each
+   replicate over the variations first (decision 0021,
+   `analysis/agreement.py`).
+2. Any stochastic simulation: on another architecture, the same seeds gave
+   unrelated results, so pairing replicates by seed gains nothing. The same
+   image digest on another arm64 machine repeated bit for bit (decision
+   0021).
+3. Any study: don't size a comparison from three replicates. Ten gave about
+   twice the scatter here.
+4. Python projects: tools and tests that list components by folder count one
+   that holds only `__pycache__`, left by switching branches
+   (`tests/unit/test_imports.py`).
+5. Matplotlib only warns when a font lacks a character, and leaves it out:
+   "s⁻¹" became "s ¹". Turn the warning into an error (`exhibits/`).
