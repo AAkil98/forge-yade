@@ -127,6 +127,21 @@ pinned() {
   [ "${#hex}" -eq 64 ] || die "$lock: bad digest for the $1 image for $arch: $digest"
 }
 
+# The paper whose manuscript is compiled once its exhibits are built (host.md
+# §3, decision 0018). The command itself refuses a bad name or other arguments.
+paper=
+if [ "$command_name" = paper ] && [ "${2-}" = build ] && [ "$#" -eq 3 ]; then
+  case $3 in
+    *[!abcdefghijklmnopqrstuvwxyz0123456789-]* | -* | '') ;;
+    *) paper=$3 ;;
+  esac
+fi
+
+if [ -n "$paper" ]; then
+  pinned tex
+  tex=$ref
+fi
+
 pinned environment
 environment_id=$digest
 
@@ -164,20 +179,37 @@ if [ "$with_store" = yes ]; then
   fi
 fi
 
-case $runtime in
-  docker) set -- --user "$(id -u):$(id -g)" "$@" ;;
-  podman) set -- --userns=keep-id "$@" ;;
-esac
+# Replaces this shell with a container that works in host folder $1, seen as
+# $2 (host.md §4). The other arguments are more options, the image and the
+# command.
+launch() {
+  folder=$1
+  seen_as=$2
+  shift 2
+  case $runtime in
+    docker) set -- --user "$(id -u):$(id -g)" "$@" ;;
+    podman) set -- --userns=keep-id "$@" ;;
+  esac
+  if [ -t 0 ] && [ -t 1 ]; then
+    set -- -it "$@"
+  fi
+  exec "$runtime" run --rm --network none \
+    --mount "type=bind,source=$folder,target=$seen_as" -w "$seen_as" \
+    --tmpfs /tmp:exec -e HOME=/tmp -e TMPDIR=/tmp \
+    -e FORGE_ENVIRONMENT_ID="$environment_id" -e FORGE_ARCH="$arch" \
+    -e LANG=C.UTF-8 -e TZ=UTC \
+    -e OMP_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 \
+    -e TERM \
+    "$@"
+}
 
-if [ -t 0 ] && [ -t 1 ]; then
-  set -- -it "$@"
-fi
+[ -n "$paper" ] || launch "$repo" /forge/repo "$@"
 
-exec "$runtime" run --rm --network none \
-  --mount "type=bind,source=$repo,target=/forge/repo" -w /forge/repo \
-  --tmpfs /tmp:exec -e HOME=/tmp -e TMPDIR=/tmp \
-  -e FORGE_ENVIRONMENT_ID="$environment_id" -e FORGE_ARCH="$arch" \
-  -e LANG=C.UTF-8 -e TZ=UTC \
-  -e OMP_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 \
-  -e TERM \
-  "$@"
+# A paper's exhibits, then its manuscript, in the TeX container, which sees
+# only the paper's folder.
+(launch "$repo" /forge/repo "$@") || exit "$?"
+(launch "$repo/papers/$paper" /forge/paper "$tex" \
+  latexmk -norc -pdf -interaction=nonstopmode -halt-on-error -silent \
+  -outdir=build manuscript.tex) ||
+  die "$paper's manuscript wasn't compiled; if LaTeX started, papers/$paper/build/manuscript.log says why"
+echo "forge: papers/$paper/build/manuscript.pdf"

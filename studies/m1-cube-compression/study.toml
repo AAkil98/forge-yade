@@ -1,0 +1,25 @@
+# M1's study: one compression test, end to end (§12.1). It keeps the settings
+# that M1's pilot settled (decision 0017), with a seed of its own, so its
+# packings aren't those the settings were chosen on. Ten replicates measure
+# the scatter that says how many runs the comparison with amd64 needs
+# (REPRO-6); more can be added without running these again.
+[study]
+question = "What peak stress and elastic modulus does a 50 mm cube of AAC 500 reach in uniaxial compression, with CPM values from the literature?"
+seed = 20261222
+replicates = 10
+key_metrics = ["peak_stress", "elastic_modulus"]   # margins: 2% by default (REPRO-6)
+
+[study.computing]
+core_time = 1_800.0             # s: the pilot's base took about 145 s a run, six at a time
+memory_per_run = 500_000_000    # B
+disk = 20_000_000               # B: about 0.1 MB a run in the pilot, and the packings
+
+[base]
+specimen = "aac-500-cube-50mm"
+protocol = "uniaxial-compression"
+
+[base.numerics]
+time_step_factor = 0.3    # 1: Šmilauer (2010) for CPM at an interaction radius of 1.5
+damping = 0.4             # 1: as in YADE's examples/concrete/uniax.py
+
+[[variations]]            # the base alone

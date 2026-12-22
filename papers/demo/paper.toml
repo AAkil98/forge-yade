@@ -1,0 +1,7 @@
+# The demo paper, which later papers start from (§12.1).
+journal = "elsevier"
+studies = ["m1-cube-compression"]
+
+[[allowed_numbers]]
+text = '\qty{50}{\milli\metre}'
+reason = "the specimen's size, which the study sets, not a result"

@@ -4,6 +4,9 @@
 [tool.ruff]
 target-version = "py314"
 line-length = 88
+# Each paper's exhibits.py is a script that forge runs by its path, so a
+# paper's folder is no package (PAPER-6).
+namespace-packages = ["papers"]
 # The spec checker runs on the host's Python, not in the image (CLAUDE.md).
 # prune_images.py runs on the CI runner's Python 3.12.
 per-file-target-version = { "tools/check_spec.py" = "py39", "tools/prune_images.py" = "py312" }

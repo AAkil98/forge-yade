@@ -24,14 +24,17 @@ from forge_yade.config.study import load_study
 from forge_yade.orchestration.claims import Heartbeat
 from forge_yade.orchestration.launch import Launcher
 from forge_yade.orchestration.plan import make_plan
+from forge_yade.schemas.paper import read as read_exhibits
 from forge_yade.schemas.run_directory import Machine, PackingInputs, RunInputs
 from forge_yade.store.layout import init_store
 from tests.unit import stand_in_yade
 from tests.unit.repos import commit, commit_all, git, make_repo
-from tests.unit.stores import complete_run, series
+from tests.unit.stores import complete_packing, complete_run, series
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from forge_yade.orchestration.plan import Plan
 
 # The Commands interface's exit code for a usage error (§5.5).
 USAGE_ERROR = 2
@@ -108,6 +111,9 @@ def repo(tmp_path: Path) -> Path:
         ["run", "rate-check", "--json"],
         ["results"],
         ["results", "rate-check", "--json"],
+        ["paper"],
+        ["paper", "build"],
+        ["paper", "build", "../demo"],
     ],
     ids=[
         "no command",
@@ -127,6 +133,9 @@ def repo(tmp_path: Path) -> Path:
         "unknown run option",
         "no results to compute",
         "unknown results option",
+        "no paper action",
+        "no paper to build",
+        "not a paper's name",
     ],
 )
 def test_a_usage_error_exits_with_2(argv: list[str]) -> None:
@@ -541,11 +550,15 @@ def test_sigint_or_sigterm_stops_the_launcher_until_forge_run_ends(
 # Tests of forge results, for DATA-7 and decision 0013.
 
 
+def rate_check(store: Path, environment: str | None = None) -> Plan:
+    """Return the example rate check's plan, in this environment or another."""
+    environment = environment or os.environ["FORGE_ENVIRONMENT_ID"]
+    return make_plan(load_study(EXAMPLES, "rate-check"), store, environment)
+
+
 def completed(store: Path, count: int) -> None:
     """Complete the example rate check's first `count` runs, with made-up curves."""
-    environment = os.environ["FORGE_ENVIRONMENT_ID"]
-    runs = make_plan(load_study(EXAMPLES, "rate-check"), store, environment).runs
-    for index, run in enumerate(runs[:count]):
+    for index, run in enumerate(rate_check(store).runs[:count]):
         complete_run(store, run.inputs, series(4e6 + 1e5 * index, 2e9))
 
 
@@ -609,3 +622,144 @@ def test_forge_results_refuses_to_run_in_the_dev_image(
     """Results record the environment they were computed in."""
     assert cli.main(["results", "rate-check"]) == 1
     assert "results runs in the environment image" in capsys.readouterr().err
+
+
+# Tests of forge paper build, for PAPER-7. The paper is the example one, with
+# the example rate check; the script compiles its manuscript
+# (tests/script/test_forge.py).
+
+PAPER = """
+def build(exhibits):
+    exhibits.value(
+        "peakStress", "rate-check", "protocol.strain_rate=-0.05", "peak_stress", "MPa"
+    )
+"""
+
+
+@pytest.fixture
+def paper(examples: Path, store: Path) -> Path:
+    """Return the example paper's folder, in a committed repo, with a store."""
+    folder = examples / "papers" / "demo"
+    (folder / "exhibits.py").write_text(PAPER)
+    config = folder / "paper.toml"
+    config.write_text(config.read_text().replace("example-journal", "elsevier"))
+    git(examples, "init", "-q")
+    commit_all(examples)
+    init_store(store, cli.STORE_SHOWN)
+    return folder
+
+
+@pytest.mark.req("PAPER-7", "DATA-7")
+@pytest.mark.usefixtures("environment")
+def test_forge_paper_build_rebuilds_every_exhibit(
+    paper: Path, store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """From the complete runs alone: the results they need are computed."""
+    completed(store, RATE_RUNS)
+    assert not any((store / "results").iterdir())
+    assert cli.main(["paper", "build", "demo"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "forge: papers/demo/exhibits: peakStress (value)"
+    ]
+    [results] = (store / "results" / "rate-check").iterdir()
+    [exhibit] = read_exhibits(paper / "exhibits" / "provenance.json").exhibits
+    assert set(exhibit.read.results) == {results.name}
+    # Building again finds the results there, and changes nothing.
+    assert cli.main(["paper", "build", "demo"]) == 0
+    assert list((store / "results" / "rate-check").iterdir()) == [results]
+
+
+def elsewhere(store: Path) -> None:
+    """Complete the last run in another environment, and the others in this one."""
+    completed(store, RATE_RUNS - 1)
+    run = rate_check(store, "sha256:" + "3" * 64).runs[-1]
+    complete_run(store, run.inputs, series(4e6, 2e9))
+
+
+@pytest.mark.req("PAPER-7", "EXP-7")
+@pytest.mark.usefixtures("environment")
+@pytest.mark.parametrize(
+    ("fill", "problem"),
+    [
+        (
+            lambda store: completed(store, 4),
+            "2 of 6 runs not run yet in this environment: forge run rate-check",
+        ),
+        (
+            elsewhere,
+            "1 of 6 runs not run yet in this environment: forge run rate-check",
+        ),
+    ],
+    ids=["incomplete", "another-environment"],
+)
+def test_forge_paper_build_checks_the_studies_first(
+    paper: Path,
+    store: Path,
+    capsys: pytest.CaptureFixture[str],
+    fill: Callable[[Path], None],
+    problem: str,
+) -> None:
+    """Every run is done, in this environment; if not, nothing is written."""
+    fill(store)
+    assert cli.main(["paper", "build", "demo"]) == 1
+    assert capsys.readouterr().err.splitlines() == [
+        f"forge: demo: rate-check: {problem} comes first"
+    ]
+    assert not any((store / "results").iterdir())
+    assert not (paper / "exhibits").exists()
+
+
+@pytest.mark.req("PAPER-7", "EXP-7")
+@pytest.mark.usefixtures("environment", "paper")
+def test_forge_paper_build_refuses_stale_runs(
+    store: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Those that older simulation code ran."""
+    with monkeypatch.context() as older:
+        fingerprint = "forge_yade.orchestration.plan.run_fingerprint"
+        older.setattr(fingerprint, lambda *_: "0" * 64)
+        for packing in rate_check(store).packings:
+            complete_packing(store, packing.inputs)
+        completed(store, RATE_RUNS)
+    assert cli.main(["paper", "build", "demo"]) == 1
+    assert capsys.readouterr().err.splitlines() == [
+        (
+            "forge: demo: rate-check: 6 of 6 runs stale:"
+            " forge run rate-check --rerun-stale comes first"
+        )
+    ]
+
+
+@pytest.mark.req("PAPER-7", "REPRO-9")
+@pytest.mark.usefixtures("environment")
+def test_forge_paper_build_needs_committed_code(
+    paper: Path, store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Checked before results are computed, which would keep the mark for good."""
+    completed(store, RATE_RUNS)
+    (paper / "exhibits.py").write_text(PAPER + "# changed\n")
+    assert cli.main(["paper", "build", "demo"]) == 1
+    assert capsys.readouterr().err.splitlines() == [
+        "forge: demo: the repo has uncommitted changes: commit them first (REPRO-9)"
+    ]
+    assert not any((store / "results").iterdir())
+
+
+@pytest.mark.req("PAPER-6")
+@pytest.mark.usefixtures("environment", "paper")
+def test_forge_paper_build_fails_on_a_paper_that_doesnt_exist(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A name that can be a paper's, but isn't one."""
+    assert cli.main(["paper", "build", "no-such-paper"]) == 1
+    assert "papers/no-such-paper/paper.toml doesn't exist" in capsys.readouterr().err
+
+
+@pytest.mark.req("REPRO-1")
+@pytest.mark.usefixtures("image", "paper")
+def test_forge_paper_build_refuses_to_run_in_the_dev_image(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Exhibits record the environment that built them."""
+    assert cli.main(["paper", "build", "demo"]) == 1
+    assert "paper build runs in the environment image" in capsys.readouterr().err

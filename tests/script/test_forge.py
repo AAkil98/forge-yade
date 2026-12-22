@@ -166,15 +166,21 @@ class Host:
         """Put a stand-in uname on the PATH, which answers this machine."""
         executable(self.bin / "uname", f"#!/bin/sh\necho {machine}\n")
 
-    def runtime(self, name: str, exit_code: int = 0) -> None:
-        """Put a stand-in runtime on the PATH: one file of arguments per call."""
+    def runtime(self, name: str, exit_code: int = 0, *later: int) -> None:
+        """Put a stand-in runtime on the PATH: one file of arguments per call.
+
+        It exits with `exit_code`; if `later` gives more, one for each call.
+        """
+        codes = " ".join(str(code) for code in (exit_code, *later))
         executable(
             self.bin / name,
             "#!/bin/sh\n"
             "i=0\n"
             f'while [ -e "{self.calls}/$i" ]; do i=$((i + 1)); done\n'
             f'printf \'%s\\0\' {name} "$@" > "{self.calls}/$i"\n'
-            f"exit {exit_code}\n",
+            f"set -- {codes}\n"
+            '[ "$#" -eq 1 ] || shift "$i"\n'
+            'exit "$1"\n',
         )
 
     def remove(self, tool: str) -> None:
@@ -650,3 +656,83 @@ def test_the_script_needs_only_posix_tools_and_the_runtime(host: Host) -> None:
     machine = os.uname().machine
     arch = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}[machine]
     assert host.run("plan", "s").container().image == PINS["environment", arch]
+
+
+# Building a paper: PAPER-7 and decision 0018.
+
+
+@pytest.mark.req("PAPER-7", "ENV-9")
+def test_forge_paper_build_compiles_the_manuscript_after_the_exhibits(
+    host: Host,
+) -> None:
+    """In the TeX image, which sees the paper's folder and nothing else."""
+    result = host.run("paper", "build", "demo")
+    assert result.returncode == 0, result.stderr
+    exhibits, manuscript = (container(call) for call in result.calls)
+    assert exhibits.image == PINS["environment", "arm64"]
+    assert set(exhibits.mounts()) == {"/forge/repo", "/forge/store"}
+    assert exhibits.command == [*("sh", "-c", INNER, "forge"), "paper", "build", "demo"]
+    assert manuscript.image == PINS["tex", "arm64"]
+    folder = host.repo.resolve() / "papers" / "demo"
+    assert manuscript.mounts() == {"/forge/paper": str(folder)}
+    assert manuscript.values("-w") == ["/forge/paper"]
+    assert manuscript.values("--network") == ["none"]
+    assert manuscript.values("--user") == [f"{os.getuid()}:{os.getgid()}"]
+    assert set(manuscript.variables()) == set(exhibits.variables()) - {
+        "FORGE_DATA_STORE"
+    }
+    assert manuscript.command == [
+        *("latexmk", "-norc", "-pdf", "-interaction=nonstopmode", "-halt-on-error"),
+        *("-silent", "-outdir=build", "manuscript.tex"),
+    ]
+
+
+@pytest.mark.req("PAPER-7")
+@pytest.mark.parametrize("code", [1, 2, 130])
+def test_exhibits_that_cant_be_built_stop_the_build(host: Host, code: int) -> None:
+    """The manuscript isn't compiled with old exhibits, and the code is passed on."""
+    host.runtime("docker", code)
+    result = host.run("paper", "build", "demo")
+    assert result.returncode == code
+    assert len(result.calls) == 1
+
+
+@pytest.mark.req("PAPER-7")
+def test_a_manuscript_that_doesnt_compile_fails_the_build(host: Host) -> None:
+    """With 1, whatever latexmk's code is, and the log's name."""
+    host.runtime("docker", 0, 12)
+    result = host.run("paper", "build", "demo")
+    assert result.returncode == 1
+    assert len(result.calls) == 2  # noqa: PLR2004 - the exhibits, then TeX
+    assert "forge: demo's manuscript wasn't compiled" in result.stderr
+    assert "papers/demo/build/manuscript.log" in result.stderr
+
+
+@pytest.mark.req("PAPER-7", "ENV-9")
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("paper", "build"),
+        ("paper", "build", "--help"),
+        ("paper", "build", "../store"),
+        ("paper", "build", "Demo"),
+        ("paper", "build", ""),
+        ("paper", "build", "demo", "other"),
+        ("paper", "check", "demo"),
+        ("paper",),
+    ],
+)
+def test_only_a_papers_name_starts_the_tex_container(
+    host: Host, args: tuple[str, ...]
+) -> None:
+    """The command itself answers anything else, so no other folder is mounted."""
+    started = host.run(*args).container()
+    assert started.image == PINS["environment", "arm64"]
+    assert started.command[4:] == list(args)
+
+
+@pytest.mark.req("PAPER-7", "ENV-5")
+def test_a_missing_tex_pin_stops_the_build_before_the_exhibits(host: Host) -> None:
+    """Rather than after them."""
+    host.lock(LOCK.replace(f"tex arm64 {PINS['tex', 'arm64']}\n", ""))
+    host.run("paper", "build", "demo").stopped("pins no tex image for arm64")
