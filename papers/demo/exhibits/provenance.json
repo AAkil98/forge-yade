@@ -1,0 +1,68 @@
+{
+  "format": "exhibits/1",
+  "paper": "demo",
+  "commit": "2cb4db7eb920e19d4167aa2690816237d1da15e7",
+  "fingerprint": "57c19fc2998ef1a0e044de433986d94c3d9bc5bc2381cec092cc249838356a00",
+  "environment": "sha256:09e02f6286b0ef6ea5e90145268b73a23c67ca7ef6481d4d882666c5dfc439ed",
+  "files": {
+    "stress-strain.pdf": "1aa7a738ba4f60be06ee2dee7022dbbdd219f16354b9968d32b6e798a2203c78",
+    "stress-strain.png": "7addbcba2d59edb1c0ce5f22962c9ceaa4acebc5b63648ac08b00e38d6c70871",
+    "values.tex": "eec0214668f1602f8b643878067161962cc878ec131431677ed5ffb411875d8f"
+  },
+  "exhibits": [
+    {
+      "name": "stress-strain",
+      "kind": "figure",
+      "read": {
+        "runs": {
+          "cd4e06d4d1255e0b44c7555a80f59c02b4f35c3085096a6b393e51fcb7bb0530": {
+            "series.csv": "da96a2063fb40a74fda4cc77e8ab1ddeb7f07d09c03d4b4ce1f057a26fdf29ca"
+          },
+          "6f0fb76205d62744114d6cca0fda99ffa6245ec5582ad96ad074589dbc985a17": {
+            "series.csv": "ffd61a996365600137d6f587acdb237b92aa3395034c293a3b1938e192413896"
+          },
+          "0641c531f23bc1af8b0542f184fd360fc98364a2eab1b1841c8d1e668b9ff855": {
+            "series.csv": "3d53ebda38942a6d10e7f2c271b3bd3342dd71c238b9b9cb2ed3ad9cc259b713"
+          },
+          "e69d6bab51c28a9473983ab69a8ec2b33f8ad70ddd38500f3bdb91b2ebb683c4": {
+            "series.csv": "1678b7c88c1867c19fb7356073ea432ff62bb8d902a5bdac7ce759fb70b8354d"
+          },
+          "a57bdace7a3c9b75c5db0fc9975fab2c66068799cf685f66721bee93505884ac": {
+            "series.csv": "147b974f848f90f7fa12d5b80c2fe1df36657c2a6e146804a821cf6a6b5e8acc"
+          },
+          "943f56cf17304cce278adbd0aa6afa5f0a5487824cceaa7d7dd76e0dcd648f61": {
+            "series.csv": "e30b233c8943ce09b8c3183f9099a49e2fb89d77568e16ae09037fb4aa674210"
+          },
+          "ab59b1f10e00454b61ad9a58664033c003a46f68da773e7514110e37d7b83312": {
+            "series.csv": "13c004c758c2984d66a07c37ec5101969206291a0143eccd193f7852ef4cd7e4"
+          },
+          "2df9057ba8d7f68d38cd0c58fbd98e268db9d7eab6bea24985283d008f9ce0bc": {
+            "series.csv": "4da72b08b2e17d962890974c46db133cccadb9286c7e617db00a9f320699d8e8"
+          },
+          "8195b078c7162c2206ff60c885df88617bf66ef9a39e02d5f088cb2a0a7aaa14": {
+            "series.csv": "b05d938af154662aeea58d4ac0671573371eb1e62363caf81e498551777787bf"
+          },
+          "2b7d71446879c95a85ca4e10705118f036290751a9be0464d06d40bd72f73b2c": {
+            "series.csv": "453c4dc56fbb7accf633e2d8bdc8fc7746723b0ebbbf3c9c7a511fea908a13e7"
+          }
+        },
+        "results": {}
+      }
+    },
+    {
+      "name": "peakStress",
+      "kind": "value",
+      "read": {
+        "runs": {},
+        "results": {
+          "e65a1ace712fb7d72f78f2d0ccbbddbf416e1162b695fba23e393099f528497f": {
+            "study": "m1-cube-compression",
+            "files": {
+              "statistics.csv": "bedbd3f7b6159b75bea2dd585522b818ee07c83e4d7b665d86cfcc12cacbfbe5"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
