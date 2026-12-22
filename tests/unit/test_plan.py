@@ -32,6 +32,7 @@ from forge_yade.schemas.run_directory import (
 from forge_yade.schemas.study import StudyConfig
 from forge_yade.store.directories import DirectoryError
 from forge_yade.store.layout import init_store
+from tests.unit.stores import complete_packing
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 V1 = EXAMPLES / "run-directory" / "1"
@@ -102,19 +103,6 @@ def write(path: Path, data: object) -> None:
     """Write data as a JSON file, making its folder."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data), encoding="utf-8")
-
-
-def complete_packing(store: Path, inputs: PackingInputs) -> None:
-    """Leave a packing's directory complete, with made-up arrays."""
-    directory = store / "packings" / inputs.packing_id
-    arrays = b"made-up arrays"
-    record = load("packing/provenance.json")
-    record["packing_id"] = inputs.packing_id
-    record["inputs"] = inputs.model_dump(mode="json")
-    record["outputs"] = {"packing.npz": hashlib.sha256(arrays).hexdigest()}
-    write(directory / "inputs.json", record["inputs"])
-    (directory / "packing.npz").write_bytes(arrays)
-    write(directory / "provenance.json", record)
 
 
 def complete_run(store: Path, inputs: RunInputs) -> None:

@@ -1,0 +1,58 @@
+% The demo paper: one figure and one value, from config files to a PDF.
+% Later papers start from this folder.
+\documentclass[5p,twocolumn,nopreprintline]{elsarticle}
+\usepackage{graphicx}
+\usepackage{siunitx}
+\input{exhibits/values.tex}
+
+\begin{document}
+
+\begin{frontmatter}
+\title{A cube of cellular concrete in uniaxial compression:\\
+  a demonstration of forge-yade}
+\author{The forge-yade authors}
+\begin{abstract}
+This short paper shows what forge-yade produces. A cube of autoclaved aerated
+concrete is compressed in a discrete element simulation, and the figure and
+the value below are built from its runs. The material is not calibrated, so
+neither describes a real concrete.
+\end{abstract}
+\end{frontmatter}
+
+\section{Method}
+
+The specimen is a cube of \qty{50}{\milli\metre}, filled with bonded spheres
+and compressed between two steel platens at a constant strain rate. The bonds
+follow the concrete particle model of YADE~\cite{smilauer2010}. Its parameters
+are derived from published properties of autoclaved aerated concrete of about
+the 500 density class; they were not fitted to any test. The replicates differ
+only in the random packing of their spheres.
+
+\section{Result}
+
+Figure~\ref{fig:stress-strain} shows the stress--strain curve of each
+replicate. The compressive strength is \peakStress{}, given as the mean and
+the standard deviation over $n$ replicates.
+
+\begin{figure}
+  \centering
+  \includegraphics{exhibits/stress-strain.pdf}
+  \caption{Compressive stress against compressive strain, one line per
+    replicate. The strain is measured from the platens' first position, so the
+    flat start of each curve is the platens settling onto the specimen.}
+  \label{fig:stress-strain}
+\end{figure}
+
+\textsuperscript{\textdagger}The material is not calibrated. Its strength
+is well above that of the concrete its parameters were derived from,
+because the bonds of this model do not fail in compression. The value
+demonstrates the method and must not be used as a property of the material.
+
+\begin{thebibliography}{1}
+\bibitem{smilauer2010} V.~\v{S}milauer, Cohesive particle model using the
+  discrete element method on the Yade platform, PhD thesis, Czech Technical
+  University in Prague and Universit\'e Grenoble~I, 2010.
+  \texttt{https://theses.hal.science/tel-00502402}
+\end{thebibliography}
+
+\end{document}

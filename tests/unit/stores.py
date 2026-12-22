@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from forge_yade.schemas.run_directory import RunInputs
+    from forge_yade.schemas.run_directory import PackingInputs, RunInputs
 
 V1 = Path(__file__).resolve().parents[1] / "examples" / "run-directory" / "1"
 
@@ -32,6 +32,22 @@ def complete_run(store: Path, inputs: RunInputs, series: bytes) -> None:
     record["outputs"] = {"series.csv": hashlib.sha256(series).hexdigest()}
     (directory / "inputs.json").write_text(json.dumps(record["inputs"]))
     (directory / "series.csv").write_bytes(series)
+    (directory / "provenance.json").write_text(json.dumps(record))
+
+
+def complete_packing(store: Path, inputs: PackingInputs) -> None:
+    """Leave a packing's directory complete, with made-up arrays."""
+    directory = store / "packings" / inputs.packing_id
+    directory.mkdir(parents=True)
+    arrays = b"made-up arrays"
+    record: dict[str, Any] = json.loads(
+        (V1 / "packing/provenance.json").read_text(encoding="utf-8")
+    )
+    record["packing_id"] = inputs.packing_id
+    record["inputs"] = inputs.model_dump(mode="json")
+    record["outputs"] = {"packing.npz": hashlib.sha256(arrays).hexdigest()}
+    (directory / "inputs.json").write_text(json.dumps(record["inputs"]))
+    (directory / "packing.npz").write_bytes(arrays)
     (directory / "provenance.json").write_text(json.dumps(record))
 
 

@@ -34,6 +34,7 @@ from forge_yade.analysis.metrics import CURVES
 from forge_yade.schemas.paper import Exhibit, Read
 from forge_yade.schemas.results import METRICS, STATISTICS_FILE
 from forge_yade.schemas.run_directory import SERIES_FILE
+from forge_yade.store.directories import RESULTS
 from forge_yade.store.readers import ResultsReader, RunReader
 
 if TYPE_CHECKING:
@@ -220,7 +221,9 @@ class Exhibits:
         if record.code.uncommitted:
             message = (
                 f"{name}: {study}'s results were computed with uncommitted"
-                " changes, so no exhibit may use them (REPRO-9)"
+                " changes, so no exhibit may use them (REPRO-9). To have them"
+                f" computed again, remove {RESULTS}/{study}/{results_id} from the"
+                " data store"
             )
             raise ExhibitError(message)
         return record

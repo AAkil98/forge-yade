@@ -4,7 +4,7 @@
   containers (§5.5)
 - **Requirements:** ARCH-7, ENV-5, ENV-6, ENV-9, ENV-10, DATA-2, REPRO-1,
   QUAL-4, PAPER-9
-- **Amended by:** decision 0007
+- **Amended by:** decisions 0007 and 0018
 - **Version:** none; the script and the code it starts come from the same
   checkout
 
@@ -69,12 +69,21 @@ and gets what §4 gives every container.
 | Command | Container | Extra access |
 |---|---|---|
 | `forge test` | dev | none, and no data store: no `/forge/store` or `/forge/cache` mount, no `FORGE_DATA_STORE` or `FORGE_INDEX_CACHE` (QUAL-4). It needs no `forge.local.env` (decision 0007) |
-| `forge paper build` | environment, then TeX for the manuscript | the TeX container sees only `papers/<paper>/` |
+| `forge paper build` | environment, then TeX for the manuscript | the TeX container sees only `papers/<paper>/`, at `/forge/paper` (decision 0018) |
 | `forge pull`, `forge push` | environment | network; SSH agent; `~/.ssh` read-only (DATA-13) |
 | `forge import` | environment | network (ARCH-8) |
 | `forge release` | environment | network; the token, mounted read-only at `/run/secrets/zenodo_token` (PAPER-9) |
 | `forge submit` | environment writes the job scripts; then `sbatch` runs on the host | none in the container (ENV-10) |
 | any command with `--from-archive <path>` | environment, with images loaded from the archive | the archive instead of the data store, read-only (PAPER-11) |
+
+**The manuscript (decision 0018).** `forge paper build <paper>`, with exactly
+that one argument, starts a second container once the first has succeeded.
+It gets what §4 gives every container, except that `papers/<paper>/`,
+mounted at `/forge/paper`, is its only mount and its working directory. Its
+command is `latexmk -norc -pdf -interaction=nonstopmode -halt-on-error
+-silent -outdir=build manuscript.tex`, so the PDF is
+`papers/<paper>/build/manuscript.pdf`. If it fails, the script exits with 1
+and names LaTeX's log.
 
 Host-side steps (§5.5): pulling images (after the runtime's own registry
 login), compiling in the TeX container, `sbatch`, building SIF files, and
@@ -111,7 +120,8 @@ Variables set inside every container:
 
 The script passes the container's exit code through (0 success, 1 failure,
 2 usage error; §5.5). Its own failures (a bad `forge.local.env`, a missing
-digest, a runtime not found) exit with 1 and a message starting `forge:`.
+digest, a runtime not found) exit with 1 and a message starting `forge:`. So
+does a manuscript that doesn't compile (§3).
 
 ## 6. How it's tested
 

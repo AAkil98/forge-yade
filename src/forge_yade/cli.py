@@ -28,13 +28,17 @@ from forge_yade.analysis.results import (
     build_results,
 )
 from forge_yade.config.files import ConfigError
+from forge_yade.config.paper import PAPERS, check_paper_name, load_paper
 from forge_yade.config.study import check_name, load_study
+from forge_yade.exhibits.build import Paper, build_exhibits
+from forge_yade.exhibits.builders import ExhibitError
 from forge_yade.orchestration import launch
 from forge_yade.orchestration.claims import Heartbeat
 from forge_yade.orchestration.launch import Launcher, Options, run_study
 from forge_yade.orchestration.plan import STATES, PlanError, make_plan
-from forge_yade.provenance.records import ProvenanceError, machine
+from forge_yade.provenance.records import ProvenanceError, code, machine
 from forge_yade.schemas.base import FormatError
+from forge_yade.schemas.paper import EXHIBITS
 from forge_yade.store.directories import DirectoryError
 from forge_yade.store.layout import StoreError, init_store, open_store
 
@@ -92,6 +96,9 @@ RESULTS_ERRORS = (
     ProvenanceError,
     ResultsError,
 )
+
+# What `forge paper build` can't do without: a study's results, among others.
+PAPER_ERRORS = (*RESULTS_ERRORS, ExhibitError)
 
 
 class RefusedError(Exception):
@@ -203,6 +210,28 @@ def parser() -> argparse.ArgumentParser:
     )
     results.set_defaults(command=run_results)
 
+    paper = commands.add_parser(
+        "paper",
+        help="build a paper",
+        description="Papers: their exhibits, and the manuscripts that show them.",
+    )
+    actions = paper.add_subparsers(title="actions", metavar="action", required=True)
+    build = actions.add_parser(
+        "build",
+        help="rebuild a paper's exhibits, then its manuscript",
+        description=(
+            "Rebuild every exhibit of a paper from its studies' runs, into"
+            " papers/<paper>/exhibits/; the forge script then compiles the"
+            " manuscript into papers/<paper>/build/ (PAPER-7, decision 0018)."
+            " The studies must be complete, with no stale run, and all code"
+            " committed. Results that aren't there yet are computed."
+        ),
+    )
+    build.add_argument(
+        "paper", type=paper_name, help="the paper's name: its folder in papers/"
+    )
+    build.set_defaults(command=run_paper_build)
+
     store = commands.add_parser(
         "store",
         help="make this machine's data store",
@@ -252,6 +281,14 @@ def study_name(text: str) -> str:
     """Return a study's name from the command line; a bad one is a usage error."""
     try:
         return check_name(text)
+    except ConfigError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
+def paper_name(text: str) -> str:
+    """Return a paper's name from the command line; a bad one is a usage error."""
+    try:
+        return check_paper_name(text)
     except ConfigError as error:
         raise argparse.ArgumentTypeError(str(error)) from error
 
@@ -410,6 +447,75 @@ def planned_study(plan: Plan) -> PlannedStudy:
         for name in names
     )
     return PlannedStudy(plan.study, loadings.pop(), variations)
+
+
+def run_paper_build(args: argparse.Namespace) -> int:
+    """Rebuild a paper's exhibits, if its studies allow it (PAPER-7).
+
+    The forge script compiles the manuscript afterwards, in the TeX
+    container (decision 0018).
+    """
+    if (MARKERS / "dev").is_file():
+        message = (
+            "forge paper build runs in the environment image, not the dev image,"
+            " so that exhibits record the environment that built them (REPRO-1)"
+        )
+        raise RefusedError(message)
+    environment = os.environ["FORGE_ENVIRONMENT_ID"]
+    try:
+        config = load_paper(REPO, args.paper)
+        store = opened_store()
+        plans = [
+            make_plan(load_study(REPO, study), store, environment)
+            for study in config.studies
+        ]
+        # Before anything is written: results of uncommitted code would stay.
+        problems = [problem for plan in plans for problem in _unready(plan)]
+        if code(REPO).uncommitted:
+            problems.append(
+                "the repo has uncommitted changes: commit them first (REPRO-9)"
+            )
+        if problems:
+            raise ExhibitError("\n".join(f"{args.paper}: {p}" for p in problems))
+        results = {
+            plan.study: build_results(
+                store, planned_study(plan), environment, REPO
+            ).results_id
+            for plan in plans
+        }
+        paper = Paper(args.paper, REPO / PAPERS / args.paper, config)
+        record = build_exhibits(paper, store, results, environment, REPO)
+    except PAPER_ERRORS as error:
+        for problem in str(error).splitlines():
+            print(f"forge: {problem}", file=sys.stderr)
+        return 1
+    built = ", ".join(f"{e.name} ({e.kind})" for e in record.exhibits)
+    print(f"forge: {PAPERS}/{args.paper}/{EXHIBITS}: {built}", flush=True)
+    return 0
+
+
+def _unready(plan: Plan) -> list[str]:
+    """Return why a study can't feed exhibits: its runs that aren't done (EXP-7).
+
+    A plan's runs are those of the current environment and code, so once all
+    are done, they share one environment and none is stale.
+    """
+    hows = {
+        "stale": "--rerun-stale",
+        "failed": "--retry-failed",
+        "new": "",
+    }
+    problems = []
+    for state, option in hows.items():
+        count = sum(1 for run in plan.runs if run.state == state)
+        if count:
+            command = " ".join(filter(None, ("forge run", plan.study, option)))
+            found = "not run yet in this environment" if state == "new" else state
+            total = _count(len(plan.runs), "run")
+            problems.append(
+                f"{plan.study}: {count} of {total} {found}: {command} comes first"
+            )
+    return problems
 
 
 def _report(plan: Plan, launched: Launched) -> None:
