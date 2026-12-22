@@ -104,12 +104,14 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'workflow_dispatch' && 90 || 1 }}
 
-      - name: Check that the study is complete
-        if: github.event_name == 'workflow_dispatch' && strategy.job-index == strategy.job-total - 1
+      - name: Check that the last part completed the study
+        if: github.event_name == 'workflow_dispatch'
         env:
           COMPLETE: ${{ steps.study.outputs.complete }}
+          INDEX: ${{ strategy.job-index }} # from 0
+          PARTS: ${{ strategy.job-total }}
         run: |
-          if [ "$COMPLETE" != true ]; then
+          if [ "$COMPLETE" != true ] && [ "$((INDEX + 1))" -eq "$PARTS" ]; then
             echo "The last part ended with runs still to make: add a part."
             exit 1
           fi
