@@ -1,5 +1,6 @@
 # Uniaxial compression between steel platens (decisions 0011 and 0016), for M1.
-# The strain rate is the one the M1 pilot expects to keep; the pilot checks it.
+# The strain rate is the fastest whose peak stress and modulus M1's pilot found
+# within 0.5% of the next slower rate's (decision 0017).
 loading = "uniaxial-compression"
 strain_rate = -0.1        # 1/s
 stop_strain = -0.02       # 1: past the seating and a peak strain of up to twice AAC's

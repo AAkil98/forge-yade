@@ -11,7 +11,8 @@
 #
 # In the pinned YADE, CPM's contacts never damage in compression, and their
 # tensile strength is young * eps_crack_onset; sigma_t is their cohesion in
-# shear. These values are expected to overshoot f_c, perhaps twofold.
+# shear. These values overshoot f_c: M1's pilot gave 7.1 MPa on 50 mm cubes,
+# 1.8 times the target. M1 keeps them as they are (decision 0017).
 # YADE's Law2_ScGeom_CpmPhys_Cpm.epsSoft, off by default, caps compression
 # flat at young * epsSoft (seen at -3e-3, 2026-12-21); turning it on needs a
 # decision record. Contacts made after step cohesiveThresholdIter (10 by
