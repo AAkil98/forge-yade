@@ -359,18 +359,22 @@ can break it, so it isn't promised there.
   other needs a reason in the config. For each key metric, forge takes the
   relative difference between the two sets' means in each variation, and
   averages it over the variations. The metric passes when the 90% confidence
-  interval of that average lies within the margin, on both sides. forge MUST
-  also report each variation's difference with its interval, and flag those
-  that reach beyond the margin. Other metrics are reported, not tested.
+  interval of that average lies within the margin, on both sides. The interval
+  comes from the scatter between replicates, each averaged over the variations
+  first, since they share its seeds (REPRO-3, decision 0021). forge MUST also
+  report each variation's difference with its interval, and flag those that
+  reach beyond the margin. Other metrics are reported, not tested.
 
   An equivalence test puts the burden of proof on agreement: with too few
   runs, it fails rather than passes. How many runs a study needs follows from
   its margins and the scatter between replicates. For example, if replicates
   scatter by 3% (standard deviation over mean), a 2% margin needs about 40
-  runs in each set, counted over all variations, for sets that truly agree to
-  pass four times out of five. `forge plan` MUST warn when a study has fewer
-  runs than its margins need, from the scatter of its runs so far. When a
-  metric fails, `forge compare` says whether the difference was too large or
+  replicates in each set for sets that truly agree to pass four times out of
+  five. More variations don't make up for fewer replicates: a replicate uses
+  the same seeds in every variation, so its results tend to rise and fall
+  together (decision 0021). `forge plan` MUST warn when a study has fewer
+  replicates than its margins need, from the scatter of its runs so far. When
+  a metric fails, `forge compare` says whether the difference was too large or
   the interval too wide for lack of runs. Since every key metric must pass,
   testing several needs no correction: the chance of wrongly declaring
   agreement stays at most 5%.
@@ -412,8 +416,8 @@ can break it, so it isn't promised there.
 ### 3.7 Open questions
 
 1. REPRO-6's default margin of 2% is a starting point. If replicates scatter
-   by 3%, it takes about 40 runs per set. Tune it once the first studies show
-   the real scatter, and what runs cost.
+   by 3%, it takes about 40 replicates per set. Tune it once the first studies
+   show the real scatter, and what runs cost.
 2. How long must results stay reproducible? The working assumption is 10 years,
    a common institutional requirement. The answer decides the archive formats
    (§9).
@@ -907,8 +911,10 @@ protocol = "uniaxial-compression"   # catalog/protocols/
 "specimen.material" = ["cc-400-cpm", "cc-600-cpm", "cc-800-cpm"]
 ```
 
-This plans 3 variations × 14 replicates = 42 runs, enough for REPRO-6's
-default margin if replicates scatter by 3% or less.
+This plans 3 variations × 14 replicates = 42 runs. That's too few for
+REPRO-6's default margin if replicates scatter by 3%: it takes about 40
+replicates, so 120 runs. `forge plan` says so once the first runs show the
+scatter.
 
 ### 6.3 Run identity
 
@@ -1879,9 +1885,9 @@ The most serious risks come first.
   scans.
 - **RISK-8: Showing R3 takes too many runs** (likelihood medium, impact
   medium). An equivalence test needs enough runs to pass (REPRO-6). If
-  replicates scatter by 3%, a 2% margin takes about 40 runs per set. That's
-  cheap for small specimens, but may cost too much for explicit-pore studies,
-  whose runs take hours to days (§4.3).
+  replicates scatter by 3%, a 2% margin takes about 40 replicates per set,
+  each run in every variation. That's cheap for small specimens, but may cost
+  too much for explicit-pore studies, whose runs take hours to days (§4.3).
 
   *Mitigation:* each study sets its margins, with reasons (REPRO-6); the
   default margin is tuned at M4 (§3.7); the fresh-machine test can re-run the
