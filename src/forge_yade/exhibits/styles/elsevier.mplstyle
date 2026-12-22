@@ -1,0 +1,38 @@
+# Elsevier's journals: a figure one column wide.
+# Sizes and fonts from its artwork instructions, read on 2026-12-22:
+# https://www.elsevier.com/about/policies-and-standards/author/artwork-and-media-instructions/artwork-sizing
+# (90 mm for one column; text of 7 pt, and no smaller than 6 pt for sub- and
+# superscripts) and .../artwork-overview (Arial, Courier, Symbol or Times).
+# The image has none of those, so the text is in STIX, which is drawn to match
+# Times. Lines: .../artwork-faq asks for about 1 pt for plotted lines, 0.25 pt
+# for other line work, and 0.1 pt at least.
+
+figure.figsize: 3.543, 2.559   # inches: 90 mm by 65 mm
+figure.constrained_layout.use: True
+savefig.dpi: 300               # the PNG preview; the PDF is vector
+
+font.family: STIXGeneral
+mathtext.fontset: stix
+font.size: 7
+axes.labelsize: 7
+xtick.labelsize: 7
+ytick.labelsize: 7
+legend.fontsize: 7
+figure.labelsize: 7            # the note under a figure
+pdf.fonttype: 42               # embeds TrueType fonts, not Type 3
+
+# Okabe and Ito's blue, vermillion and green: checked on white, every pair can
+# be told apart with simulated color blindness, and each stands out from the
+# page (3:1). None of their other colors passes both checks beside these, so
+# there are three.
+axes.prop_cycle: cycler('color', ['0072B2', 'D55E00', '009E73'])
+
+lines.linewidth: 0.8           # a little under 1 pt, so replicates stay apart
+axes.linewidth: 0.5
+xtick.major.width: 0.5
+ytick.major.width: 0.5
+xtick.major.size: 2.5
+ytick.major.size: 2.5
+axes.spines.top: False
+axes.spines.right: False
+legend.frameon: False

@@ -83,7 +83,25 @@ id = "orchestration"
 name = "ARCH-9: orchestration imports only along the diagram's arrows"
 type = "forbidden"
 source_modules = ["forge_yade.orchestration"]
-forbidden_modules = ["forge_yade.analysis", "forge_yade.cli", "forge_yade.sim"]
+forbidden_modules = [
+  "forge_yade.analysis",
+  "forge_yade.cli",
+  "forge_yade.exhibits",
+  "forge_yade.sim",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "exhibits"
+name = "ARCH-9: exhibits imports only along the diagram's arrows"
+type = "forbidden"
+source_modules = ["forge_yade.exhibits"]
+forbidden_modules = [
+  "forge_yade.cli",
+  "forge_yade.config",
+  "forge_yade.orchestration",
+  "forge_yade.sim",
+]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -94,6 +112,7 @@ source_modules = ["forge_yade.analysis"]
 forbidden_modules = [
   "forge_yade.cli",
   "forge_yade.config",
+  "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.sim",
 ]
@@ -107,6 +126,7 @@ source_modules = ["forge_yade.config"]
 forbidden_modules = [
   "forge_yade.analysis",
   "forge_yade.cli",
+  "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.provenance",
   "forge_yade.sim",
@@ -123,6 +143,7 @@ forbidden_modules = [
   "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.config",
+  "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.sim",
 ]
@@ -137,6 +158,7 @@ forbidden_modules = [
   "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.config",
+  "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.sim",
   "forge_yade.store",
@@ -152,6 +174,7 @@ forbidden_modules = [
   "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.config",
+  "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.provenance",
   "forge_yade.store",
@@ -167,6 +190,7 @@ forbidden_modules = [
   "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.config",
+  "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.provenance",
   "forge_yade.sim",
@@ -182,6 +206,7 @@ source_modules = [
   "forge_yade.analysis",
   "forge_yade.cli",
   "forge_yade.config",
+  "forge_yade.exhibits",
   "forge_yade.orchestration",
   "forge_yade.provenance",
   "forge_yade.schemas",
