@@ -1,0 +1,48 @@
+# The benchmark (ENV-8): how fast one YADE process runs, against the number of
+# particles. M1's cube is filled with smaller and smaller spheres and loaded
+# at -1/s, ten times M1's rate, since only the speed matters. Each run's
+# provenance gives its steps and duration; §4.3 has the speeds.
+#
+# Run it on each class of machine, and again whenever the environment changes:
+# `./forge run benchmark --jobs 4`, on a machine doing nothing else. A laptop
+# must be plugged in: on battery, macOS's low power mode slows it by a third.
+[study]
+question = "How many time steps per second does one YADE process make, against the number of particles?"
+seed = 20261223
+replicates = 1
+key_metrics = ["peak_stress"]   # a study names one; only the first variation reaches a peak
+
+[study.computing]
+core_time = 5_000.0               # s: if the time per step grows with the particles, most of it for the smallest spheres
+memory_per_run = 2_000_000_000    # B
+disk = 20_000_000                 # B
+
+[base]
+specimen = "aac-500-cube-50mm"
+protocol = "uniaxial-compression"
+
+[base.numerics]
+time_step_factor = 0.3    # 1: M1's
+damping = 0.4             # 1: M1's
+
+[base.overrides]
+"protocol.strain_rate" = -1.0             # 1/s
+
+[[variations]]            # M1's spheres, 2.5 mm: about 1,050, tested past the peak
+
+# The others stop early. The seating strain comes just before the stop, so
+# that no fall of the stress ends them sooner (decision 0016).
+[[variations]]            # about 4,900 spheres
+"packing.particles.radius" = 1.5e-3       # m
+"protocol.stop_strain" = -1.0e-3          # 1
+"protocol.seating_strain" = -9.9e-4       # 1
+
+[[variations]]            # about 16,400
+"packing.particles.radius" = 1.0e-3       # m
+"protocol.stop_strain" = -1.0e-3          # 1
+"protocol.seating_strain" = -9.9e-4       # 1
+
+[[variations]]            # about 47,900
+"packing.particles.radius" = 0.7e-3       # m
+"protocol.stop_strain" = -1.0e-3          # 1
+"protocol.seating_strain" = -9.9e-4       # 1
