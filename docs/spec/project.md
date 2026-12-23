@@ -90,13 +90,35 @@ Each goal has a success criterion; §12 turns them into acceptance tests.
   - a material that needs a different contact model takes a contained code
     change, not a redesign.
 
+- **G6 Usable without knowing DEM.** Researchers and industry bring what they
+  have, and forge-yade does the rest, apart from the approvals that need a
+  person (CAL-4). They can bring (decision 0023):
+
+  - (a) lab data, from tests an ordinary materials lab can do. They get a
+    calibrated and validated material, with a report of how well it fits and
+    the range it holds for;
+  - (b) a design brief. They get the design predicted to meet it (for cellular
+    concrete, its density and pore structure), and how sure the prediction is.
+
+  When the lab data isn't enough, or a design brief lies outside the validated
+  range (CAL-9), forge-yade says so and gives no answer.
+
+  *Success:* following only the documentation, someone who has never used DEM,
+  and without writing code or config files:
+
+  - (a) turns a lab dataset into a validated material and its report;
+  - (b) gets a design for a brief within the validated range, and new
+    simulations of that design meet the brief.
+
 ### 1.3 Non-goals
 
 - **NG1 Modifying YADE.** forge-yade uses a released YADE version unchanged.
   The only exception is a new contact model, written in C++, when no existing
   one captures a material (SCOPE-2).
-- **NG2 Graphical interface.** Everything runs from the command line and config
-  files.
+- **NG2 A graphical interface with logic of its own.** Everything runs from the
+  command line and config files. A graphical interface MAY be added for G6,
+  from its own specification. It only writes the config files and runs the
+  commands that anyone could use without it (decision 0023).
 - **NG3 The science.** Which materials, models and studies to run belongs in
   the studies specifications, starting with cellular concrete.
 - **NG4 Lab work.** Physical experiments come in as data; forge-yade doesn't
@@ -111,11 +133,11 @@ with nothing to address it is a gap, to be fixed in the spec.
 
 | Stakeholder | Concerns | Addressed by |
 |---|---|---|
-| **Project lead:** the client and lead architect | evidence that holds up; little time spent on tooling; a system that stays maintainable and reusable in later projects | G1–G5, EXP-10, ROAD-2, AGENT-1 |
+| **Project lead:** the client and lead architect | evidence that holds up; little time spent on tooling; a system that stays maintainable and reusable in later projects | G1–G6, EXP-10, ROAD-2, AGENT-1 |
 | **Researcher** (primary user): defines and runs studies, analyzes results, writes papers; knows DEM and Python, but not forge's internals | starting a new study with existing features; quick feedback; numbers they can trust | EXP-1 to EXP-5, PAPER-1 to PAPER-8, QUAL-9 |
 | **Collaborator or student:** re-runs or extends a study on their own machine | few prerequisites; getting started quickly | ENV-6, REPRO-1, QUAL-9 |
 | **Reviewer or reader:** checks a published result from its archive, usually on a laptop | rebuilding exhibits without a cluster; understanding the methods | G2(a), PAPER-5, PAPER-11, REPRO-11 |
-| **Industry:** producers and users of cellular concrete | results from standard tests they recognize; the limits within which results hold; their own data kept confidential | CAL-2, CAL-9, SCOPE-1, DATA-9, DATA-12 |
+| **Industry:** producers and users of cellular concrete | results from standard tests they recognize; the limits within which results hold; their own data kept confidential; answers without having to learn DEM | G6, CAL-2, CAL-9, SCOPE-1, DATA-9, DATA-12 |
 | **AI agents:** build and operate forge under §11 | clear, testable requirements; quick checks; clear limits | Conventions, QUAL-5, AGENT-1, AGENT-2 |
 | **Lab data providers** | their usage terms respected; credit in papers | SCOPE-1, DATA-9, DATA-10, DATA-12, PAPER-5 |
 | **Journals** | figure formats; data and code availability; licenses | PAPER-2, PAPER-3, PAPER-9 to PAPER-12 |
@@ -137,6 +159,12 @@ with nothing to address it is a gap, to be fixed in the spec.
 
 1. Which materials are likely next (other concretes, rock, soil)? This doesn't
    block anything; it tells us which YADE contact models to plan for.
+2. How will others use forge-yade for G6: on their own machines, or as a
+   service that we run? On their own machines, their confidential data never
+   leaves them. A service needs rules this spec doesn't have. To answer before
+   anything is built for G6.
+3. For G6, who accepts a calibrated material (CAL-4) when its user can't judge
+   it? To answer at the same time.
 
 ## 2. Core concepts
 
@@ -241,6 +269,9 @@ and exhibit carries a provenance record.
 - **DEM (discrete element method):** models a material as particles that
   interact through contact laws; the material's overall behavior emerges from
   those interactions.
+- **Design brief:** what a user needs a material to achieve, for example a
+  strength of at least 4 MPa at the lowest density (G6). Not a requirement,
+  which here means one of this spec's.
 - **Dev image:** the environment image plus test and code-check tools. Tests
   run in it; study runs never do (QUAL-4).
 - **Explicit vs. homogenized pores:** two ways to model material porosity.
@@ -1635,6 +1666,10 @@ yet; M1 will show how fast work goes.
 
 The cellular-concrete studies specification is written alongside M1–M3.
 
+G6 has no milestone yet. Nothing is built for it before M4 passes (ROAD-2). Its
+milestones are planned then, from the specifications of the graphical interface
+and of machine learning (decision 0023).
+
 - **ROAD-1:** A milestone is done when:
   - all its pass criteria pass, checked by tests wherever possible;
   - every requirement verified by test (Appendix A) whose code exists has a
@@ -1797,6 +1832,7 @@ each paper release.
 | G3 Ready to publish | every figure, table and value has a provenance record naming its runs, code version and environment (REPRO-8) |
 | G4 Defensible | every study in the paper names complete calibration, validation and sensitivity studies (CAL-12), and the paper reports their results and the validated range (CAL-9) |
 | G5 Material-independent | First criterion: M2's second material stays in the regression tests. Second criterion: not applicable until a second contact model exists; then, adding it touched no packing, protocol or metric code (ARCH-4). |
+| G6 Usable without DEM | Not applicable to a paper release. Its tests are written with its milestones, after M4 (decision 0023). |
 
 ### 12.7 Open questions
 
@@ -1865,10 +1901,11 @@ The most serious risks come first.
   *We'll know:* at M4.
 - **RISK-6: forge grows beyond what one person can maintain** (likelihood
   medium, impact medium). It's a full-scope framework built mostly by AI
-  agents, and only one person knows all of it.
+  agents, and only one person knows all of it. G6 adds an interface and a
+  search for designs.
 
   *Mitigation:*
-  - scope limits (EXP-10, ROAD-2);
+  - scope limits (EXP-10, ROAD-2), and nothing built for G6 before M4;
   - a person approves every unit of work (AGENT-1);
   - tests, generated docs and decision records (§10);
   - standard tools as fallbacks (Snakemake, HDF5, rclone).
@@ -1932,6 +1969,7 @@ answers them and when. The full questions stay in their sections.
 | Project lead | before M3 | whether the cluster's runs need to resume from checkpoints, which takes a patched YADE (EXP-12, decision 0022); which cluster (§4.4); where its data store lives (§7.8); where each data store is backed up, the Mac's included (§7.8); which architecture's runs a study's results use (§7.8) |
 | Project lead | before M5 | Overleaf (§5.6, §9.4); Word (§9.4); required licenses or repositories (§9.4); how long results must stay reproducible (§3.7) |
 | Project lead | any time | the next materials (§1.6); a deadline for the first paper (§12.7) |
+| Project lead | before G6 is built | how others will use forge-yade, on their machines or as a service (§1.6); who accepts a material for a user who can't judge it (§1.6) |
 | Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
 | Measurement | at M1 | data per run (§7.8) |
 | Measurement | at M4 | REPRO-6's default margin (§3.7); samples per parameter (§8.4) |
