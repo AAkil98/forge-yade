@@ -32,17 +32,27 @@ damping = 0.4             # 1: M1's
 
 # The others stop early. The seating strain comes just before the stop, so
 # that no fall of the stress ends them sooner (decision 0016).
-[[variations]]            # about 4,900 spheres
+#
+# M1's packing recipe doesn't settle with spheres this fine: at a solid
+# fraction of 0.60 the packing comes apart. So these are packed denser, and
+# accepted less settled. That's enough to measure speed, not for results.
+[[variations]]            # about 5,000 spheres
 "packing.particles.radius" = 1.5e-3       # m
+"packing.method.solid_fraction" = 0.62     # 1: M1's is 0.60
+"packing.method.max_unbalanced" = 0.05     # 1: M1's is 0.001
 "protocol.stop_strain" = -1.0e-3          # 1
 "protocol.seating_strain" = -9.9e-4       # 1
 
-[[variations]]            # about 16,400
+[[variations]]            # about 16,900
 "packing.particles.radius" = 1.0e-3       # m
+"packing.method.solid_fraction" = 0.62     # 1: M1's is 0.60
+"packing.method.max_unbalanced" = 0.05     # 1: M1's is 0.001
 "protocol.stop_strain" = -1.0e-3          # 1
 "protocol.seating_strain" = -9.9e-4       # 1
 
-[[variations]]            # about 47,900
+[[variations]]            # about 49,500
 "packing.particles.radius" = 0.7e-3       # m
+"packing.method.solid_fraction" = 0.62     # 1: M1's is 0.60
+"packing.method.max_unbalanced" = 0.05     # 1: M1's is 0.001
 "protocol.stop_strain" = -1.0e-3          # 1
 "protocol.seating_strain" = -9.9e-4       # 1
