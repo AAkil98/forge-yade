@@ -14,20 +14,16 @@ history is the session log.
   study, `m1-amd64-comparison`, and the workflow that runs it on amd64 (#51),
   then more parts for slow runners (#52)
 - **In flight: the comparison with amd64 (criterion 4).** The Mac's side
-  started on 2026-12-22 at 21:29 UTC, from a clean clone at 927a5b0. By 21:57
-  all 290 packings and 6 of the 290 runs were made, none failed. At that pace
-  it ends about 01:15 UTC on 2026-12-23. It runs inside the session that
-  started it, so closing that session early stops it: nothing complete is lost
-- **Next: finish the Mac's side, then settle the number.**
+  made its first 300 replicates by 00:15 UTC on 2026-12-23, none failed. The
+  modulus scatters by 8.5%, so `forge plan` asked for 312: the number was
+  raised to that, once, as agreed. It's final
+- **Next: the last 12, then amd64.**
   1. `./forge plan m1-amd64-comparison`. If any run is still `new`, run
      `caffeinate -is ./forge run m1-amd64-comparison --jobs 6` from a clean
      clone of `main` with the Mac's `forge.local.env`: it makes only what's
-     missing;
-  2. once all 300 are `done`, `forge plan` decides. No warning: 300 stands. A
-     warning: a pull request raises `replicates` to the number it gives, once,
-     and the Mac makes the extra runs;
-  3. `./forge results m1-amd64-comparison` gives the scatter to report;
-  4. on the lead's go-ahead, start the amd64 runs. See "For the comparison".
+     missing, in about 7 minutes. A warning about a few more replicates
+     changes nothing any more;
+  2. on the lead's go-ahead, start the amd64 runs. See "For the comparison".
 - **After that,** to finish M1:
   - rebuild the demo paper's exhibits from `main`, in a pull request of their
     own. They've been stale since #49, as agreed: `forge paper check demo`
@@ -64,7 +60,6 @@ history is the session log.
     for a 2% margin at 3% scatter;
   - the text and the author of `papers/demo/manuscript.tex`. Claude drafted
     the text, and "The forge-yade authors" is a placeholder;
-  - whether to copy this session's lessons, below;
   - still open from earlier sessions:
     - whether the modulus fit needs more than two rows in its band;
     - how a study's override of a material value is credited;
@@ -77,14 +72,18 @@ history is the session log.
 ## For the comparison
 
 - **Agreed with the lead, before any of this study's amd64 runs:**
-  - 300 replicates on each side, both margins at 2%, one test. If it fails,
-    that's the finding: no replicates are added until it passes;
-  - the Mac's 300 run first. If `forge plan` still warns, the number is
-    raised once, to the one it gives. The study's config holds this rule;
+  - 312 replicates on each side, both margins at 2%, one test. If it fails,
+    that's the finding: no replicates are added until it passes. The study's
+    config says how 300 became 312;
   - "the same study" is this second study, with M1's settings and seed;
   - the amd64 store is uploaded as an artifact of a public repo.
-- **300 are enough up to a scatter of about 8.4%.** Over the first ten, the
-  Mac's was 4.7% for the peak stress and 6.7% for the modulus.
+- **The Mac's 300:** peak stress 7.08 MPa, scatter 3.8%; modulus 1.888 GPa,
+  scatter 8.5% (95% interval: 7.9% to 9.3%). Both look normal, with no
+  outliers. If the two agree, and amd64 scatters alike, 312 pass 80% of the
+  time.
+- **A longer run goes with a lower modulus** (correlation -0.66 between the
+  steps and the modulus): the seating stage seems to drive much of the
+  modulus's scatter. Not looked into. It could make M2's sweeps cheaper.
 - **Running amd64:** `gh workflow run amd64-comparison.yml --ref main`. It
   takes 7 to 14 h, in up to six parts. Every part uploads its store as
   `store-part-<n>`, kept 90 days; part 6 has the whole of it, results
@@ -104,9 +103,10 @@ history is the session log.
   again.
 - **Runners differ.** Loading runs went at about 585 steps/s on an Intel Xeon
   6973P-C, 420 on an AMD EPYC 9V45, and 290 to 400 on an EPYC 9V74. The trial's
-  runner made about 650, and the Mac makes 755 to 1200. One run made on both an
-  Intel and an AMD runner came out identical to the byte. That's one run: no
-  proof that all do.
+  runner made about 650. The Mac makes 1200 on power, and 750 on battery: so
+  measure the benchmark (ENV-8) on power. One run made on both an Intel and an
+  AMD runner came out identical to the byte. That's one run: no proof that all
+  do.
 
 ## Since the last handoff (what git doesn't show)
 
@@ -119,8 +119,8 @@ history is the session log.
 - **Three replicates understate the scatter.** The pilot gave 2.0% and 4.2%;
   ten gave 4.7% and 6.7%.
 - **One of M1's first ten replicates has a much longer seating stage** than
-  the others, and probably the lowest modulus (1.70 GPa). Not looked into.
-  With 300, it can be seen whether that's rare.
+  the others, and probably the lowest modulus (1.70 GPa). Over 300 that's
+  ordinary: they go down to 1.38 GPa.
 - **Errata left as they are:** #44's description says that the Mac's TeX image
   isn't the pinned one. It is: `4817e449…` is the multi-architecture index
   that contains the pinned arm64 image. Decision 0011's 0.3 MPa "tensile
@@ -151,8 +151,8 @@ history is the session log.
 - **Leftovers:**
   - on the Mac: the arm64 images, the TeX image under two digests, and
     actionlint's (152 MB), pulled this session;
-  - once the Mac's side is complete, the store holds 336 runs and 306
-    packings, about 60 MB. 18 of the runs are from the pilot's first attempt,
+  - once the Mac's side is complete, the store holds 348 runs and 318
+    packings, about 70 MB. 18 of the runs are from the pilot's first attempt,
     before decision 0016;
   - the scratchpad's clone that makes the Mac's runs, and the rehearsals'
     stores, are gone at the next reboot. Once the runs are made, nothing
@@ -192,8 +192,8 @@ history is the session log.
 
 ## Lessons for the knowledge base (decision 0004)
 
-Proposed to the lead, not yet copied. All fifteen earlier ones were copied by
-the end of 2026-12-22; they're in this file's history.
+All copied by the end of 2026-12-22: these four, and the fifteen before them,
+which are in this file's history.
 
 1. Sizing an equivalence test: give the chance of passing over the scatter's
    whole confidence interval, not only at its estimate. Here it was 86% at the
