@@ -1535,10 +1535,12 @@ keep the code maintainable as it grows.
   boundaries matches the stress computed from the contacts. They include the
   R2 check of REPRO-10.
 - **QUAL-3:** Regression tests re-run a few small reference studies, starting
-  with M1's compression test. Their key metrics MUST agree with their
-  reference values (REPRO-6). Reference values are each key metric's mean,
-  standard error and number of replicates, per variation. They are small
-  enough to live in `tests/`; the runs behind them stay out of git (DATA-1).
+  with M1's compression test, loaded ten times faster and with wider margins so
+  that it fits (decision 0024). Their key metrics MUST agree with their
+  reference values (REPRO-6). Reference values are each replicate's metrics,
+  per variation, in the results folder that forge computed them into (DATA-7).
+  They are small enough to live in `tests/`; the runs behind them stay out of
+  git (DATA-1).
   Reference studies use specimens small enough that the runs their margins
   need fit in the full tier's time. Updating reference values MUST be its own
   commit, with a decision record explaining why results changed (QUAL-10).
@@ -1737,8 +1739,9 @@ M1 builds:
   which later papers start from (DATA-7, PAPER-1, PAPER-2, PAPER-6);
 - exhibit provenance, `forge paper check` and `forge compare` (REPRO-8,
   PAPER-8, REPRO-6);
-- the quick and full test tiers in CI (QUAL-1 to QUAL-8), with this study as
-  the first regression reference (QUAL-3).
+- the quick and full test tiers in CI (QUAL-1 to QUAL-8), with a faster
+  version of this study as the first regression reference (QUAL-3, decision
+  0024).
 
 The material uses CPM values from the literature, with their sources, and is
 marked uncalibrated.
