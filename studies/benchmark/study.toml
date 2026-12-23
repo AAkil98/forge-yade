@@ -4,8 +4,10 @@
 # provenance gives its steps and duration; §4.3 has the speeds.
 #
 # Run it on each class of machine, and again whenever the environment changes:
-# `./forge run benchmark --jobs 4`, on a machine doing nothing else. A laptop
-# must be plugged in: on battery, macOS's low power mode slows it by a third.
+# `./forge run benchmark`, on a machine doing nothing else, and one process at a
+# time: three at once slowed the largest packing by nearly 30% on the Mac. A
+# laptop must be plugged in: on battery, macOS's low power mode slows it by a
+# third.
 [study]
 question = "How many time steps per second does one YADE process make, against the number of particles?"
 seed = 20261223
@@ -34,8 +36,10 @@ damping = 0.4             # 1: M1's
 # that no fall of the stress ends them sooner (decision 0016).
 #
 # M1's packing recipe doesn't settle with spheres this fine: at a solid
-# fraction of 0.60 the packing comes apart. So these are packed denser, and
-# accepted less settled. That's enough to measure speed, not for results.
+# fraction of 0.60 the packing comes apart. The finer the spheres, the denser
+# they must be: 0.62 holds at 1.5 and 1.04 mm, but at 0.7 mm it hadn't settled
+# after 54,000 steps, where 0.63 took 15,600. They're also accepted less
+# settled. That's enough to measure speed, not for results.
 [[variations]]            # about 5,000 spheres
 "packing.particles.radius" = 1.5e-3       # m
 "packing.method.solid_fraction" = 0.62     # 1: M1's is 0.60
@@ -50,9 +54,9 @@ damping = 0.4             # 1: M1's
 "protocol.stop_strain" = -1.0e-3          # 1
 "protocol.seating_strain" = -9.9e-4       # 1
 
-[[variations]]            # about 49,500
+[[variations]]            # about 50,300
 "packing.particles.radius" = 0.7e-3       # m
-"packing.method.solid_fraction" = 0.62     # 1: M1's is 0.60
+"packing.method.solid_fraction" = 0.63     # 1: M1's is 0.60
 "packing.method.max_unbalanced" = 0.05     # 1: M1's is 0.001
 "protocol.stop_strain" = -1.0e-3          # 1
 "protocol.seating_strain" = -9.9e-4       # 1
