@@ -520,17 +520,41 @@ YADE's mechanical solver runs on CPUs, so no GPUs are needed.
 
 A run's cost grows with the number of particles times the number of time
 steps. The number of steps grows with the ratio of specimen size to particle
-size, and with slower loading. Rough orders of magnitude, to be replaced by
-benchmarks (ENV-8):
+size, and with slower loading. The benchmark (ENV-8) measured M1's cube, filled
+with finer and finer spheres, on the Mac: an Apple M4 Pro on power, running one
+process at a time (2026-12-23).
 
-- **Homogenized specimens:** about 10⁴–10⁵ particles; minutes to hours per run
-  on one core. A Mac or workstation is enough.
+| Spheres | Mean radius | Speed | M1's test, estimated |
+|---|---|---|---|
+| 1,051 | 2.5 mm | 1,125 steps/s | 3 min |
+| 5,029 | 1.5 mm | 270 steps/s | 20 min |
+| 16,974 | 1.0 mm | 44 steps/s | 3 h |
+| 50,285 | 0.7 mm | 13 steps/s | 14 h |
+
+The last column is the time to load to 0.6% strain at M1's -0.1/s, just past the
+peak, from each run's steps per second of simulated time. Loading ten times
+faster takes a tenth of it, where the results allow that. Growing the packing
+comes on top: 8 min for the finest.
+
+- **Finer spheres cost twice over.** Each step takes longer, by more than the
+  number of spheres (88 times longer for 48 times as many), and there are more
+  steps.
+- **Several runs at once are slower each:** with three, the largest packing grew
+  nearly 30% slower.
+- **GitHub's amd64 runners** made 290 to 650 steps/s with M1's spheres. No
+  workstation or cluster has been measured yet.
+
+What that means for our specimens, extrapolated beyond 50,000 particles:
+
+- **Homogenized specimens:** about 10⁴–10⁵ particles; from about an hour to
+  more than a day per run on one core, at M1's loading rate. A Mac or
+  workstation is enough for small studies.
 - **Explicit pores:** particles must be several times smaller than the pores.
   At full lab size (e.g., a 100 mm cube with sub-millimetre pores), that means
   hundreds of millions of particles, which is out of reach. Explicit-pore
   studies therefore use small specimens (millimetres to a few centimetres,
-  sized by RVE checks). That's about 10⁵–10⁶ particles and hours to days per
-  run, on a workstation or cluster.
+  sized by RVE checks). That's about 10⁵–10⁶ particles, and from more than a
+  day to weeks per run at that rate, on a workstation or cluster.
 
 Requirements:
 

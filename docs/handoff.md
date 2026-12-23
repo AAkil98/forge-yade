@@ -28,8 +28,8 @@ history is the session log.
   Mac's 312 are complete, none failed. When amd64's are too, make the test,
   once: see "For the comparison". Until then, leave `analysis/` alone, so that
   both sides use the same code
-- **The benchmark (ENV-8, criterion 5)** is on the branch `m1/benchmark`, with
-  criterion 5's other figures: see "For the benchmark"
+- **The benchmark (ENV-8) ran on 2026-12-23,** and all of criterion 5's figures
+  are in the spec (§4.3, §6.5, §7.8, §10.5): see "For the benchmark"
 - **Still to do, to finish M1:**
   - rebuild the demo paper's exhibits from `main`, once the comparison is done,
     in a pull request of their own. They've been stale since #49, as agreed:
@@ -40,8 +40,6 @@ history is the session log.
     -1/s, 16 replicates, margins of 5% and 10%. Still to build: the study, its
     reference values from the Mac, and the test. Measure its time in CI first:
     an estimated 5 to 11 minutes, with about 9 free;
-  - criterion 5's figures: the data per run (§7.8), the CI minutes (§10.5) and
-    checkpoints (§6.5) are in the spec. The benchmark's speeds go in §4.3;
   - smaller items:
     - `forge check` doesn't notice a key metric that doesn't exist. `forge
       plan` only warns, and `forge compare` fails;
@@ -125,9 +123,9 @@ history is the session log.
   At 0.62 it holds (2.2% to 2.4%, two seeds), but settles slowly: still 0.005
   to 0.009 after about 42,000 steps. Probably the walls help small packings
   jam, and less so as the spheres get smaller. That part isn't tested.
-- **Settled with the lead (2026-12-23),** for the finer sizes in this study only:
-  an unbalanced force limit of 0.05, and a solid fraction of 0.62 at 1.5 and
-  1.0 mm. At 0.7 mm it's the lower of 0.63 and 0.64 that settles: 0.63. Good
+- **Settled with the lead (2026-12-23),** for the finer sizes in this study
+  only: an unbalanced force limit of 0.05, and a solid fraction of 0.62 at 1.5
+  and 1.0 mm. At 0.7 mm it's the lower of 0.63 and 0.64 that settles: 0.63. Good
   enough for measuring speed, not for results.
 - **The finer the spheres, the denser the packing must be.** At 0.62, packings
   reached 0.05 after about 13,500 steps at 2.0 mm, 14,600 at 1.5, 15,200 at 1.2
@@ -136,8 +134,11 @@ history is the session log.
 - **One process at a time:** with three at once, the largest packing went nearly
   30% slower on the Mac. Studies that run many at once are slower per run than
   the benchmark says.
-- **Speeds so far, for packings only:** 2,500 steps/s with 1,050 spheres, and
-  519 with 4,900: about in proportion.
+- **It ran in 27 min,** from a clean clone at 6b95618: 8 min for the finest
+  packing and 14 for its run. A single run each, so the speeds have no scatter.
+- **Fine specimens are expensive:** at M1's loading rate, about 3 h a run with
+  17,000 spheres and 14 h with 50,000. That bears on the studies spec, whose
+  carved voids need finer spheres than M1's.
 - **It matters for M2 and the studies spec:** larger or finer specimens can't
   use M1's recipe as it is, and calibrated values hold only for the packing
   density they were calibrated at (CAL-6). Settle the density first. M1's own
