@@ -53,9 +53,9 @@ M1's question is answered at -0.1/s (decision 0017).
   scatter more, so it would need more replicates. Not tried.
 - **The peak stress alone, at 2%:** about 60 replicates, too many even at -1/s,
   and nothing would watch the modulus.
-- **Compare checksums with the Mac's:** on arm64 this catches any change at
-  all, but it fails for harmless ones too, such as a new order of the spheres.
-  On amd64 it can't work.
+- **Compare checksums with the Mac's:** on arm64 this catches any change at all,
+  but it fails for harmless ones too, such as a new order of the spheres. On
+  amd64 it can't work.
 
 ## Consequences
 
