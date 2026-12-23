@@ -3,8 +3,8 @@
 - **Status:** agreed at the architecture gate (`spec-v1`, 2026-12-17); it
   changes only as ROAD-3 says, and is updated at the end of each milestone
   (ROAD-1).
-- **Companion:** studies specifications, starting with cellular concrete (not
-  started)
+- **Companion:** studies specifications, starting with cellular concrete
+  (`docs/spec/cellular-concrete.md`, a draft)
 
 This document specifies how forge-yade defines, runs and reproduces YADE
 numerical experiments, starting with cellular concrete, and how it turns their
