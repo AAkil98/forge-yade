@@ -122,17 +122,17 @@ strength only followed its density would miss that.
   new packing recipe, since M1's doesn't settle with them (§4).
 - **Without voids, M1's solid is about 1.8 times too strong** for AAC 500, with
   values taken from the literature (decision 0017).
-- **Voids bring strength and stiffness into proportion.** In a throwaway trial on
-  2026-12-23, M1's material was tested with 10%, 20% and 30% of its volume carved
-  out, on four packings. AAC at 506 kg/m³ has a strength of 2.5 thousandths of
-  its stiffness. M1's solid gave 3.7, and with 20% to 30% of voids 2.7 to 2.4. So
-  question 1 looks within reach for these two targets. Bending is untested.
+- **Voids bring strength and stiffness into proportion.** In a throwaway trial
+  on 2026-12-23, M1's material was tested with 10%, 20% and 30% of its volume
+  carved out, on four packings. AAC at 506 kg/m³ has a strength of 2.5
+  thousandths of its stiffness. M1's solid gave 3.7, and with 20% to 30% of
+  voids 2.7 to 2.4. So question 1 looks within reach for these two targets.
+  Bending is untested.
 - **But strength falls too steeply as voids are added.** In the same trial it
   followed (1 − v) to the power 4.3 to 4.8, and stiffness 3.1 to 3.6. AAC's
   strength follows its density to a power of 1.5 to 2.6, in both producers' data
-  (§2). As it stands, a model calibrated at 506 kg/m³ would predict 7.3 to
-  8.2 MPa at 588, where 5.49 was measured, and the answer to question 2 would be
-  no.
+  (§2). As it stands, a model calibrated at 506 kg/m³ would predict 7.3 to 8.2
+  MPa at 588, where 5.49 was measured, and the answer to question 2 would be no.
   - Void size isn't the cause: voids of 6, 10 and 15 mm gave much the same.
   - Nor, mainly, are coarse spheres: with spheres of 3 mm instead of 5, on two
     packings, the powers were 4.1 to 4.9 and 3.1 to 3.5.
