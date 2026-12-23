@@ -3,7 +3,7 @@
 - **Status:** accepted (merging this record is the approval)
 - **Date:** 2026-12-23
 - **Changes:** QUAL-3 and §12.1, which named M1's own study as the first
-  regression reference (ROAD-3)
+  regression reference; QUAL-3's definition of reference values (ROAD-3)
 
 ## Context
 
@@ -26,6 +26,11 @@ Same seeds don't always give the same results. On arm64, GitHub's runners
 repeated the Mac's runs bit for bit; on amd64, replicate *k* had nothing to do
 with the Mac's (decision 0021).
 
+QUAL-3 also keeps only each metric's mean, standard error and number of
+replicates as reference values. Since decision 0021, REPRO-6 compares
+replicates, each averaged over the variations first, which those three numbers
+don't allow once a study has more than one variation.
+
 ## Decision
 
 1. **The first regression reference is a study of its own, `m1-regression`:**
@@ -36,8 +41,11 @@ with the Mac's (decision 0021).
 3. **Its reference values come from the Mac,** and CI compares with them on both
    architectures. Merging the pull request that adds them approves them. Any
    later change follows QUAL-3: a commit of its own, with a decision record.
-4. **REPRO-10's check that two runs give the same bytes** moves onto this
-   study's runs.
+4. **Reference values are each replicate's metrics,** in the folder that
+   `forge results` writes, committed as it is. Its checksums show any edit, and
+   its record names the runs, the commit and the environment.
+5. **REPRO-10's check stays where it is,** on the launching tests' small study,
+   which already runs twice in two data stores.
 
 Its values are for catching changes only. No paper or exhibit cites them, since
 M1's question is answered at -0.1/s (decision 0017).
@@ -56,6 +64,9 @@ M1's question is answered at -0.1/s (decision 0017).
 - **Compare checksums with the Mac's:** on arm64 this catches any change at all,
   but it fails for harmless ones too, such as a new order of the spheres. On
   amd64 it can't work.
+
+- **Move REPRO-10's check onto this study's runs:** it would show nothing more,
+  and add a packing and a run to a tier short of time.
 
 ## Consequences
 
