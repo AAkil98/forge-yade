@@ -126,6 +126,8 @@ followed its density would miss that.
 - **Without voids, M1's solid is about 1.8 times too strong** for AAC 500, with
   values taken from the literature (decision 0017). Whether voids help is
   untested.
+- **Nothing is inherited.** The project lead's earlier experiments with carved
+  voids are lost (2026-12-23). Everything here is built and tested afresh.
 - **Others have carved voids in YADE's CPM.** [Abou-Nouh et al.
   2025](https://www.mdpi.com/2673-7108/5/1/15) did so for foamed concrete, with
   values close to YADE's for ordinary concrete. Their strength rises with the
@@ -135,13 +137,11 @@ followed its density would miss that.
 
 ### 1.7 Open questions
 
-1. What can be recovered from the project lead's earlier experiments with
-   carved voids: scripts, parameters, results? Was any of it published?
-2. Is the question new? The search so far is thin. Abou-Nouh et al. was read
+1. Is the question new? The search so far is thin. Abou-Nouh et al. was read
    through a summary, and the closest other work (Nguyen et al., 2017 and
    2019) only as abstracts. They must be read in full before the paper claims
    to be first.
-3. Is there a series that measured both strength and stiffness at several
+2. Is there a series that measured both strength and stiffness at several
    densities, from one producer? It would turn the stiffness prediction into
    a real test.
 
