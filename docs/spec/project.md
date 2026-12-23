@@ -984,12 +984,14 @@ scatter.
     why;
   - failed runs keep their directory and logs, and are re-run only on
     request.
-- **EXP-12:** Long runs save a checkpoint every N steps and resume from the
-  last one after an interruption. N is set per study from the benchmark speed,
-  for example roughly every 30 minutes. Measurements recorded after the
-  checkpoint are discarded and recomputed. A resumed run SHOULD match an
-  uninterrupted run bit for bit; until that's verified, resumed runs are
-  marked as such in their provenance.
+- **EXP-12:** An interrupted run starts over. A run MUST NOT resume from a
+  checkpoint until a simulation test shows that, with its contact model, a
+  resumed run matches an uninterrupted one bit for bit. CPM fails this in the
+  pinned YADE, whose save leaves out part of the contacts' state (decision
+  0022). With a contact model that passes, long runs may save a checkpoint
+  every N steps and resume from the last one. N is set per study from the
+  benchmark speed, for example roughly every 30 minutes, and measurements
+  recorded after the checkpoint are discarded and recomputed.
 
 | Command | What it does |
 |---|---|
@@ -1003,8 +1005,9 @@ Commands for results, exhibits, papers and tests come in §7–§10.
 
 ### 6.5 Open questions
 
-1. To verify at M1: does resuming from a YADE checkpoint (`O.save`/`O.load`)
-   match an uninterrupted run bit for bit?
+None at present. Whether resuming from a YADE checkpoint (`O.save`/`O.load`)
+matches an uninterrupted run was answered at M1: with CPM it doesn't, and the
+stress is off by 16% to 26% in the first row after loading (decision 0022).
 
 ## 7. Data management *(provisional)*
 
@@ -1468,7 +1471,8 @@ keep the code maintainable as it grows.
 - **QUAL-2:** Simulation tests MUST cover:
   - building packings and specimens;
   - each contact model, protocol and recorder;
-  - resuming from a checkpoint (EXP-12).
+  - resuming from a checkpoint, for a contact model whose runs may resume
+    (EXP-12).
 
   Where the right answer is known, they compare against it. For example, a
   packing reaches its target density, and the stress measured at the
@@ -1670,8 +1674,7 @@ M1 builds:
 - exhibit provenance, `forge paper check` and `forge compare` (REPRO-8,
   PAPER-8, REPRO-6);
 - the quick and full test tiers in CI (QUAL-1 to QUAL-8), with this study as
-  the first regression reference (QUAL-3). QUAL-2's resume test comes at M2,
-  with checkpoints.
+  the first regression reference (QUAL-3).
 
 The material uses CPM values from the literature, with their sources, and is
 marked uncalibrated.
@@ -1702,8 +1705,7 @@ M2 builds:
 - sweeps and variations (EXP-3);
 - paired seeds (REPRO-3);
 - the packing store (EXP-8);
-- the local runner (EXP-6, EXP-7, EXP-9 to EXP-12), with QUAL-2's resume
-  test;
+- the local runner (EXP-6, EXP-7, EXP-9 to EXP-12);
 - `forge status` and `forge runs` (DATA-8);
 - generated reference documentation (QUAL-9).
 
@@ -1711,7 +1713,7 @@ M2 passes when:
 
 1. The density sweep of §6.2 (42 runs) runs with `forge run --jobs N`.
    Running it again runs nothing. Interrupting it and running it again
-   resumes from checkpoints (EXP-12).
+   makes only the runs that weren't complete (EXP-7, EXP-12).
 2. A run that blows up, or reaches its step limit, ends as failed and is kept
    (EXP-11).
 3. A second material, defined only in `catalog/materials/`, runs the M1 study
@@ -1738,7 +1740,9 @@ M3 passes when:
    pass `forge compare` against the Mac's (EXP-9, ENV-10, REPRO-6).
 2. Exhibits built on the Mac from runs pulled from the cluster pass
    `forge paper check` (DATA-13, PAPER-8).
-3. A run stopped by the scheduler resumes from its checkpoint (EXP-12).
+3. A run stopped by the scheduler starts over when its study is submitted
+   again (EXP-12). If the project lead decides that the cluster's runs need to
+   resume (§13.2), it resumes from its checkpoint instead.
 
 ### 12.4 M4: The first calibrated material
 
@@ -1925,11 +1929,11 @@ answers them and when. The full questions stay in their sections.
 
 | Answered by | When | Questions |
 |---|---|---|
-| Project lead | before M3 | which cluster (§4.4); where its data store lives (§7.8); where each data store is backed up, the Mac's included (§7.8); which architecture's runs a study's results use (§7.8) |
+| Project lead | before M3 | whether the cluster's runs need to resume from checkpoints, which takes a patched YADE (EXP-12, decision 0022); which cluster (§4.4); where its data store lives (§7.8); where each data store is backed up, the Mac's included (§7.8); which architecture's runs a study's results use (§7.8) |
 | Project lead | before M5 | Overleaf (§5.6, §9.4); Word (§9.4); required licenses or repositories (§9.4); how long results must stay reproducible (§3.7) |
 | Project lead | any time | the next materials (§1.6); a deadline for the first paper (§12.7) |
 | Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
-| Measurement | at M1 | resuming from checkpoints (§6.5); data per run (§7.8) |
+| Measurement | at M1 | data per run (§7.8) |
 | Measurement | at M4 | REPRO-6's default margin (§3.7); samples per parameter (§8.4) |
 | Project lead, with M4's results | at M4 | how to report parameter values when several sets fit (§8.4); what R3 means for a calibration (§8.4) |
 | Check | before M5 | license obligations for archived images (§9.4) |
@@ -2001,7 +2005,7 @@ of tests (§10.1), and *code check* names the checks of §10.2.
 | EXP-9 | T, D: M3 | unit: the local runner, and job-array scripts; the density sweep on the cluster (§12.3) |
 | EXP-10 | T, I | code check: the runner imports only the standard library; unit: any command can be stopped and run again; review: the runner hasn't grown beyond EXP-10 |
 | EXP-11 | T | simulation: step limits, blow-ups and failed runs |
-| EXP-12 | T | simulation: resuming from a checkpoint (QUAL-2) |
+| EXP-12 | T | unit: an interrupted run is taken over and starts over, with a stand-in for YADE; simulation: before a contact model's runs may resume, a resumed run against an uninterrupted one (QUAL-2) |
 | DATA-1 | T | code check: file sizes (QUAL-7), and no packing, run or result in git |
 | DATA-2 | T | code check: no absolute paths in code or configs; script: the data store's location comes from `forge.local.env` |
 | DATA-3 | T | unit: forge never writes into a complete directory |

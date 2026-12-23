@@ -17,13 +17,10 @@ history is the session log.
   made its first 300 replicates by 00:15 UTC on 2026-12-23, none failed. The
   modulus scatters by 8.5%, so `forge plan` asked for 312: the number was
   raised to that, once, as agreed. It's final
-- **Next: the last 12, then amd64.**
-  1. `./forge plan m1-amd64-comparison`. If any run is still `new`, run
-     `caffeinate -is ./forge run m1-amd64-comparison --jobs 6` from a clean
-     clone of `main` with the Mac's `forge.local.env`: it makes only what's
-     missing, in about 7 minutes. A warning about a few more replicates
-     changes nothing any more;
-  2. on the lead's go-ahead, start the amd64 runs. See "For the comparison".
+- **Next: amd64's side, then the test.** It started on 2026-12-23 at 13:19 UTC:
+  `gh run view 51342128431`. It takes 7 to 14 h. The Mac's 312 are complete.
+  Then make the test, once: see "For the comparison". Until it's made, leave
+  `analysis/` alone, so that both sides use the same code
 - **After that,** to finish M1:
   - rebuild the demo paper's exhibits from `main`, in a pull request of their
     own. They've been stale since #49, as agreed: `forge paper check demo`
@@ -33,8 +30,9 @@ history is the session log.
     can't be M1's study as it stands:** see the lead's list below;
   - criterion 5's measurements, written into the spec. Known so far: 0.11 to
     0.16 MB a run; arm64 runners are available; a CI job takes 4 to 5.7
-    minutes, and a push to a pull request starts four. Still to do: resuming
-    from a checkpoint, and the benchmark;
+    minutes, and a push to a pull request starts four. Resuming from a
+    checkpoint doesn't work with CPM (decision 0022). Still to do: the
+    benchmark;
   - smaller items:
     - `forge check` doesn't notice a key metric that doesn't exist. `forge
       plan` only warns, and `forge compare` fails;
@@ -56,6 +54,8 @@ history is the session log.
     each on a runner. The full tier has about 9 of its 15 minutes left, room
     for about 7. A smaller, faster study with wider margins needs a decision
     record;
+  - whether to post the bug report on YADE's checkpoints, drafted in
+    `~/code/drafts/yade-bug-cpmphys-not-saved.md`;
   - the size of §6.2's density sweep, when M2 is planned: 42 runs are too few
     for a 2% margin at 3% scatter;
   - the text and the author of `papers/demo/manuscript.tex`. Claude drafted

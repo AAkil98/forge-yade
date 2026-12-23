@@ -4,7 +4,7 @@
   `analysis/`, `store/` (§5.5)
 - **Requirements:** ARCH-2, ARCH-11, DATA-3, DATA-4, EXP-6, EXP-7, EXP-8,
   EXP-10, EXP-11, EXP-12, REPRO-4, REPRO-7
-- **Amended by:** decisions 0008, 0009, 0011, 0012 and 0016
+- **Amended by:** decisions 0008, 0009, 0011, 0012, 0016 and 0022
 - **Version:** every JSON file of a run or packing directory names the
   directory's format version: `"format": "run-directory/1"` (decision 0008).
   Readers refuse versions they don't know, and forge keeps reading every
@@ -34,7 +34,7 @@ runs/<run-id>/
 ├── snapshots/<step>.npz
 ├── log.txt
 ├── outcome.json       # how the simulation says it ended: written last, by YADE (§4)
-├── checkpoint/        # present only until the run completes (EXP-12)
+├── checkpoint/        # reserved: no run may resume yet (EXP-12, decision 0022)
 ├── failure.json       # present only if the last attempt failed (§5)
 ├── attempts/<n>/      # earlier failed attempts, kept until `forge clean` (§5)
 └── provenance.json    # written last: its presence means complete (§2)
@@ -90,9 +90,10 @@ Only complete directories are copied between data stores (DATA-3).
 
 1. The launcher writes `inputs.json` right after claiming. Planning itself
    (`forge plan`) writes nothing.
-2. YADE runs and writes outputs and `log.txt`. Checkpoints go in
-   `checkpoint/` (EXP-12). Last, it writes `outcome.json`: the YADE
-   version, the steps run and, if it failed, why (decision 0012).
+2. YADE runs and writes outputs and `log.txt`. Checkpoints would go in
+   `checkpoint/`, once a contact model's runs may resume (EXP-12). Last, it
+   writes `outcome.json`: the YADE version, the steps run and, if it failed,
+   why (decision 0012).
 3. YADE exits with 0, and its outcome names no failure. The launcher checks
    that the protocol's outputs are all there, and computes their checksums.
    Any other ending is a failure (§5).
@@ -119,9 +120,10 @@ next launcher removes. Every other file is written in step 2 or earlier.
   and `attempts/` into `attempts/<n>/`, then runs from scratch. Attempts
   stay until `forge clean` (DATA-4). The run's provenance counts them.
 - **Interruption:** the next launcher that finds the claim abandoned takes
-  it over (§3) and resumes from the last checkpoint. The provenance marks
-  the run as resumed (EXP-12). Without a checkpoint, the attempt is moved
-  to `attempts/` and the run starts over.
+  it over (§3). The attempt is moved to `attempts/`, and the run starts over
+  (EXP-12). Resuming from a checkpoint, with the provenance marking the run
+  as resumed, waits for a contact model that YADE saves whole (decision
+  0022).
 
 ## 6. How it's tested
 
@@ -135,7 +137,8 @@ next launcher removes. Every other file is written in step 2 or earlier.
   - readers ignoring directories that aren't complete;
   - each way a simulation can end (decision 0012), with a stand-in for
     YADE.
-- **Simulation test:** a run killed mid-way and resumed (QUAL-2, M2).
+- **Simulation test:** a run killed mid-way and resumed, before any contact
+  model's runs may resume (QUAL-2, EXP-12).
 - **Integration tier at M3:** the same races and crashes on the cluster's
   shared storage.
 
