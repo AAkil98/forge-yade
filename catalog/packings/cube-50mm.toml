@@ -1,6 +1,10 @@
 # A 50 mm cube of spheres of 2.5 mm mean radius, about 1050 of them: ten
 # diameters per edge, as in YADE's CPM compression example. Grown in the
 # box with decision 0009's settings, those of its spike.
+#
+# Not for much finer spheres as it stands: with a mean radius of 1.5 mm (about
+# 4,900 spheres), the forces never balanced at this solid fraction, and the
+# packing reached max_steps (2026-12-23). docs/handoff.md says what was tried.
 [shape]
 kind = "box"
 dimensions = [0.05, 0.05, 0.05]  # m
