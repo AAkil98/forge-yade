@@ -70,10 +70,10 @@ M1's question is answered at -0.1/s (decision 0017).
 
 ## Consequences
 
-- **Time:** a first trial in CI took 9 min on arm64 and 10 min on amd64 for the
-  whole full tier, four runs at a time, against 4 to 6 min before. That leaves
-  about 5 of its 15 minutes. If a slower runner goes beyond them, this record is
-  revisited.
+- **Time:** in two trials in CI, four runs at a time, the whole full tier took
+  7.5 and 9 min on arm64, and 10 and 12 min on amd64, against 4 to 6 min
+  before. That can leave as little as 3 of its 15 minutes. If a slower runner
+  goes beyond them, this record is revisited.
 - **What it can miss:** if the new results scatter independently of the
   reference, a change of about 4% in peak stress or 7.5% in modulus fails four
   times out of five. Smaller ones can pass.
