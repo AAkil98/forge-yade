@@ -6,25 +6,26 @@
 # so that rebuilding the demo paper from a fresh clone takes ten runs.
 #
 # How many replicates, settled before any of this study's amd64 runs:
-# - 300, from the scatter of ten replicates on each architecture: 7.8% for the
-#   modulus, pooled. If the two agree, 300 then pass 86% of the time. But ten
-#   replicates say little about a scatter: its 95% confidence interval runs
-#   from 5.9% to 11.6%, where 300 would pass only 36% of the time.
-# - So the Mac's 300 run first. If `forge plan` still warns that they're too
-#   few (above a scatter of about 8.4%), the number is raised to the one it
-#   gives, once.
-# - Then amd64 runs, and the test is made once. If it fails, that's the
+# - First 300, from the scatter of ten replicates on each architecture: 7.8%
+#   for the modulus, pooled. But ten replicates say little about a scatter: its
+#   95% confidence interval ran from 5.9% to 11.6%.
+# - So the Mac's 300 ran first, and if `forge plan` still warned that they were
+#   too few, the number would be raised to the one it gave, once. It did: over
+#   300, the modulus scatters by 8.5% (95% interval: 7.9% to 9.3%), which takes
+#   312. If the two agree, and amd64 scatters alike, 312 pass 80% of the time.
+# - The number is now final, even if the last runs move the scatter a little.
+#   Then amd64 runs, and the test is made once. If it fails, that's the
 #   finding: no replicates are added until it passes.
 [study]
 question = "Does M1's compression test reach the same peak stress and elastic modulus on amd64 as on arm64?"
 seed = 20261222     # m1-cube-compression's
-replicates = 300
+replicates = 312
 key_metrics = ["peak_stress", "elastic_modulus"]   # margins: 2% by default (REPRO-6)
 
 [study.computing]
-core_time = 210_000.0           # s, on the slowest amd64 runner seen; about 85_000 on the Mac
+core_time = 215_000.0           # s, on the slowest amd64 runner seen; about 85_000 on the Mac
 memory_per_run = 500_000_000    # B
-disk = 60_000_000               # B: up to 0.16 MB a run, and the packings
+disk = 70_000_000               # B: up to 0.16 MB a run, and the packings
 
 [base]
 specimen = "aac-500-cube-50mm"
