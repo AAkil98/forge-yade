@@ -70,10 +70,10 @@ M1's question is answered at -0.1/s (decision 0017).
 
 ## Consequences
 
-- **Time:** an estimated 5 to 11 minutes in CI, four at a time, depending on
-  the runner. More than half of it is growing the packings, about 22 s each on
-  the Mac. The slowest runners may go beyond the 15 minutes, so it's measured
-  before the test merges. If it doesn't fit, this record is revisited.
+- **Time:** a first trial in CI took 9 min on arm64 and 10 min on amd64 for the
+  whole full tier, four runs at a time, against 4 to 6 min before. That leaves
+  about 5 of its 15 minutes. If a slower runner goes beyond them, this record is
+  revisited.
 - **What it can miss:** if the new results scatter independently of the
   reference, a change of about 4% in peak stress or 7.5% in modulus fails four
   times out of five. Smaller ones can pass.
