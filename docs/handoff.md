@@ -149,6 +149,42 @@ history is the session log.
   0`), and nothing else running. This Mac turns it on when on battery, which is
   the likely reason runs drop from 1200 to 750 steps/s.
 
+## For the studies spec (parked on 2026-12-23, at the lead's request)
+
+- **Where it is:** the branch `m1/studies-spec`, at d262169, without a pull
+  request. Sections 1 and 2 of 7 are drafted. The lead approved section 2's
+  targets, and bending as the test that sets the strength in tension. Next is
+  section 3, the model.
+- **The problem to settle first:** the paper asks whether one solid, with
+  spherical voids carved out, predicts AAC's strength at other densities. AAC's
+  strength follows its density to a power of 1.5 to 2.6. The model's follows it
+  to about 4 or more, so as it stands the answer would be no.
+- **What was tried (2026-12-23):** throwaway runs with M1's uncalibrated material
+  and test, on two packings unless said otherwise, at about 20% of voids:
+  - **no single setting fixes it.** Unchanged, the power is 4.3. With another
+    friction angle, ductility, cohesion, shear stiffness or platen friction it's
+    4.2 to 5.3; with CPM's crushing limit (`epsSoft`) 4.4 to 4.9; with
+    overlapping or mixed voids 4.5 to 4.8; with evenly spaced voids 5.0 to 5.5;
+  - **longer bonds only seem to help** (3.4 to 3.5): some reach straight across
+    a void. With those cut it's 4.5 to 6.3. Any carving method must cut them;
+  - **the elastic part is sound:** with breaking switched off, stiffness
+    follows a power of 2.4. The excess comes from how the model breaks;
+  - **coarse spheres make it worse, but aren't the main cause.** The same two
+    layouts of 12.5 mm voids, in packings grown at a solid fraction of 0.62:
+
+    | Sphere width | Spheres across a void | Packings | Strength | Stiffness |
+    |---|---|---|---|---|
+    | 6.25 mm | 2.0 | 4 | 6.1 | 7.6 |
+    | 5.0 mm | 2.5 | 4 | 6.0 | 4.8 |
+    | 3.0 mm | 4.2 | 3 | 4.6 | 3.4 |
+    | 2.1 mm | 6.0 | 2 | 4.4 | 2.5 |
+
+    So the studies need a minimum of spheres across a void. The spec's §1 says
+    the same from a weaker comparison, across two packing recipes: replace its
+    numbers with these.
+- **Not tried:** a calibrated material, bending, other void shares at the finest
+  size, or a solid that changes with density.
+
 ## Since the last handoff (what git doesn't show)
 
 - **Approved in conversation (2026-12-23):** starting the amd64 runs, decision

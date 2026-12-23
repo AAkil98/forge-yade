@@ -1213,9 +1213,10 @@ A folder is a data store only once `forge store init` has made it one
    on §4.4.
 2. Which lab data and CT scans exist already, in which formats, and under
    which usage terms? This will come with the studies specifications.
-3. To measure at M1: how much data a run writes. Snapshots and CT scans will
-   take most of the space; if they're too large for `.npz`, we switch to HDF5
-   (DATA-5).
+3. Are snapshots and CT scans small enough for `.npz`? They'll take most of
+   the space; if they're too large, we switch to HDF5 (DATA-5). Measured at M1,
+   without either: a run of M1's test writes 0.13 MB (the median of 348; 0.40 MB
+   at most), and a packing of about 1,050 spheres 0.04 MB.
 4. A data store can hold a study's runs from two architectures, for example
    after pulling the cluster's runs to the Mac. Which ones do `forge results`
    and exhibits use (ENV-4)? I suggest keeping results per environment, with
@@ -1613,8 +1614,12 @@ keep the code maintainable as it grows.
 
 ### 10.5 Open questions
 
-None at present. Whether CI could run on arm64 was answered at M1 (decision
-0005).
+None at present. Two were answered at M1:
+
+- CI can run on arm64: GitHub provides the runners (decision 0005).
+- A push starts two jobs of about 5 minutes each (3.7 to 5.7), one for each
+  architecture, so it takes about 10 CI minutes. With an open pull request it
+  starts them twice, and takes about 20.
 
 ## 11. Agent setup
 
@@ -1916,7 +1921,8 @@ The most serious risks come first.
   record holds at most 50 GB in 100 files.
 
   *Mitigation:*
-  - measure how much data a run writes, at M1 (§7.8);
+  - measure how much data a run writes: 0.13 MB at M1, without snapshots
+    (§7.8). Measure it again with the first study that records them;
   - set snapshot intervals per study;
   - HDF5 as the fallback format (DATA-5);
   - archives hold only what the exhibits need, plus provenance (PAPER-10);
@@ -1971,7 +1977,7 @@ answers them and when. The full questions stay in their sections.
 | Project lead | any time | the next materials (§1.6); a deadline for the first paper (§12.7) |
 | Project lead | before G6 is built | how others will use forge-yade, on their machines or as a service (§1.6); who accepts a material for a user who can't judge it (§1.6) |
 | Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
-| Measurement | at M1 | data per run (§7.8) |
+| Measurement | with the first study that records snapshots | their size, and whether `.npz` still suits them (§7.8) |
 | Measurement | at M4 | REPRO-6's default margin (§3.7); samples per parameter (§8.4) |
 | Project lead, with M4's results | at M4 | how to report parameter values when several sets fit (§8.4); what R3 means for a calibration (§8.4) |
 | Check | before M5 | license obligations for archived images (§9.4) |
