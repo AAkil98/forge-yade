@@ -28,24 +28,18 @@ history is the session log.
   Mac's 312 are complete, none failed. When amd64's are too, make the test,
   once: see "For the comparison". Until then, leave `analysis/` alone, so that
   both sides use the same code
-- **Parked: the benchmark (ENV-8, criterion 5),** on the branch
-  `m1/benchmark`, without a pull request. Its study can't finish as committed:
-  see "For the benchmark". It waits for the lead's answer
+- **The benchmark (ENV-8) ran on 2026-12-23,** and all of criterion 5's figures
+  are in the spec (§4.3, §6.5, §7.8, §10.5): see "For the benchmark"
 - **Still to do, to finish M1:**
   - rebuild the demo paper's exhibits from `main`, once the comparison is done,
     in a pull request of their own. They've been stale since #49, as agreed:
     `forge paper check demo` fails until then, so criterion 2 waits for it;
   - criterion 1 for real: a fresh clone, `forge run` and `forge paper build`;
-  - the regression reference, with the R2 check moved onto its run. **It
-    can't be M1's study as it stands:** see the lead's list below;
-  - criterion 5's figures, written into the spec with the benchmark's. Measured
-    so far:
-    - a run writes 0.13 MB (median of 348; 0.40 MB at most), and a packing
-      0.04 MB. No run has written snapshots yet, and §7.8 expects them to take
-      most of the space: say so in the spec;
-    - a push starts two CI jobs of about 5 minutes (3.7 to 5.7), and two more
-      with an open pull request. arm64 runners are available;
-    - resuming from a checkpoint is in the spec already (decision 0022);
+  - the regression reference, with the R2 check moved onto its run. Decision
+    0024 (branch `m1/regression-reference`) settles what it runs: M1's test at
+    -1/s, 16 replicates, margins of 5% and 10%. Still to build: the study, its
+    reference values from the Mac, and the test. Measure its time in CI first:
+    an estimated 5 to 11 minutes, with about 9 free;
   - smaller items:
     - `forge check` doesn't notice a key metric that doesn't exist. `forge
       plan` only warns, and `forge compare` fails;
@@ -61,12 +55,6 @@ history is the session log.
   - **a backup of `~/data/forge-yade`.** Pressing: it holds the only copy of
     the runs behind the committed exhibits, and of the comparison's Mac side.
     `~/code/drafts/` has none either;
-  - **what the regression reference runs** (QUAL-3). §12.1 names M1's study,
-    but its modulus needs about 190 replicates for a 2% margin, at about 330 s
-    each on a runner. The full tier has about 9 of its 15 minutes left, room
-    for about 7. A smaller, faster study with wider margins needs a decision
-    record;
-  - whether to change the benchmark as proposed under "For the benchmark";
   - whether to post the bug report on YADE's checkpoints, drafted in
     `~/code/drafts/yade-bug-cpmphys-not-saved.md`;
   - the size of §6.2's density sweep, when M2 is planned: 42 runs are too few
@@ -135,12 +123,22 @@ history is the session log.
   At 0.62 it holds (2.2% to 2.4%, two seeds), but settles slowly: still 0.005
   to 0.009 after about 42,000 steps. Probably the walls help small packings
   jam, and less so as the spheres get smaller. That part isn't tested.
-- **Proposed, not answered yet:** for the three finer sizes, in this study
-  only, `packing.method.solid_fraction = 0.62` and
-  `packing.method.max_unbalanced = 0.05`. Good enough for measuring speed, not
-  for results. An estimate of 15 to 20 minutes; the finest size is untried.
-- **Speeds so far, for packings only:** 2,500 steps/s with 1,050 spheres, and
-  519 with 4,900: about in proportion.
+- **Settled with the lead (2026-12-23),** for the finer sizes in this study
+  only: an unbalanced force limit of 0.05, and a solid fraction of 0.62 at 1.5
+  and 1.0 mm. At 0.7 mm it's the lower of 0.63 and 0.64 that settles: 0.63. Good
+  enough for measuring speed, not for results.
+- **The finer the spheres, the denser the packing must be.** At 0.62, packings
+  reached 0.05 after about 13,500 steps at 2.0 mm, 14,600 at 1.5, 15,200 at 1.2
+  and 16,800 at 1.04. At 0.7 mm one was still going after 54,000. At 0.63 it
+  took 15,600 steps, and at 0.64 14,200.
+- **One process at a time:** with three at once, the largest packing went nearly
+  30% slower on the Mac. Studies that run many at once are slower per run than
+  the benchmark says.
+- **It ran in 27 min,** from a clean clone at 6b95618: 8 min for the finest
+  packing and 14 for its run. A single run each, so the speeds have no scatter.
+- **Fine specimens are expensive:** at M1's loading rate, about 3 h a run with
+  17,000 spheres and 14 h with 50,000. That bears on the studies spec, whose
+  carved voids need finer spheres than M1's.
 - **It matters for M2 and the studies spec:** larger or finer specimens can't
   use M1's recipe as it is, and calibrated values hold only for the packing
   density they were calibrated at (CAL-6). Settle the density first. M1's own
@@ -148,6 +146,46 @@ history is the session log.
 - **Run it on power,** with macOS's low power mode off (`pmset -g`, `powermode
   0`), and nothing else running. This Mac turns it on when on battery, which is
   the likely reason runs drop from 1200 to 750 steps/s.
+
+## For the studies spec (parked on 2026-12-23, at the lead's request)
+
+- **Where it is:** the branch `m1/studies-spec`, at d262169, without a pull
+  request. Sections 1 and 2 of 7 are drafted. The lead approved section 2's
+  targets, and bending as the test that sets the strength in tension. Next is
+  section 3, the model.
+- **The problem to settle first:** the paper asks whether one solid, with
+  spherical voids carved out, predicts AAC's strength at other densities. AAC's
+  strength follows its density to a power of 1.5 to 2.6. The model's follows it
+  to about 4 or more, so as it stands the answer would be no.
+- **What was tried (2026-12-23):** throwaway runs with M1's uncalibrated
+  material, on two packings unless said otherwise, at about 20% of voids. They
+  were loaded at -1/s, ten times M1's rate. For the solid that changes the peak
+  stress by 1.6% (the pilot); with voids it's untested. The spec's §1 doesn't
+  say so yet. Scripts and raw results:
+  `~/code/drafts/forge-yade-void-trials-2026-12-23/`.
+  - **no single setting fixes it.** Unchanged, the power is 4.3. With another
+    friction angle, ductility, cohesion, shear stiffness or platen friction it's
+    4.2 to 5.3; with CPM's crushing limit (`epsSoft`) 4.4 to 4.9; with
+    overlapping or mixed voids 4.5 to 4.8; with evenly spaced voids 5.0 to 5.5;
+  - **longer bonds only seem to help** (3.4 to 3.5): some reach straight across
+    a void. With those cut it's 4.5 to 6.3. Any carving method must cut them;
+  - **the elastic part is sound:** with breaking switched off, stiffness
+    follows a power of 2.4. The excess comes from how the model breaks;
+  - **coarse spheres make it worse, but aren't the main cause.** The same two
+    layouts of 12.5 mm voids, in packings grown at a solid fraction of 0.62:
+
+    | Sphere width | Spheres across a void | Packings | Strength | Stiffness |
+    |---|---|---|---|---|
+    | 6.25 mm | 2.0 | 4 | 6.1 | 7.6 |
+    | 5.0 mm | 2.5 | 4 | 6.0 | 4.8 |
+    | 3.0 mm | 4.2 | 3 | 4.6 | 3.4 |
+    | 2.1 mm | 6.0 | 2 | 4.4 | 2.5 |
+
+    So the studies need a minimum of spheres across a void. The spec's §1 says
+    the same from a weaker comparison, across two packing recipes: replace its
+    numbers with these.
+- **Not tried:** a calibrated material, bending, M1's own loading rate, other
+  void shares at the finest size, or a solid that changes with density.
 
 ## Since the last handoff (what git doesn't show)
 

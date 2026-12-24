@@ -520,17 +520,41 @@ YADE's mechanical solver runs on CPUs, so no GPUs are needed.
 
 A run's cost grows with the number of particles times the number of time
 steps. The number of steps grows with the ratio of specimen size to particle
-size, and with slower loading. Rough orders of magnitude, to be replaced by
-benchmarks (ENV-8):
+size, and with slower loading. The benchmark (ENV-8) measured M1's cube, filled
+with finer and finer spheres, on the Mac: an Apple M4 Pro on power, running one
+process at a time (2026-12-23).
 
-- **Homogenized specimens:** about 10⁴–10⁵ particles; minutes to hours per run
-  on one core. A Mac or workstation is enough.
+| Spheres | Mean radius | Speed | M1's test, estimated |
+|---|---|---|---|
+| 1,051 | 2.5 mm | 1,125 steps/s | 3 min |
+| 5,029 | 1.5 mm | 270 steps/s | 20 min |
+| 16,974 | 1.0 mm | 44 steps/s | 3 h |
+| 50,285 | 0.7 mm | 13 steps/s | 14 h |
+
+The last column is the time to load to 0.6% strain at M1's -0.1/s, just past the
+peak, from each run's steps per second of simulated time. Loading ten times
+faster takes a tenth of it, where the results allow that. Growing the packing
+comes on top: 8 min for the finest.
+
+- **Finer spheres cost twice over.** Each step takes longer, by more than the
+  number of spheres (88 times longer for 48 times as many), and there are more
+  steps.
+- **Several runs at once are slower each:** with three, the largest packing grew
+  nearly 30% slower.
+- **GitHub's amd64 runners** made 290 to 650 steps/s with M1's spheres. No
+  workstation or cluster has been measured yet.
+
+What that means for our specimens, extrapolated beyond 50,000 particles:
+
+- **Homogenized specimens:** about 10⁴–10⁵ particles; from about an hour to
+  more than a day per run on one core, at M1's loading rate. A Mac or
+  workstation is enough for small studies.
 - **Explicit pores:** particles must be several times smaller than the pores.
   At full lab size (e.g., a 100 mm cube with sub-millimetre pores), that means
   hundreds of millions of particles, which is out of reach. Explicit-pore
   studies therefore use small specimens (millimetres to a few centimetres,
-  sized by RVE checks). That's about 10⁵–10⁶ particles and hours to days per
-  run, on a workstation or cluster.
+  sized by RVE checks). That's about 10⁵–10⁶ particles, and from more than a
+  day to weeks per run at that rate, on a workstation or cluster.
 
 Requirements:
 
@@ -1213,9 +1237,10 @@ A folder is a data store only once `forge store init` has made it one
    on §4.4.
 2. Which lab data and CT scans exist already, in which formats, and under
    which usage terms? This will come with the studies specifications.
-3. To measure at M1: how much data a run writes. Snapshots and CT scans will
-   take most of the space; if they're too large for `.npz`, we switch to HDF5
-   (DATA-5).
+3. Are snapshots and CT scans small enough for `.npz`? They'll take most of
+   the space; if they're too large, we switch to HDF5 (DATA-5). Measured at M1,
+   without either: a run of M1's test writes 0.13 MB (the median of 348; 0.40 MB
+   at most), and a packing of about 1,050 spheres 0.04 MB.
 4. A data store can hold a study's runs from two architectures, for example
    after pulling the cluster's runs to the Mac. Which ones do `forge results`
    and exhibits use (ENV-4)? I suggest keeping results per environment, with
@@ -1615,8 +1640,12 @@ keep the code maintainable as it grows.
 
 ### 10.5 Open questions
 
-None at present. Whether CI could run on arm64 was answered at M1 (decision
-0005).
+None at present. Two were answered at M1:
+
+- CI can run on arm64: GitHub provides the runners (decision 0005).
+- A push starts two jobs of about 5 minutes each (3.7 to 5.7), one for each
+  architecture, so it takes about 10 CI minutes. With an open pull request it
+  starts them twice, and takes about 20.
 
 ## 11. Agent setup
 
@@ -1919,7 +1948,8 @@ The most serious risks come first.
   record holds at most 50 GB in 100 files.
 
   *Mitigation:*
-  - measure how much data a run writes, at M1 (§7.8);
+  - measure how much data a run writes: 0.13 MB at M1, without snapshots
+    (§7.8). Measure it again with the first study that records them;
   - set snapshot intervals per study;
   - HDF5 as the fallback format (DATA-5);
   - archives hold only what the exhibits need, plus provenance (PAPER-10);
@@ -1974,7 +2004,7 @@ answers them and when. The full questions stay in their sections.
 | Project lead | any time | the next materials (§1.6); a deadline for the first paper (§12.7) |
 | Project lead | before G6 is built | how others will use forge-yade, on their machines or as a service (§1.6); who accepts a material for a user who can't judge it (§1.6) |
 | Studies specification | before M4 | which lab data and CT scans exist (§7.8); curves or values as targets (§8.4); whether the first paper needs a cluster (§12.7) |
-| Measurement | at M1 | data per run (§7.8) |
+| Measurement | with the first study that records snapshots | their size, and whether `.npz` still suits them (§7.8) |
 | Measurement | at M4 | REPRO-6's default margin (§3.7); samples per parameter (§8.4) |
 | Project lead, with M4's results | at M4 | how to report parameter values when several sets fit (§8.4); what R3 means for a calibration (§8.4) |
 | Check | before M5 | license obligations for archived images (§9.4) |
