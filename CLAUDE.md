@@ -50,7 +50,9 @@ glossary's terms with its meanings (CONCEPT-1).
 
 - Never commit or push to `main`. Each unit gets a branch cut from `main`,
   named `<milestone>/<unit>`, for example `m1/claude-md`.
-- Commit and push work in progress often: machines can crash.
+- Commit and push work in progress often: machines can crash. A hook runs the
+  quick tier before each commit and refuses it on a failure (QUAL-5). Skip it
+  with `--no-verify` only to save unfinished work on a branch.
 - Stage explicit paths. Never `git add -A` or `git add .`: untracked scratch
   files must stay out of commits.
 - Open a pull request whose title is a conventional commit message. The

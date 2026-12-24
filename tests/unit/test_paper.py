@@ -232,7 +232,7 @@ def test_the_example_paper_names_its_journal_and_studies(tmp_path: Path) -> None
     assert found.doi is None
 
 
-@pytest.mark.req("PAPER-9", "PAPER-12")
+@pytest.mark.req("PAPER-6")
 def test_a_reserved_doi_is_kept(tmp_path: Path) -> None:
     """`forge release` writes it, for the authors to commit."""
     doi = "10.5281/zenodo.1234567"
@@ -258,7 +258,7 @@ def test_a_bad_paper_is_refused(tmp_path: Path, text: str, message: str) -> None
         paper(tmp_path, text)
 
 
-@pytest.mark.req("PAPER-6", "PAPER-9")
+@pytest.mark.req("PAPER-6")
 @pytest.mark.parametrize(
     ("old", "new", "message"),
     [

@@ -19,7 +19,7 @@ Podman should work too, but hasn't been checked yet.
 git clone https://github.com/AAkil98/forge-yade.git
 cd forge-yade
 
-# 2. Turn on the hook that refuses pushes to main
+# 2. Turn on the hooks: no pushes to main, no commits while the tests fail
 git config core.hooksPath tools/hooks
 
 # 3. Choose a folder for the data store: packings, runs and results

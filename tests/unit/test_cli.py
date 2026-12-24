@@ -457,6 +457,15 @@ def test_a_secret_in_the_history_is_found(repo: Path) -> None:
     assert not cli.no_secrets(repo)
 
 
+@pytest.mark.req("QUAL-7", "SCOPE-1")
+def test_a_secret_is_found_before_its_commit(repo: Path) -> None:
+    """Once it's staged, which is when the pre-commit hook looks (QUAL-5)."""
+    (repo / "settings.env").write_text(f"GITHUB_TOKEN={FAKE}\n", encoding="utf-8")
+    assert cli.no_secrets(repo)
+    git(repo, "add", "settings.env")
+    assert not cli.no_secrets(repo)
+
+
 # Tests of forge run, for decision 0012. YADE is played by the stand-in
 # of tests/unit/stand_in_yade.py.
 
