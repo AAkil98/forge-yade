@@ -3,13 +3,13 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-24, by Claude, during a session, with the
-  integration tier
-- **main:** 4498da3 (#65). This handoff's own pull request merges on top of
+- **Updated:** 2026-12-24, by Claude, during a session, with the checks of the
+  repo itself
+- **main:** b774e37 (#66). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
   0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
-  0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011, 0012,
-  0016 and 0022; the data store contract (0010) by 0013
+  0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011,
+  0012, 0016 and 0022; the data store contract (0010) by 0013
 - **Milestone:** M1, still open, but all five of its criteria are met. Done since
   #57:
   - **criterion 1 passes:** on 2026-12-24, a fresh clone of 48242ef with an empty
@@ -34,22 +34,29 @@ history is the session log.
   - CI checks each commit once (#65): a pull request from a branch of this repo
     no longer starts its own run. Limiting pushes to `main` instead would have
     gone against QUAL-8's "every push";
-  - the integration tier, `forge test --integration`, with Docker only, in this
-    handoff's own pull request (decision 0025). QUAL-5 asks for it at each
-    milestone gate: run it on the Mac, and its workflow on Linux, before the
-    gate review. Podman waits for a machine that needs it (the lead asked why
-    we'd need it, on 2026-12-24);
+  - the integration tier, `forge test --integration`, with Docker only (#66,
+    decision 0025). QUAL-5 asks for it at each milestone gate: run it on the
+    Mac, and its workflow on Linux, before the gate review. Podman waits for a
+    machine that needs it (the lead asked why we'd need it, on 2026-12-24);
   - Ctrl-C at a real `forge run`, in a pseudo-terminal: it stops at once, with
-    exit code 130 and its claims released
+    exit code 130 and its claims released;
+  - every requirement verified by test whose code exists is now cited by one
+    (QUAL-11, ROAD-1), in this handoff's own pull request. `tests/repo/` checks
+    the repo itself: pins, decision records, spec changes, silenced findings,
+    this handoff's commits, and what git holds. The 26 left uncited wait for
+    code that comes after M1
 - **Still to do, to finish M1:**
   - smaller items:
-    - QUAL-11: 38 requirements verified by test are cited by none. By a first
-      reading, 26 wait for code that comes after M1. These 12 need a test or a
-      citation before the gate (ROAD-1): SCOPE-1, REPRO-2, ENV-1, ENV-2, ENV-4,
-      ARCH-6, DATA-1, QUAL-1, QUAL-6, QUAL-10, AGENT-2 and ROAD-3;
+    - the demo paper: its author is Abderrahim Akil, and the modulus fit needs
+      more than two rows in its band, once no stored run is found to lose its
+      modulus (both the lead's, 2026-12-24). One unit, so that the exhibits are
+      rebuilt once;
     - in run-directory.md §3, the broken claim's name and its `taken-over`
       file, as #33 built them;
-  - then the gate review, and `spec-v2`.
+  - then the gate review, and `spec-v2`. For the review: Appendix A says that
+    planning "refuses" a study whose runs would mix environments (ENV-4). It
+    can't happen: a plan has one environment, and runs from another don't count.
+    The wording should say so, by decision record.
 - **The studies specification is parked,** at the lead's request: see "For the
   studies spec". The graphical interface's and machine learning's specs still
   come after M1.
@@ -60,12 +67,8 @@ history is the session log.
 - **No backup of the data stores for now:** the lead set it aside on 2026-12-24.
   `~/data/forge-yade` holds the only copy of the runs behind the committed
   exhibits, so look twice before deleting anything there.
-- **Waiting on the lead,** the first two before the gate:
-  - the text and the author of `papers/demo/manuscript.tex`. Claude drafted
-    the text, and "The forge-yade authors" is a placeholder;
-  - whether the modulus fit needs more than two rows in its band. Claude would
-    require more, once no stored run is found to lose its modulus. It changes
-    the analysis code, so the exhibits would be rebuilt;
+- **Waiting on the lead:**
+  - the text of `papers/demo/manuscript.tex`, before the gate. Claude drafted it;
   - whether to post the bug report on YADE's checkpoints, drafted in
     `~/code/drafts/yade-bug-cpmphys-not-saved.md`;
   - the size of §6.2's density sweep, when M2 is planned: 42 runs are too few
@@ -73,8 +76,6 @@ history is the session log.
   - still open from earlier sessions:
     - how a study's override of a material value is credited;
     - whether to exempt `forge check` from needing a data store;
-    - whether `CLAUDE.md`'s closing step 2 should say that the handoff names
-      only `main`'s commits, tags and pull-request numbers;
     - around 2027-01-17, one more dry-run report of the image pruning, then a
       one-line PR so the weekly run deletes.
 
@@ -146,7 +147,7 @@ history is the session log.
 - **One process at a time:** with three at once, the largest packing went nearly
   30% slower on the Mac. Studies that run many at once are slower per run than
   the benchmark says.
-- **It ran in 27 min,** from a clean clone at 6b95618: 8 min for the finest
+- **It ran in 27 min,** from a clean clone of #59's branch: 8 min for the finest
   packing and 14 for its run. A single run each, so the speeds have no scatter.
 - **Fine specimens are expensive:** at M1's loading rate, about 3 h a run with
   17,000 spheres and 14 h with 50,000. That bears on the studies spec, whose

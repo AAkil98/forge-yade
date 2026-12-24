@@ -918,7 +918,9 @@ def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
         path.relative_to(repo).as_posix()
         for path in (repo / "tests" / "script").glob("*.sh")
     )
-    spec = ("tools/check_spec.py", "docs/spec/project.md", "--tests", "tests")
+    # The images workflow runs the environment tier, so it cites requirements too.
+    cited = ("tests", ".github/workflows")
+    spec = ("tools/check_spec.py", "docs/spec/project.md", "--tests", *cited)
     yade_tests = [("simulation tests", partial(simulation_tests, repo))]
     # The caches would outlive the container in the mounted repo, and a new
     # container never finds them, so the tools keep none.

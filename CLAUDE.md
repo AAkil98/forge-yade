@@ -25,9 +25,9 @@ glossary's terms with its meanings (CONCEPT-1).
   any handoff mid-session, for example when context is about to compact:
   1. leave no uncommitted work: finish the unit, or park it as a pushed
      work-in-progress commit on its branch;
-  2. rewrite `docs/handoff.md` with the hashes as they are now. Record only
-     what git doesn't show: decisions taken in conversation, approaches
-     dropped, surprises;
+  2. rewrite `docs/handoff.md` with the hashes as they are now, and only those
+     that a fresh clone has (a test checks). Record only what git doesn't
+     show: decisions taken in conversation, approaches dropped, surprises;
   3. document the session's lessons in the repo, next to what they explain;
      propose copying to the knowledge base those that apply across projects
      (decision 0004);
@@ -69,11 +69,12 @@ glossary's terms with its meanings (CONCEPT-1).
 After `spec-v1`, a change to a requirement, its verification method or an
 interface needs a decision record in `docs/decisions/` (QUAL-10), which the
 project lead approves. The spec cites the record. Changes in wording only
-need none: say so in the commit message.
+need none: call them editorial in the commit message (a test looks for it).
 
 Check the spec after every edit:
 
-    python3 -I tools/check_spec.py docs/spec/project.md --tests tests
+    python3 -I tools/check_spec.py docs/spec/project.md \
+        --tests tests .github/workflows
 
 ## Code (once it exists)
 

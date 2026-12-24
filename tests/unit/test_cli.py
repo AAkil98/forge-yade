@@ -432,7 +432,7 @@ def test_forge_plan_fails_on_a_study_that_doesnt_exist(
     assert "studies/no-such-study/study.toml doesn't exist" in capsys.readouterr().err
 
 
-@pytest.mark.req("QUAL-7")
+@pytest.mark.req("QUAL-7", "DATA-1")
 def test_a_file_of_1_mb_or_more_in_git_is_found(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -447,7 +447,7 @@ def test_a_file_of_1_mb_or_more_in_git_is_found(
     assert "at.bin" in capsys.readouterr().err
 
 
-@pytest.mark.req("QUAL-7")
+@pytest.mark.req("QUAL-7", "SCOPE-1")
 def test_a_secret_in_the_history_is_found(repo: Path) -> None:
     """A secret is found in a commit even after a later commit removed it."""
     assert cli.no_secrets(repo)
