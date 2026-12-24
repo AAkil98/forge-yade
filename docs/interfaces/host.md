@@ -4,7 +4,7 @@
   containers (§5.5)
 - **Requirements:** ARCH-7, ENV-5, ENV-6, ENV-9, ENV-10, DATA-2, REPRO-1,
   REPRO-6, QUAL-4, PAPER-9
-- **Amended by:** decisions 0007, 0018, 0019, 0020 and 0021
+- **Amended by:** decisions 0007, 0018 to 0021 and 0025
 - **Version:** none; the script and the code it starts come from the same
   checkout
 
@@ -69,6 +69,7 @@ and gets what §4 gives every container.
 | Command | Container | Extra access |
 |---|---|---|
 | `forge test` | dev, then TeX for each paper with built exhibits, unless `--quick` is given (decision 0019) | none, and no data store: no `/forge/store` or `/forge/cache` mount, no `FORGE_DATA_STORE` or `FORGE_INDEX_CACHE` (QUAL-4). It needs no `forge.local.env` (decision 0007) |
+| `forge test --integration` | none of its own: the script hands over to `tests/integration/run.sh` on the host, with the runtime's name (decision 0025) | what the host user has. It starts containers through copies of the script, so each gets what this contract says |
 | `forge paper build` | environment, then TeX for the manuscript | the TeX container sees only `papers/<paper>/`, at `/forge/paper` (decision 0018) |
 | `forge paper check` | environment | none, and no data store, like `forge test`; it needs no `forge.local.env` (decision 0020) |
 | `forge compare … --against <folder>` | environment | that folder, anywhere on the host, read-only at `/forge/against` (decision 0021) |
@@ -139,9 +140,20 @@ does a manuscript that doesn't compile (§3).
   check the image reference, user, mounts, variables, network flag and exit
   code (ENV-9, ARCH-8). They also check the parsing of `forge.local.env`,
   including every error case.
-- **Integration tier:** the same checks with real Docker and Podman on the
-  Mac, and Apptainer on the cluster at M3. Inside the container: no network,
-  only the allowed variables, and files written belong to the host user.
+- **Integration tier** (`forge test --integration`, decision 0025): the script
+  with a real runtime, the one it would use on this machine. In a copy of the
+  repo, a probe takes the place of forge's package. From inside the container,
+  it checks the image, user, mounts, variables, arguments and temporary
+  storage, and that there's no network. The files written must belong to the
+  host user, the exit code must come through, and the TeX container must
+  compile the demo paper.
+  - It runs with Docker on the Mac, and on Linux in the `integration` workflow.
+    Docker Desktop shows every bind-mounted file as the Mac's user, whoever
+    wrote it, so only Linux can check whose they are.
+  - Podman gets it once a machine needs Podman, and Apptainer at M3.
+- **Ctrl-C** was typed at a real `forge run` with Docker on the Mac, through a
+  pseudo-terminal, on 2026-12-24: it stopped at once with exit code 130, and
+  released its claims.
 
 ## 7. To verify
 
@@ -150,9 +162,5 @@ does a manuscript that doesn't compile (§3).
    cluster (§4.4).
 3. That SIF checksums are stable when the same digest is converted twice;
    if not, keep the first SIF and treat it as the copy of record (M3).
-4. Real Podman on the Mac (§6's integration tier). On 2026-12-18 the
-   script ran with real Docker only, with a throwaway probe as the
-   `forge_yade` module: everything in §4 held in both images.
-5. That files written in the containers belong to the host user on a
-   Linux host. Docker Desktop shows every bind-mounted file as the Mac's
-   user, whoever wrote it, so the Mac can't check this.
+4. Real Podman, before the first machine that needs it: set
+   `FORGE_RUNTIME=podman`, then run the integration tier.
