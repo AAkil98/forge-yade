@@ -3,13 +3,13 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-24, by Claude, during a session, with the demo
-  paper's exhibits and the contract on claims
-- **main:** e1f6cc6 (#68). This handoff's own pull request merges on top of
+- **Updated:** 2026-12-24, by Claude, during a session, with the fix to
+  taking over claims
+- **main:** 5e579c5 (#69). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
   0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
   0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011,
-  0012, 0016, 0022 and 0026; the data store contract (0010) by 0013
+  0012, 0016, 0022, 0026 and 0027; the data store contract (0010) by 0013
 - **Milestone:** M1, still open, but all five of its criteria are met. Done since
   #57:
   - **criterion 1 passes:** on 2026-12-24, a fresh clone of 48242ef with an empty
@@ -26,8 +26,8 @@ history is the session log.
   - the regression reference, `m1-regression` (#60, #61, decision 0024). The R2
     check stays on the launching tests' study;
   - the demo paper's exhibits, rebuilt from `main` at 53f7e94 (#62), then at
-    e1f6cc6, in this handoff's own pull request. `forge paper check demo` passes
-    (criterion 2). Neither time did the value or the figure change by a byte;
+    e1f6cc6 (#69). `forge paper check demo` passes (criterion 2). Neither time
+    did the value or the figure change by a byte;
   - a key metric that doesn't exist is refused when a study is loaded, so by
     `forge check`, `plan` and `run` too (#64). `plan` used to warn only, and
     `compare` failed once every run was done;
@@ -49,19 +49,15 @@ history is the session log.
     modulus: of 680, 675 have 10 rows or more, with the same metrics as before,
     and the other 5 were refused already. Those are the pilot's runs that ended
     while seating (decision 0016);
-  - the run-directory contract says how an abandoned claim is taken over, as
-    #33 built it (decision 0026), in this handoff's own pull request
-- **Still to do, to finish M1:**
-  - smaller items:
-    - `take_over` in `claims.py` should write `taken-over` before the rename, not
-      after. As it is, two launchers can hold one run, though only if a launcher
-      stopped right after `mkdir` and three others then meet within one file
-      write (decision 0026). Reproduced by replaying that order of events.
-      Proposed to the lead, not approved yet;
-  - then the gate review, and `spec-v2`. For the review: Appendix A says that
-    planning "refuses" a study whose runs would mix environments (ENV-4). It
-    can't happen: a plan has one environment, and runs from another don't count.
-    The wording should say so, by decision record.
+  - the run-directory contract says how an abandoned claim is taken over (#69,
+    decision 0026). Writing that down showed that two launchers could end up
+    holding one run; fixed in this handoff's own pull request (decision 0027)
+- **Still to do, to finish M1:** the gate review, then `spec-v2`.
+  - An independent, read-only agent is reading `main` at 5e579c5 for it, as the
+    lead asked on 2026-12-24.
+  - Appendix A says that planning "refuses" a study whose runs would mix
+    environments (ENV-4). It can't happen: a plan has one environment, and runs
+    from another don't count. The wording should say so, by decision record.
 - **The studies specification is parked,** at the lead's request: see "For the
   studies spec". The graphical interface's and machine learning's specs still
   come after M1.

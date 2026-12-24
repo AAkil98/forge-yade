@@ -1,6 +1,7 @@
 # 0026. Taking over an abandoned claim: the names the launcher relies on
 
-- **Status:** accepted (merging this record is the approval)
+- **Status:** accepted (merging this record is the approval); rule 2 amended by
+  0027, which closes the gap below
 - **Date:** 2026-12-24
 - **Changes:** the run-directory contract, `docs/interfaces/run-directory.md`:
   §3 says how a claim is taken over, as the launcher has done since #33, and

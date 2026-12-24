@@ -4,7 +4,8 @@
   `analysis/`, `store/` (§5.5)
 - **Requirements:** ARCH-2, ARCH-11, DATA-3, DATA-4, EXP-6, EXP-7, EXP-8,
   EXP-10, EXP-11, EXP-12, REPRO-4, REPRO-7
-- **Amended by:** decisions 0008, 0009, 0011, 0012, 0016, 0022 and 0026
+- **Amended by:** decisions 0008, 0009, 0011, 0012, 0016, 0022, 0026 and
+  0027
 - **Version:** every JSON file of a run or packing directory names the
   directory's format version: `"format": "run-directory/1"` (decision 0008).
   Readers refuse versions they don't know, and forge keeps reading every
@@ -84,16 +85,16 @@ Only complete directories are copied between data stores (DATA-3).
   file that the checking launcher makes in the folder holding the run
   directories, so both times come from the same file system, not from two
   machines' clocks.
-- To **take over** an abandoned claim (decision 0026), a launcher:
-  1. renames `.claim/` to `.claim-broken-<time>/`, where `<time>` is the
+- To **take over** an abandoned claim (decisions 0026 and 0027), a launcher:
+  1. writes an empty file, `taken-over`, into `.claim/`;
+  2. renames `.claim/` to `.claim-broken-<time>/`, where `<time>` is the
      claim's last heartbeat, in nanoseconds;
-  2. writes an empty file, `taken-over`, into the renamed folder;
   3. claims the run as usual.
 
   Only one launcher wins. Those that saw the same claim abandoned all choose
   the same name, and a folder can't be renamed onto one that isn't empty. So a
   late launcher's rename fails, even if `.claim/` is by then the winner's new
-  claim, and it moves on.
+  claim, and it moves on. The `taken-over` it may have left there does no harm.
 - Broken claims are deleted when the run completes.
 
 ## 4. Completion, in this order

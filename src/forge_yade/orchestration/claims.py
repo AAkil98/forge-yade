@@ -13,7 +13,8 @@ The contract is docs/interfaces/run-directory.md §3 to §5:
   `.claim-broken-<time>`, where the time is the abandoned heartbeat's, in
   nanoseconds. Two launchers taking over the same claim pick the same name,
   and a folder can't be renamed onto one that isn't empty, so only the
-  first wins: the second's rename fails, even on the first's new claim;
+  first wins: the second's rename fails, even on the first's new claim. The
+  launcher writes `taken-over` into the claim first, so it's never empty;
 - before running, a launcher sets what earlier attempts left aside, in
   `attempts/<n>/`.
 """
@@ -46,7 +47,7 @@ BROKEN = ".claim-broken-"
 """How an abandoned claim's folder is renamed, followed by its last heartbeat."""
 
 TAKEN_OVER_FILE = "taken-over"
-"""Written into an abandoned claim once renamed, so its folder isn't empty."""
+"""Written into an abandoned claim before renaming it, so its folder isn't empty."""
 
 ATTEMPTS = "attempts"
 """Where earlier attempts are set aside, each in a numbered folder (§5)."""
@@ -126,14 +127,16 @@ def take_over(directory: Path, last: int) -> bool:
     """Take over an abandoned claim whose last heartbeat was `last`.
 
     Returns whether we now hold the directory. Only one launcher can rename
-    the claim to `.claim-broken-<last>`: once renamed, it isn't empty.
+    the claim to `.claim-broken-<last>`, since that folder is never empty: we
+    write into the claim before renaming it (decision 0027). If we're late, and
+    the claim is already another launcher's, the file does it no harm.
     """
-    broken = directory / f"{BROKEN}{last}"
+    held = directory / CLAIM
     try:
-        (directory / CLAIM).rename(broken)
+        (held / TAKEN_OVER_FILE).touch()
+        held.rename(directory / f"{BROKEN}{last}")
     except OSError:
         return False
-    (broken / TAKEN_OVER_FILE).touch()
     return claim(directory)
 
 
