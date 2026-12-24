@@ -302,7 +302,7 @@ def test_renaming_a_catalog_entry_changes_no_id(store: Path, tmp_path: Path) -> 
     assert after.runs[0].inputs.description.material == "cc-400-renamed"
 
 
-@pytest.mark.req("EXP-6")
+@pytest.mark.req("EXP-6", "ENV-4")
 def test_every_id_changes_with_the_environment(store: Path) -> None:
     """Runs made in different environments never share a directory."""
     before = planned(store)
@@ -422,15 +422,20 @@ def test_a_runs_own_directory_comes_before_its_stale_ones(
     assert planned(store, package=package).runs[0].state == "failed"
 
 
-@pytest.mark.req("EXP-7")
+@pytest.mark.req("EXP-7", "ENV-4")
 def test_runs_from_another_environment_are_neither_done_nor_stale(
     store: Path,
 ) -> None:
-    """Stale means other code, not another environment (ENV-4)."""
+    """Stale means other code, not another environment.
+
+    So a study never mixes them: once the environment changes, all of it is new.
+    """
     elsewhere = planned(store, environment=OTHER_ENVIRONMENT)
     complete_packing(store, elsewhere.packings[0].inputs)
     complete_run(store, elsewhere.runs[0].inputs)
-    assert set(states(planned(store))) == {"new"}
+    plan = planned(store)
+    assert set(states(plan)) == {"new"}
+    assert {r.inputs.identity.environment_id for r in plan.runs} == {ENVIRONMENT}
 
 
 @pytest.mark.req("EXP-7")
