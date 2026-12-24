@@ -12,6 +12,7 @@ import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -36,7 +37,6 @@ from forge_yade.schemas.run_directory import Claim, read
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
 
 LAUNCHERS = 8
 """How many launchers race in the tests of races."""
@@ -65,11 +65,15 @@ def race[T](task: Callable[[], T]) -> list[T]:
 
 
 def age(run: Path, seconds: float) -> int:
-    """Make the claim's heartbeat `seconds` old; return its time in nanoseconds."""
+    """Make the claim `seconds` old; return its time in nanoseconds.
+
+    That's its heartbeat's time or, without one, its folder's.
+    """
     heartbeat = run / CLAIM / HEARTBEAT_FILE
+    dated = heartbeat if heartbeat.exists() else run / CLAIM
     then = time.time_ns() - int(seconds * 1e9)
-    os.utime(heartbeat, ns=(then, then))
-    return heartbeat.stat().st_mtime_ns
+    os.utime(dated, ns=(then, then))
+    return dated.stat().st_mtime_ns
 
 
 # Tests of claiming, for run-directory.md §3.
@@ -163,6 +167,52 @@ def test_a_late_launcher_cant_take_over_the_new_claim(
     owner = (run / CLAIM / OWNER_FILE).read_bytes()
     assert not take_over(run, last)
     assert (run / CLAIM / OWNER_FILE).read_bytes() == owner
+
+
+@pytest.mark.req("EXP-10")
+def test_a_late_launcher_cant_take_over_a_claim_made_during_a_take_over(
+    run: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Even an empty claim's folder is never empty once renamed (decision 0027).
+
+    Three launchers: the first renames the old claim, and at that very moment
+    the second claims the run and the third, late, tries to take it over.
+    """
+    (run / CLAIM).mkdir(parents=True)
+    last = age(run, ABANDONED_AFTER + 60)
+    real = Path.rename
+    others = []
+
+    def rename(self: Path, target: Path) -> Path:
+        moved = real(self, target)
+        monkeypatch.undo()
+        others.extend([claim(run), take_over(run, last)])
+        return moved
+
+    monkeypatch.setattr(Path, "rename", rename)
+    first = take_over(run, last)
+    assert [first, *others] == [False, True, False]
+    assert (run / CLAIM / OWNER_FILE).is_file()
+
+
+@pytest.mark.req("EXP-10")
+def test_a_take_over_that_stopped_halfway_can_be_taken_over(
+    run: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The claim counts as abandoned again, 15 minutes later."""
+    (run / CLAIM).mkdir(parents=True)
+    last = age(run, ABANDONED_AFTER + 60)
+
+    def stopped(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "rename", stopped)
+        with pytest.raises(KeyboardInterrupt):
+            take_over(run, last)
+    again = age(run, ABANDONED_AFTER + 60)
+    assert abandoned(run) == again
+    assert take_over(run, again)
 
 
 # Tests of attempts and completion, for run-directory.md §4 and §5.
