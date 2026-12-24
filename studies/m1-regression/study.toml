@@ -1,0 +1,38 @@
+# The first regression reference (QUAL-3, decision 0024): M1's test, loaded ten
+# times faster so that CI can run it on every push. It's for catching changes
+# in the code only: M1's question is answered at -0.1/s (decision 0017), so
+# nothing cites these values.
+#
+# tests/regression/ runs it, and compares it with the results committed there.
+[study]
+question = "Does a change to the code alter the results of M1's compression test?"
+seed = 20261224
+replicates = 16
+
+[[study.key_metrics]]
+name = "peak_stress"
+margin = 0.05
+reason = "What 16 replicates can show, and all that CI has time for (decision 0024)"
+
+[[study.key_metrics]]
+name = "elastic_modulus"
+margin = 0.10
+reason = "What 16 replicates can show, and all that CI has time for (decision 0024)"
+
+[study.computing]
+core_time = 700.0               # s, on the Mac: 22 s a packing and 17 s a run
+memory_per_run = 500_000_000    # B
+disk = 5_000_000                # B: up to 0.16 MB a run, and the packings
+
+[base]
+specimen = "aac-500-cube-50mm"
+protocol = "uniaxial-compression"
+
+[base.numerics]
+time_step_factor = 0.3    # 1: M1's
+damping = 0.4             # 1: M1's
+
+[base.overrides]
+"protocol.strain_rate" = -1.0       # 1/s: ten times M1's
+
+[[variations]]            # the base alone
