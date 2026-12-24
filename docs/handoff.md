@@ -3,14 +3,20 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-24, by Claude, during a session, with the demo paper's
-  exhibits
-- **main:** 53f7e94 (#61). This handoff's own pull request merges on top of
+- **Updated:** 2026-12-24, by Claude, during a session, with `forge check`'s fix
+- **main:** 48d5a67 (#63). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
   0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
   0007 and 0018 to 0021; the run-directory contract by 0008, 0009, 0011, 0012,
   0016 and 0022; the data store contract (0010) by 0013
-- **Milestone:** M1, still open. Done since #57:
+- **Milestone:** M1, still open, but all five of its criteria are met. Done since
+  #57:
+  - **criterion 1 passes:** on 2026-12-24, a fresh clone of 48242ef with an empty
+    data store went from the documented setup to the paper's PDF, with `forge
+    run --jobs 5` (6.5 min) and `forge paper build`. All 10 packings and 10 runs
+    came out identical to the originals, and so did the figure and the value.
+    The images were already on the Mac, so their first download wasn't tested.
+    The setup was spread over three documents: it's now in the README (#63);
   - **criterion 4 passes:** the Mac and amd64 agree on both key metrics. See
     "The comparison with amd64";
   - goal G6, usable without knowing DEM (#58, decision 0023);
@@ -18,15 +24,14 @@ history is the session log.
     see "For the benchmark";
   - the regression reference, `m1-regression` (#60, #61, decision 0024). The R2
     check stays on the launching tests' study;
-  - the demo paper's exhibits, rebuilt from `main` at 53f7e94 in this handoff's
-    own pull request. `forge paper check demo` passes again (criterion 2). The
-    value and the figure didn't change by a byte
-- **Proposed next: criterion 1 for real:** a fresh clone, `forge run` and
-  `forge paper build`. The lead hasn't agreed to it yet
-- **Still to do after it, to finish M1:**
+  - the demo paper's exhibits, rebuilt from `main` at 53f7e94 (#62). `forge paper
+    check demo` passes again (criterion 2). The value and the figure didn't
+    change by a byte;
+  - a key metric that doesn't exist is refused when a study is loaded, so by
+    `forge check`, `plan` and `run` too, in this handoff's own pull request.
+    `plan` used to warn only, and `compare` failed once every run was done
+- **Still to do, to finish M1:**
   - smaller items:
-    - `forge check` doesn't notice a key metric that doesn't exist. `forge
-      plan` only warns, and `forge compare` fails;
     - each push to a pull request runs CI twice, for `push` and for
       `pull_request`;
     - QUAL-11's uncited tests, the Podman check, Ctrl-C through `./forge run`
@@ -38,10 +43,10 @@ history is the session log.
 - **The studies specification is parked,** at the lead's request: see "For the
   studies spec". The graphical interface's and machine learning's specs still
   come after M1.
-- **CI's time varies with the runner.** The same commit of #61 took 8.3 and
-  12.9 min on amd64, and 7.7 and 11.0 min on arm64, of the full tier's 15.
-  That's less room than decision 0024 expected at worst. If a run goes over,
-  0024 is revisited.
+- **CI's time varies with the runner.** Over #61 to #63, jobs took 8.3 to 13.0
+  min on amd64 and 7.7 to 11.0 on arm64, of the full tier's 15. That's less
+  room than decision 0024 expected at worst. If a run goes over, 0024 is
+  revisited. Better shortened before M2's second material joins (§12.2).
 - **Waiting on the lead:**
   - **a backup of `~/data/forge-yade`,** and of amd64's store beside it.
     Pressing: the first holds the only copy of the runs behind the committed
