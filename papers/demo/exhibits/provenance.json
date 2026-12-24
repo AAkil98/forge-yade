@@ -1,8 +1,8 @@
 {
   "format": "exhibits/1",
   "paper": "demo",
-  "commit": "53f7e9415d1dc99472d7d6ae85dcf3546417dabc",
-  "fingerprint": "004a0246eeb6859e6c575d6c20d2adc23a29397053d70695c566092995589c2b",
+  "commit": "e1f6cc60d6c2a5bfcdc9faa8289ab8d71d89a184",
+  "fingerprint": "a3dc2524cf93e7306ed4c1c566976be2654bb327948b1c814d577dcc9a78f999",
   "environment": "sha256:09e02f6286b0ef6ea5e90145268b73a23c67ca7ef6481d4d882666c5dfc439ed",
   "files": {
     "stress-strain.pdf": "1aa7a738ba4f60be06ee2dee7022dbbdd219f16354b9968d32b6e798a2203c78",
@@ -55,7 +55,7 @@
       "read": {
         "runs": {},
         "results": {
-          "6fbb9a762725223308b46fb1c09d95fcbfcfd9962440977f99a60c61b1f516d3": {
+          "dcf3fb96b749299d3483eeea77541af6ea0f30577d1ff8a033abc11e8fb05dca": {
             "study": "m1-cube-compression",
             "files": {
               "statistics.csv": "bedbd3f7b6159b75bea2dd585522b818ee07c83e4d7b665d86cfcc12cacbfbe5"

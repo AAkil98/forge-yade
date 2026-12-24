@@ -4,7 +4,7 @@
   `analysis/`, `store/` (§5.5)
 - **Requirements:** ARCH-2, ARCH-11, DATA-3, DATA-4, EXP-6, EXP-7, EXP-8,
   EXP-10, EXP-11, EXP-12, REPRO-4, REPRO-7
-- **Amended by:** decisions 0008, 0009, 0011, 0012, 0016 and 0022
+- **Amended by:** decisions 0008, 0009, 0011, 0012, 0016, 0022 and 0026
 - **Version:** every JSON file of a run or packing directory names the
   directory's format version: `"format": "run-directory/1"` (decision 0008).
   Readers refuse versions they don't know, and forge keeps reading every
@@ -29,6 +29,7 @@ look complete. It needs no state outside the directories (EXP-10).
 ```text
 runs/<run-id>/
 ├── .claim/            # present only while a launcher holds the run (§3)
+├── .claim-broken-<time>/  # an abandoned claim, until the run completes (§3)
 ├── inputs.json        # resolved inputs: identity, execution and description parts (EXP-5, EXP-6)
 ├── series.csv         # outputs (REPRO-4)
 ├── snapshots/<step>.npz
@@ -41,8 +42,8 @@ runs/<run-id>/
 ```
 
 The run's **outputs** are every file it writes apart from `provenance.json`,
-`log.txt`, `outcome.json`, `checkpoint/`, `failure.json`, `attempts/` and
-`.claim/` (REPRO-4).
+`log.txt`, `outcome.json`, `checkpoint/`, `failure.json`, `attempts/`,
+`.claim/` and broken claims (REPRO-4).
 
 `inputs.json` has three parts (decision 0008). Its **identity** holds
 everything that can change the outputs, and the run ID is the SHA-256 of its
@@ -77,14 +78,23 @@ Only complete directories are copied between data stores (DATA-3).
 - Inside the claim, `owner.json` records the host, process ID, SLURM job
   and array task (if any), and the time of the claim.
 - While the run goes on, the launcher touches `.claim/heartbeat` every 60 s.
-- A claim whose heartbeat is older than 15 minutes is **abandoned**. Age is
-  measured against a file the checking launcher touches in the same folder,
-  so both times come from the same file system, not from two machines'
-  clocks.
-- To take over an abandoned claim, a launcher renames `.claim/` to
-  `.claim-broken-<time>/`. Rename is atomic, so only one launcher wins. It
-  then claims the run as usual. Broken claims are deleted when the run
-  completes.
+- A claim whose heartbeat is older than 15 minutes is **abandoned**. One
+  without a heartbeat, left by a launcher that stopped right after `mkdir`,
+  counts from when its folder was made. Age is measured against a temporary
+  file that the checking launcher makes in the folder holding the run
+  directories, so both times come from the same file system, not from two
+  machines' clocks.
+- To **take over** an abandoned claim (decision 0026), a launcher:
+  1. renames `.claim/` to `.claim-broken-<time>/`, where `<time>` is the
+     claim's last heartbeat, in nanoseconds;
+  2. writes an empty file, `taken-over`, into the renamed folder;
+  3. claims the run as usual.
+
+  Only one launcher wins. Those that saw the same claim abandoned all choose
+  the same name, and a folder can't be renamed onto one that isn't empty. So a
+  late launcher's rename fails, even if `.claim/` is by then the winner's new
+  claim, and it moves on.
+- Broken claims are deleted when the run completes.
 
 ## 4. Completion, in this order
 
@@ -116,9 +126,9 @@ next launcher removes. Every other file is written in step 2 or earlier.
   times, and the same machine and code fields as a provenance record. It
   keeps every file and releases the claim. A failed run is re-run only on
   request (`forge run --retry-failed`).
-- **Retry:** after claiming, the launcher moves everything except `.claim/`
-  and `attempts/` into `attempts/<n>/`, then runs from scratch. Attempts
-  stay until `forge clean` (DATA-4). The run's provenance counts them.
+- **Retry:** after claiming, the launcher moves everything except `.claim/`,
+  broken claims and `attempts/` into `attempts/<n>/`, then runs from scratch.
+  Attempts stay until `forge clean` (DATA-4). The run's provenance counts them.
 - **Interruption:** the next launcher that finds the claim abandoned takes
   it over (§3). The attempt is moved to `attempts/`, and the run starts over
   (EXP-12). Resuming from a checkpoint, with the provenance marking the run
