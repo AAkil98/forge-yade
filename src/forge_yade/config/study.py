@@ -21,6 +21,10 @@ A dotted path starts with the part of the configuration it sets:
 
 Each variation is named from its values (EXP-3), and two variations with
 the same name are refused, since they would be the same variation.
+
+A key metric must be one that results have for the variations' loading type.
+Otherwise a misspelled one would be found only once the study's results are
+compared, after all its runs (REPRO-6).
 """
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ from pydantic import JsonValue, TypeAdapter, ValidationError
 from forge_yade.config.catalog import Catalog
 from forge_yade.config.files import ConfigError, dotted, read
 from forge_yade.schemas.base import StudyName
+from forge_yade.schemas.results import METRICS
 from forge_yade.schemas.study import Numerics, StudyConfig
 
 if TYPE_CHECKING:
@@ -48,7 +53,7 @@ if TYPE_CHECKING:
         PackingRecipe,
         UniaxialCompression,
     )
-    from forge_yade.schemas.study import Base
+    from forge_yade.schemas.study import Base, StudySettings
 
 PARTS = ("specimen", "packing", "material", "protocol", "numerics")
 """What a dotted path's first name may be: the part it sets."""
@@ -168,9 +173,26 @@ def resolve(config: StudyConfig, catalog: Catalog, shown: str) -> list[Variation
         except ConfigError as error:
             # A sweep repeats a bad value in each combination: report it once.
             problems += [p for p in str(error).splitlines() if p not in problems]
+    # If no variation resolved, the loading type isn't known: the next check
+    # finds any unknown metric.
+    loadings = dict.fromkeys(variation.protocol.loading for variation in resolved)
+    for loading in loadings:
+        problems += _unknown_metrics(config.study, loading)
     if problems:
         raise ConfigError("\n".join(f"{shown}: {p}" for p in problems))
     return resolved
+
+
+def _unknown_metrics(settings: StudySettings, loading: str) -> list[str]:
+    """Return a problem for each key metric that a loading type doesn't have."""
+    known = [metric.name for metric in METRICS[loading]]
+    names = [key if isinstance(key, str) else key.name for key in settings.key_metrics]
+    return [
+        f"study.key_metrics.{position}: no metric {name!r};"
+        f" {loading} has {', '.join(known)}"
+        for position, name in enumerate(names, start=1)
+        if name not in known
+    ]
 
 
 def variation_name(values: dict[str, JsonValue]) -> str:

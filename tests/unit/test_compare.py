@@ -15,7 +15,8 @@ from pathlib import Path
 import pytest
 
 from forge_yade import cli
-from forge_yade.analysis.results import results_metrics, run_metrics
+from forge_yade.analysis.comparison import margins
+from forge_yade.analysis.results import ResultsError, results_metrics, run_metrics
 from forge_yade.config.study import load_study
 from forge_yade.orchestration.plan import make_plan
 from forge_yade.store.layout import init_store
@@ -270,8 +271,17 @@ def test_a_key_metric_that_doesnt_exist_is_named(
     edit(two.repo / STUDY, '  "peak_stress",', '  "toughness",')
     code, _, [error] = compared(capsys)
     assert code == 1
-    assert "no metric 'toughness' to compare" in error
+    assert "no metric 'toughness'" in error
     assert "peak_stress" in error
+
+
+@pytest.mark.req("REPRO-6")
+def test_margins_refuses_a_key_metric_that_doesnt_exist(two: Two) -> None:
+    """Loading a study refuses it first, so only settings from elsewhere get here."""
+    settings = load_study(two.repo, "rate-check").config.study
+    changed = settings.model_copy(update={"key_metrics": ["toughness"]})
+    with pytest.raises(ResultsError, match="no metric 'toughness' to compare"):
+        margins(changed, "uniaxial-compression")
 
 
 @pytest.mark.req("REPRO-6")
@@ -318,14 +328,17 @@ def test_forge_plan_doesnt_warn_otherwise(
 def test_forge_plan_still_plans_when_it_cant_tell(
     two: Two, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The warning says why."""
-    edit(two.repo / STUDY, '  "peak_stress",', '  "toughness",')
+    """The warning says why: here, a run's curve is too short to have metrics."""
+    store = two.stores[HERE]
+    run = make_plan(load_study(two.repo, "rate-check"), store, HERE).runs[0]
+    complete_run(store, run.inputs, series(4e6, 2e9, rows=2))
     assert cli.main(["plan", "rate-check"]) == 0
     found = capsys.readouterr()
     assert "12 runs" in found.out
     assert found.err.startswith(
         "forge: warning: can't tell whether its runs are enough"
     )
+    assert run.inputs.run_id in found.err
 
 
 @pytest.mark.req("REPRO-6", "DATA-7")
