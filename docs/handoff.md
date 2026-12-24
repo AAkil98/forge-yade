@@ -3,43 +3,27 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Closed:** 2026-12-23, by Claude, at the lead's request, with the amd64 runs
-  still going
-- **main:** dee471f (#56). This handoff's own pull request merges on top of
+- **Updated:** 2026-12-24, by Claude, during a session, with the demo paper's
+  exhibits
+- **main:** 53f7e94 (#61). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
-  0008, 0010, 0012 to 0015, 0021 and 0022. The host contract is amended by
+  0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
   0007 and 0018 to 0021; the run-directory contract by 0008, 0009, 0011, 0012,
   0016 and 0022; the data store contract (0010) by 0013
-- **Milestone:** M1, still open. Done since the last handoff: 312 replicates
-  for the comparison (#55), and interrupted runs start over, since CPM can't
-  resume from a checkpoint (#56, decision 0022)
-- **Next: draft the studies specification** for cellular concrete. The lead
-  chose on 2026-12-23 to start it before M1 closes (§12 has it written
-  alongside M1 to M3). The graphical interface's and machine learning's specs
-  still come after M1. It starts from:
-  - what the project spec leaves to it: §8 (targets, tolerances, CAL-1 to
-    CAL-3), §7.8's questions 2 and 3, §8.4, §12.4, §12.7 and §13.2;
-  - the research report and its notes, listed under "Still true from before";
-  - no lab data of our own (the lead, 2026-12-21);
-  - what M1 measured: the scatter, below, and the packing's limit, under
-    "Since the last handoff".
-- **In flight: amd64's side of the comparison (criterion 4).** Started on
-  2026-12-23 at 13:19 UTC: `gh run view 51342128431`. It takes 7 to 14 h. The
-  Mac's 312 are complete, none failed. When amd64's are too, make the test,
-  once: see "For the comparison". Until then, leave `analysis/` alone, so that
-  both sides use the same code
-- **The benchmark (ENV-8) ran on 2026-12-23,** and all of criterion 5's figures
-  are in the spec (§4.3, §6.5, §7.8, §10.5): see "For the benchmark"
-- **Still to do, to finish M1:**
-  - rebuild the demo paper's exhibits from `main`, once the comparison is done,
-    in a pull request of their own. They've been stale since #49, as agreed:
-    `forge paper check demo` fails until then, so criterion 2 waits for it;
-  - criterion 1 for real: a fresh clone, `forge run` and `forge paper build`;
-  - the regression reference, with the R2 check moved onto its run. Decision
-    0024 (branch `m1/regression-reference`) settles what it runs: M1's test at
-    -1/s, 16 replicates, margins of 5% and 10%. Still to build: the study, its
-    reference values from the Mac, and the test. Measure its time in CI first:
-    an estimated 5 to 11 minutes, with about 9 free;
+- **Milestone:** M1, still open. Done since #57:
+  - **criterion 4 passes:** the Mac and amd64 agree on both key metrics. See
+    "The comparison with amd64";
+  - goal G6, usable without knowing DEM (#58, decision 0023);
+  - the benchmark, and with it all of criterion 5's figures in the spec (#59):
+    see "For the benchmark";
+  - the regression reference, `m1-regression` (#60, #61, decision 0024). The R2
+    check stays on the launching tests' study;
+  - the demo paper's exhibits, rebuilt from `main` at 53f7e94 in this handoff's
+    own pull request. `forge paper check demo` passes again (criterion 2). The
+    value and the figure didn't change by a byte
+- **Proposed next: criterion 1 for real:** a fresh clone, `forge run` and
+  `forge paper build`. The lead hasn't agreed to it yet
+- **Still to do after it, to finish M1:**
   - smaller items:
     - `forge check` doesn't notice a key metric that doesn't exist. `forge
       plan` only warns, and `forge compare` fails;
@@ -51,10 +35,18 @@ history is the session log.
     - in run-directory.md §3, the broken claim's name and its `taken-over`
       file, as #33 built them;
   - then the gate review, and `spec-v2`.
+- **The studies specification is parked,** at the lead's request: see "For the
+  studies spec". The graphical interface's and machine learning's specs still
+  come after M1.
+- **CI's time varies with the runner.** The same commit of #61 took 8.3 and
+  12.9 min on amd64, and 7.7 and 11.0 min on arm64, of the full tier's 15.
+  That's less room than decision 0024 expected at worst. If a run goes over,
+  0024 is revisited.
 - **Waiting on the lead:**
-  - **a backup of `~/data/forge-yade`.** Pressing: it holds the only copy of
-    the runs behind the committed exhibits, and of the comparison's Mac side.
-    `~/code/drafts/` has none either;
+  - **a backup of `~/data/forge-yade`,** and of amd64's store beside it.
+    Pressing: the first holds the only copy of the runs behind the committed
+    exhibits, and of the comparison's Mac side. `~/code/drafts/` has none
+    either;
   - whether to post the bug report on YADE's checkpoints, drafted in
     `~/code/drafts/yade-bug-cpmphys-not-saved.md`;
   - the size of §6.2's density sweep, when M2 is planned: 42 runs are too few
@@ -70,44 +62,48 @@ history is the session log.
     - around 2027-01-17, one more dry-run report of the image pruning, then a
       one-line PR so the weekly run deletes.
 
-## For the comparison
+## The comparison with amd64 (criterion 4: passed on 2026-12-24)
 
-- **Agreed with the lead, before any of this study's amd64 runs:**
-  - 312 replicates on each side, both margins at 2%, one test. If it fails,
-    that's the finding: no replicates are added until it passes. The study's
-    config says how 300 became 312;
-  - "the same study" is this second study, with M1's settings and seed;
-  - the amd64 store is uploaded as an artifact of a public repo.
-- **The Mac's 300:** peak stress 7.08 MPa, scatter 3.8%; modulus 1.888 GPa,
-  scatter 8.5% (95% interval: 7.9% to 9.3%). Both look normal, with no
-  outliers. If the two agree, and amd64 scatters alike, 312 pass 80% of the
-  time.
+- **The result,** from `forge compare`, run once on the Mac with the code merged
+  as 53f7e94:
+
+  | Metric | Difference | 90% interval | Margin |
+  |---|---|---|---|
+  | Peak stress | +0.1% | -0.4% to +0.6% | 2% |
+  | Elastic modulus | +0.5% | -0.7% to +1.6% | 2% |
+  | Strain at peak | -0.4% | -1.5% to +0.6% | not tested |
+
+- **Checked before the test:** 312 runs complete on each side, the same inputs
+  and seeds in all 312 pairs, every output matching its checksum, and no
+  uncommitted code.
+- **To say wherever it's reported:**
+  - differences are relative to amd64's means, since `forge compare` takes
+    `--against` as the original. Criterion 4 words it the other way round. At
+    the margin that changes a difference by at most 0.04 points. The lead was
+    asked before the amd64 runs started, and answered "proceed";
+  - a trial's ten amd64 replicates were seen before the number was fixed (#51's
+    description has them), and the same seeds ran again;
+  - 180 of the amd64 runs were made on an Intel Xeon 6975P-C, and 132 on an AMD
+    EPYC 9V74. Four were interrupted when a part ended, and started over
+    (decision 0022);
+  - it says that the result doesn't depend on the architecture. It doesn't say
+    that the material is right.
+- **Agreed with the lead, before any of this study's amd64 runs:** 312
+  replicates on each side, both margins at 2%, one test, and no replicates
+  added afterwards. "The same study" is this second study, with M1's settings
+  and seed.
+- **Where amd64's store is:** `~/data/forge-yade-amd64-comparison` on the Mac
+  (59 MB), and until 2027-03-23 as `store-part-6` of
+  `gh run view 51342128431`. The runs took 9 h 20 min.
+- **The Mac's scatter,** over its first 300: 3.8% for the peak stress (mean
+  7.08 MPa), and 8.5% for the modulus (mean 1.888 GPa; 95% interval of the
+  scatter: 7.9% to 9.3%). Both look normal, with no outliers.
 - **A longer run goes with a lower modulus** (correlation -0.66 between the
   steps and the modulus): the seating stage seems to drive much of the
   modulus's scatter. Not looked into. It could make M2's sweeps cheaper.
-- **The amd64 runs** were started with
-  `gh workflow run amd64-comparison.yml --ref main`. They take 7 to 14 h, in up
-  to six parts. Every part uploads its store as
-  `store-part-<n>`, kept 90 days; part 6 has the whole of it, results
-  included.
-- **Making the test, once:** unpack that `store.tar` into a folder of its own
-  outside the repo, then, on the Mac,
-  `./forge compare m1-amd64-comparison --against
-  <folder>/results/m1-amd64-comparison/<results-id>`.
-  - `forge compare` takes `--against` as the original, so here differences are
-    relative to amd64's means. Criterion 4 words it the other way round. At
-    the margin that changes a difference by at most 0.04 points. The lead was
-    asked before the amd64 runs started, and answered "proceed": the report
-    says which way round it is;
-  - it says so if the two sides used different analysis code. #52 changed
-    none, so the Mac's runs at 927a5b0 are fine.
-- **To say in the report:** a trial's ten amd64 replicates were seen before
-  the number was fixed (#51's description has them), and the same seeds run
-  again.
 - **Runners differ.** Loading runs went at about 585 steps/s on an Intel Xeon
-  6973P-C, 420 on an AMD EPYC 9V45, and 290 to 400 on an EPYC 9V74. The trial's
-  runner made about 650. The Mac makes 1200 on power, and 750 on battery: so
-  measure the benchmark (ENV-8) on power. One run made on both an Intel and an
+  6973P-C, 420 on an AMD EPYC 9V45, and 290 to 400 on an EPYC 9V74. The Mac
+  makes 1200 on power, and 750 on battery. One run made on both an Intel and an
   AMD runner came out identical to the byte. That's one run: no proof that all
   do.
 
@@ -153,6 +149,14 @@ history is the session log.
   request. Sections 1 and 2 of 7 are drafted. The lead approved section 2's
   targets, and bending as the test that sets the strength in tension. Next is
   section 3, the model.
+- **It starts from:**
+  - what the project spec leaves to it: §8 (targets, tolerances, CAL-1 to
+    CAL-3), §7.8's questions 2 and 3, §8.4, §12.4, §12.7 and §13.2;
+  - goal G6: calibration may need only tests that an ordinary materials lab
+    can do (decision 0023);
+  - the research report and its notes, listed under "Still true from before";
+  - no lab data of our own (the lead, 2026-12-21);
+  - what M1 measured: the scatter, and the packing's limit, both above.
 - **The problem to settle first:** the paper asks whether one solid, with
   spherical voids carved out, predicts AAC's strength at other densities. AAC's
   strength follows its density to a power of 1.5 to 2.6. The model's follows it
@@ -199,7 +203,6 @@ history is the session log.
   that contains the pinned arm64 image. Decision 0011's 0.3 MPa "tensile
   strength" is `sigmaT`, the cohesion in shear.
 - **Honest gaps:**
-  - the comparison has never passed on real data;
   - the curve after the peak still depends on rate and damping, and the
     material is 1.8 times too strong (decision 0017). Both are M2's;
   - CPM's contacts never damage in compression in the pinned YADE. `epsSoft`,
@@ -224,9 +227,9 @@ history is the session log.
 - **Leftovers:**
   - on the Mac: the arm64 images, the TeX image under two digests, and
     actionlint's (152 MB);
-  - the store holds 348 runs and 318 packings, about 58 MB, besides the
-    benchmark's: one packing complete, one failed, two interrupted. 18 of the
-    runs are from the pilot's first attempt, before decision 0016;
+  - the store holds 368 runs and 341 packings, 72 MB, the benchmark's and the
+    regression reference's included. 18 of the runs are from the pilot's first
+    attempt, before decision 0016;
   - the scratchpad holds the clone that made the Mac's runs, and the
     checkpoint and packing probes. They're gone at the next reboot, and nothing
     depends on them;
