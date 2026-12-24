@@ -328,6 +328,8 @@ def parser() -> argparse.ArgumentParser:
         description=(
             "Run the code checks and tests of a tier (QUAL-5), in the dev image."
             " Every check runs, and the command fails if any of them did."
+            " `./forge test --integration` is the integration tier: it tests the"
+            " forge script with the real container runtime, on the host."
         ),
     )
     test.add_argument(
@@ -933,7 +935,13 @@ def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
         (
             "ShellCheck",
             partial(
-                run, repo, "shellcheck", "forge", "tools/hooks/pre-push", *shell_tests
+                run,
+                repo,
+                "shellcheck",
+                "forge",
+                "tools/hooks/pre-push",
+                "tests/integration/run.sh",
+                *shell_tests,
             ),
         ),
         *(

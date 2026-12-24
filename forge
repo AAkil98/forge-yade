@@ -94,6 +94,12 @@ else
   command -v "$runtime" >/dev/null 2>&1 || die "$runtime isn't on the PATH"
 fi
 
+# The integration tier tests this script with the real runtime, so it runs on
+# the host, not in a container (host.md §3, decision 0025).
+if [ "$*" = "test --integration" ]; then
+  exec sh "$repo/tests/integration/run.sh" "$runtime"
+fi
+
 # The image for this architecture, by digest (host.md §2, ENV-5).
 machine=$(uname -m)
 case $machine in

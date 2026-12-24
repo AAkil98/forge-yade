@@ -1,0 +1,35 @@
+# The integration tier on Linux (QUAL-5, decision 0025): the real forge script
+# with real Docker. Unlike Docker Desktop on the Mac, Linux shows who owns the
+# files that containers write (docs/interfaces/host.md §6).
+#
+# Started by hand before each milestone gate, and by pull requests that change
+# what it tests.
+name: integration
+
+on:
+  pull_request:
+    paths:
+      - "forge"
+      - "tests/integration/**"
+      - ".github/workflows/integration.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Integration tier
+        run: ./forge test --integration

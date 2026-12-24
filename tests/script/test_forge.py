@@ -310,6 +310,31 @@ def test_forge_test_needs_no_forge_local_env(host: Host) -> None:
     assert host.run("test").container().image == PINS["dev", "arm64"]
 
 
+@pytest.mark.req("QUAL-5")
+def test_the_integration_tier_runs_on_the_host(host: Host) -> None:
+    """With the runtime the script chose, and no container of the script's own."""
+    host.link("sh")
+    tier = host.repo / "tests/integration/run.sh"
+    tier.parent.mkdir(parents=True)
+    tier.write_text('echo "the tier, with $*" >&2\nexit 7\n')
+    done = host.run("test", "--integration")
+    assert (done.returncode, done.calls) == (7, [])
+    assert done.stderr == "the tier, with docker\n"
+
+
+@pytest.mark.req("QUAL-5")
+@pytest.mark.parametrize(
+    "argv",
+    [("test", "--integration", "--quick"), ("test", "--quick", "--integration")],
+    ids=" ".join,
+)
+def test_the_integration_tier_takes_no_other_argument(
+    host: Host, argv: tuple[str, ...]
+) -> None:
+    """The package refuses them, as it does any bad usage."""
+    assert host.run(*argv).container().command[-3:] == list(argv)
+
+
 @pytest.mark.req("ARCH-8", "REPRO-4", "ENV-9")
 @pytest.mark.parametrize(
     "args",

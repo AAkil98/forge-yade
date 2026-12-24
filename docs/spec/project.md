@@ -1563,7 +1563,7 @@ keep the code maintainable as it grows.
 | Quick | before each commit | code checks (§10.2), unit and script tests, in under a minute | `forge test --quick` |
 | Full | on every push, in CI | all tests, in under 15 minutes on CI | `forge test` |
 | Environment | before a candidate image is pinned (ENV-5) | YADE's own tests (`yade --test`) in the new image, the full tier on both architectures, the benchmark (ENV-8) | in the image build |
-| Integration | at each milestone gate, and before each release | the `forge` script with each real container runtime we use: pulling images, user, mounts and network (ENV-9); compiling through the TeX container; the release flow against Zenodo's sandbox (PAPER-9) | `forge test --integration` |
+| Integration | at each milestone gate, and before each release | the `forge` script with each real container runtime we use: pulling images, user, mounts and network (ENV-9, decision 0025); compiling through the TeX container; the release flow against Zenodo's sandbox (PAPER-9) | `forge test --integration` |
 | Release | before each paper release | the fresh-machine test (REPRO-11), on the archive in the Zenodo draft | between `forge release`'s upload and publishing steps (PAPER-9) |
 
 ### 10.2 Code checks
