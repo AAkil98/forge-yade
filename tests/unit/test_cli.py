@@ -271,6 +271,28 @@ def test_forge_check_refuses_a_study_without_its_computing_needs(
     assert "study.computing: Field required" in capsys.readouterr().err
 
 
+@pytest.mark.req("EXP-3", "REPRO-6")
+@pytest.mark.parametrize("command", ["check", "plan", "run"])
+def test_a_key_metric_that_doesnt_exist_stops_a_study_before_it_runs(
+    image: Image,
+    examples: Path,
+    store: Path,
+    command: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Not only once its runs are compared, hours later."""
+    (image.markers / "dev").unlink()
+    init_store(store, cli.STORE_SHOWN)
+    study = examples / "studies/density-sweep/study.toml"
+    text = study.read_text()
+    assert text.count('"peak_stress"') == 1
+    study.write_text(text.replace('"peak_stress"', '"peak_stres"'))
+    assert cli.main([command, "density-sweep"]) == 1
+    [error] = capsys.readouterr().err.splitlines()
+    assert "study.key_metrics.1: no metric 'peak_stres'" in error
+    assert not any((store / "runs").iterdir())
+
+
 @pytest.mark.req("EXP-1")
 @pytest.mark.usefixtures("image", "examples")
 def test_forge_check_fails_on_a_study_that_doesnt_exist(

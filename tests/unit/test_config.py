@@ -326,6 +326,34 @@ def test_a_bad_listed_variation_is_named() -> None:
     assert problem.startswith(f"{SHOWN}: {setting}: ")
 
 
+@pytest.mark.req("EXP-3", "REPRO-6")
+@pytest.mark.parametrize(
+    "metric",
+    ["toughness", {"name": "toughness", "margin": 0.05, "reason": "made up"}],
+    ids=["default margin", "own margin"],
+)
+def test_a_key_metric_that_doesnt_exist_is_an_error(metric: JsonValue) -> None:
+    """It's named by its position in the list, with the metrics there are."""
+    data = base_only({})
+    data["study"]["key_metrics"] = ["peak_stress", metric]
+    (problem,) = problems(data)
+    assert problem == (
+        f"{SHOWN}: study.key_metrics.2: no metric 'toughness'; uniaxial-compression"
+        " has peak_stress, strain_at_peak, elastic_modulus"
+    )
+
+
+@pytest.mark.req("EXP-1", "EXP-3")
+def test_a_bad_key_metric_is_listed_with_the_other_problems() -> None:
+    """One variation that resolves is enough to know the metrics there are."""
+    data = read(LISTED)
+    data["study"]["key_metrics"] = ["toughness"]
+    data["variations"][1]["protocol.max_steps"] = 2.0e7
+    first, second = problems(data)
+    assert "variation 2 protocol.max_steps" in first
+    assert second.startswith(f"{SHOWN}: study.key_metrics.1: no metric 'toughness'")
+
+
 @pytest.mark.req("ARCH-5")
 @pytest.mark.parametrize(
     ("overrides", "sweep"),
