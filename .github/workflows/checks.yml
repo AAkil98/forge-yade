@@ -1,5 +1,10 @@
 # The code checks and tests on every push and pull request (QUAL-8), in the
 # dev image pinned in env/images.lock (ENV-5), on both architectures (ENV-3).
+#
+# Each commit is checked once. A pull request from a branch of this repo is
+# checked by that branch's pushes: main's ruleset merges it only when it's up to
+# date, so the branch then holds what main will. A pull request from a fork is
+# checked by its own run, since its pushes run in the fork.
 name: checks
 
 on:
@@ -15,6 +20,11 @@ concurrency:
 
 jobs:
   checks:
+    # Skipped, this job doesn't count as main's required checks: it's reported
+    # as `checks`, without a runner's name, and those have one.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository
     strategy:
       fail-fast: false
       matrix:
