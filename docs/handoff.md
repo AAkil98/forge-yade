@@ -3,8 +3,8 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-24, by Claude, during a session, with `forge check`'s fix
-- **main:** 48d5a67 (#63). This handoff's own pull request merges on top of
+- **Updated:** 2026-12-24, by Claude, during a session, with CI's fix
+- **main:** 9487344 (#64). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
   0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
   0007 and 0018 to 0021; the run-directory contract by 0008, 0009, 0011, 0012,
@@ -28,12 +28,13 @@ history is the session log.
     check demo` passes again (criterion 2). The value and the figure didn't
     change by a byte;
   - a key metric that doesn't exist is refused when a study is loaded, so by
-    `forge check`, `plan` and `run` too, in this handoff's own pull request.
-    `plan` used to warn only, and `compare` failed once every run was done
+    `forge check`, `plan` and `run` too (#64). `plan` used to warn only, and
+    `compare` failed once every run was done;
+  - CI checks each commit once, in this handoff's own pull request: a pull
+    request from a branch of this repo no longer starts its own run. Limiting
+    pushes to `main` instead would have gone against QUAL-8's "every push"
 - **Still to do, to finish M1:**
   - smaller items:
-    - each push to a pull request runs CI twice, for `push` and for
-      `pull_request`;
     - QUAL-11's uncited tests, the Podman check, Ctrl-C through `./forge run`
       in a real terminal (a SIGINT sent to its container stops it cleanly).
       QUAL-9's references are M2's (§12.2);
@@ -43,8 +44,8 @@ history is the session log.
 - **The studies specification is parked,** at the lead's request: see "For the
   studies spec". The graphical interface's and machine learning's specs still
   come after M1.
-- **CI's time varies with the runner.** Over #61 to #63, jobs took 8.3 to 13.0
-  min on amd64 and 7.7 to 11.0 on arm64, of the full tier's 15. That's less
+- **CI's time varies with the runner.** Over #61 to #64, jobs took 8.3 to 13.0
+  min on amd64 and 7.3 to 11.0 on arm64, of the full tier's 15. That's less
   room than decision 0024 expected at worst. If a run goes over, 0024 is
   revisited. Better shortened before M2's second material joins (§12.2).
 - **Waiting on the lead:**

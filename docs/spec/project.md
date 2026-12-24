@@ -1643,9 +1643,9 @@ keep the code maintainable as it grows.
 None at present. Two were answered at M1:
 
 - CI can run on arm64: GitHub provides the runners (decision 0005).
-- A push starts two jobs of about 5 minutes each (3.7 to 5.7), one for each
-  architecture, so it takes about 10 CI minutes. With an open pull request it
-  starts them twice, and takes about 20.
+- A push starts two jobs, one for each architecture. With the regression tests
+  (QUAL-3) they take 7 to 13 minutes each, so a push takes about 22 CI minutes.
+  An open pull request adds none, unless it comes from a fork.
 
 ## 11. Agent setup
 
