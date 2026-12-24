@@ -4,9 +4,9 @@ Reproducible numerical experiments on cellular concrete specimens with
 [YADE](https://yade-dem.org) (Yet Another Dynamic Engine), an open-source
 discrete element method (DEM) framework.
 
-**Status:** the project specification is agreed (`spec-v1`), and building
-continues with milestone M1. Read the specification first:
-[`docs/spec/project.md`](docs/spec/project.md).
+**Status:** milestone M1, one compression test from config files to a paper, is
+built and meets its pass criteria. It closes once the specification is updated.
+Read the specification first: [`docs/spec/project.md`](docs/spec/project.md).
 
 ## Setting up a machine
 

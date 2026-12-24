@@ -18,7 +18,7 @@ glossary's terms with its meanings (CONCEPT-1).
      the branches, `gh pr list`, and
      `git log --oneline <handoff's main hash>..origin/main`. Flag anything
      that changed outside a session instead of assuming it;
-  3. run the quick checks (for now, the spec checker below);
+  3. run the quick tier: `./forge test --quick`, about a minute;
   4. report in about five lines: where things stand, any drift, and the
      proposed next unit. Then wait for approval.
 - **Closing** (when asked, or proposed when a session runs long), and before
@@ -78,7 +78,7 @@ Check the spec after every edit:
     python3 -I tools/check_spec.py docs/spec/project.md \
         --tests tests .github/workflows
 
-## Code (once it exists)
+## Code
 
 - Everything runs in containers through `./forge` (ARCH-7, ENV-9). Never
   install packages on the host or run YADE outside the image.
