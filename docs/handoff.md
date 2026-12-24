@@ -3,9 +3,9 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-24, by Claude, during a session, with the checks of the
-  repo itself
-- **main:** b774e37 (#66). This handoff's own pull request merges on top of
+- **Updated:** 2026-12-24, by Claude, during a session, with the demo
+  paper's author and modulus fit
+- **main:** 2e3b179 (#67). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
   0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
   0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011,
@@ -41,16 +41,19 @@ history is the session log.
   - Ctrl-C at a real `forge run`, in a pseudo-terminal: it stops at once, with
     exit code 130 and its claims released;
   - every requirement verified by test whose code exists is now cited by one
-    (QUAL-11, ROAD-1), in this handoff's own pull request. `tests/repo/` checks
-    the repo itself: pins, decision records, spec changes, silenced findings,
-    this handoff's commits, and what git holds. The 26 left uncited wait for
-    code that comes after M1
+    (QUAL-11, ROAD-1; #67). `tests/repo/` checks the repo itself: pins, decision
+    records, spec changes, silenced findings, this handoff's commits, and what
+    git holds. The 26 left uncited wait for code that comes after M1;
+  - the demo paper's author is Abderrahim Akil, and the modulus fit needs three
+    rows in its band (both the lead's, 2026-12-24), in this handoff's own pull
+    request. No stored run loses its modulus: of 680, 675 have 10 rows or more,
+    with the same metrics as before, and the other 5 were refused already. Those
+    are the pilot's runs that ended while seating (decision 0016)
 - **Still to do, to finish M1:**
   - smaller items:
-    - the demo paper: its author is Abderrahim Akil, and the modulus fit needs
-      more than two rows in its band, once no stored run is found to lose its
-      modulus (both the lead's, 2026-12-24). One unit, so that the exhibits are
-      rebuilt once;
+    - the demo paper's exhibits are stale until they're rebuilt from `main`,
+      which takes its own pull request once this one merges. Tried in a scratch
+      clone: only `provenance.json` changes, not the value or the figure;
     - in run-directory.md §3, the broken claim's name and its `taken-over`
       file, as #33 built them;
   - then the gate review, and `spec-v2`. For the review: Appendix A says that

@@ -32,8 +32,13 @@ MODULUS_HIGH = 1 / 3
 """The highest stress the modulus is fitted over, as a fraction of the peak:
 EN 12390-13's upper stress, a third of the strength."""
 
-_POINTS = 2
-"""The fewest rows, at different strains, a line can be fitted through."""
+_POINTS = 3
+"""The fewest rows, at different strains, the modulus is fitted through.
+
+A line passes through any two rows, whatever the curve does between them, so
+two can't show that the curve is straight there. The project lead's choice,
+on 2026-12-24. The runs stored by then that reach a real peak have 10 or more.
+"""
 
 
 class MetricError(Exception):
@@ -68,7 +73,7 @@ def uniaxial_compression(
         message = (
             f"{len(fitted)} row(s) before the peak have a stress between"
             f" {MODULUS_LOW:g} and {MODULUS_HIGH:.3g} times the peak's: fitting"
-            " the modulus needs two at different strains"
+            f" the modulus needs {_POINTS} at different strains"
         )
         raise MetricError(message)
     fit = statistics.linear_regression(
