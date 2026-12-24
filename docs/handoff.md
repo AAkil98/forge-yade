@@ -3,9 +3,9 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-24, by Claude, during a session, with the fix to
-  taking over claims
-- **main:** 5e579c5 (#69). This handoff's own pull request merges on top of
+- **Updated:** 2026-12-24, by Claude, during a session, with the
+  pre-commit hook and the checks the gate's reader found missing
+- **main:** 47877a6 (#70). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
   0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
   0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011,
@@ -51,13 +51,40 @@ history is the session log.
     while seating (decision 0016);
   - the run-directory contract says how an abandoned claim is taken over (#69,
     decision 0026). Writing that down showed that two launchers could end up
-    holding one run; fixed in this handoff's own pull request (decision 0027)
-- **Still to do, to finish M1:** the gate review, then `spec-v2`.
-  - An independent, read-only agent is reading `main` at 5e579c5 for it, as the
-    lead asked on 2026-12-24.
-  - Appendix A says that planning "refuses" a study whose runs would mix
-    environments (ENV-4). It can't happen: a plan has one environment, and runs
-    from another don't count. The wording should say so, by decision record.
+    holding one run; fixed since (#70, decision 0027);
+  - the lead approved the text of `papers/demo/manuscript.tex` on 2026-12-24.
+- **The gate review of M1** is under way. An independent, read-only agent read
+  `main` at 5e579c5 on 2026-12-24. Its verdict: all five criteria hold, and M1
+  can close once QUAL-5's commit hook exists. It recomputed criterion 4 from the
+  stored runs, with the same result. What's left, in three pull requests:
+  1. **This handoff's own:** the `pre-commit` hook, and the checks that Appendix A
+     promises and no test made (REPRO-4's clock and cache, DATA-2's paths,
+     QUAL-2's list of parts). PAPER-9 and PAPER-12 are no longer cited by a test
+     that only read a DOI, so 28 requirements are uncited. #67 had checked that
+     requirements were cited, not that the tests covered all of Appendix A.
+  2. **The spec update,** by decision record, for the lead to review:
+     - ENV-4 in Appendix A: planning doesn't "refuse" mixed environments, since a
+       plan has only one, and runs from another don't count;
+     - ENV-7: nothing records a study's actual computing needs. Claude proposed
+       moving that half to M2. Run times are stored, peak memory isn't;
+     - EXP-10: the runner also uses pydantic, not only the standard library.
+       Appendix A's check of its imports doesn't exist yet;
+     - CONCEPT-1: the glossary lacks claim, launcher, attempt, fingerprint, key
+       metric, margin, platen and seating;
+     - §10.5's CI times: up to 15.0 min on amd64, not 13, and nothing enforces
+       QUAL-5's 15. QUAL-8's "every pull request" is out of date since #65;
+     - criterion 4's result isn't in the spec, and RISK-4 still awaits it;
+     - §12.2 lists what M1 built already; EXP-4 is in no milestone;
+     - risks: the reader would raise 1, 2 (explicit pores), 3, 6 and 8, lower 7
+       for runs, and add two: CPM's runs can't resume, and M1's packing recipe
+       fails with finer spheres. Claude proposed starting M2 with CPM's fit to a
+       published curve, since a failure there changes what follows;
+     - minor: the regression reference was made at a commit that isn't on `main`
+       (note it in 0024); 0009 cites CAL-6 for CAL-7; §5.3's layout; "for now"
+       and "once it exists" in `CLAUDE.md`; the README's status line; and
+       `catalog/packings/cube-50mm.toml` points to this file, which is rewritten.
+  3. **The final runs, from `main`:** criterion 1 again, following the README on a
+     fresh clone, and the integration tier on the Mac and on Linux. Then `spec-v2`.
 - **The studies specification is parked,** at the lead's request: see "For the
   studies spec". The graphical interface's and machine learning's specs still
   come after M1.
@@ -69,7 +96,8 @@ history is the session log.
   `~/data/forge-yade` holds the only copy of the runs behind the committed
   exhibits, so look twice before deleting anything there.
 - **Waiting on the lead:**
-  - the text of `papers/demo/manuscript.tex`, before the gate. Claude drafted it;
+  - for the spec update: whether ENV-7's second half moves to M2, and whether M2
+    starts with CPM's fit;
   - whether to post the bug report on YADE's checkpoints, drafted in
     `~/code/drafts/yade-bug-cpmphys-not-saved.md`;
   - the size of §6.2's density sweep, when M2 is planned: 42 runs are too few

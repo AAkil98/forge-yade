@@ -918,7 +918,11 @@ def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
         path.relative_to(repo).as_posix()
         for path in (repo / "tests" / "script").glob("*.sh")
     )
-    # The images workflow runs the environment tier, so it cites requirements too.
+    hooks = sorted(
+        path.relative_to(repo).as_posix()
+        for path in (repo / "tools" / "hooks").iterdir()
+    )
+    # The workflows run some of the checks, so they cite requirements too.
     cited = ("tests", ".github/workflows")
     spec = ("tools/check_spec.py", "docs/spec/project.md", "--tests", *cited)
     yade_tests = [("simulation tests", partial(simulation_tests, repo))]
@@ -941,7 +945,7 @@ def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
                 repo,
                 "shellcheck",
                 "forge",
-                "tools/hooks/pre-push",
+                *hooks,
                 "tests/integration/run.sh",
                 *shell_tests,
             ),
@@ -986,8 +990,10 @@ def simulation_tests(repo: Path) -> bool:
 
 
 def no_secrets(repo: Path) -> bool:
-    """Check that no commit in the repo's history holds a secret (QUAL-7)."""
-    return run(repo, "gitleaks", "git", "--no-banner", "--log-level", "warn", ".")
+    """Check that no commit holds a secret, nor what's staged for one (QUAL-7)."""
+    scan = ("gitleaks", "git", "--no-banner", "--log-level", "warn")
+    history = run(repo, *scan, ".")
+    return run(repo, *scan, "--staged", ".") and history
 
 
 def no_large_files(repo: Path) -> bool:

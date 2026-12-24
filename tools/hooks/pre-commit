@@ -1,0 +1,12 @@
+#!/bin/sh
+# Refuse a commit while the quick tier fails (QUAL-5, decision 0001). It takes
+# about a minute, and prints its output only if it fails. It checks the working
+# copy, so changes left out of the commit count too.
+
+echo "pre-commit: running the quick tier, which takes about a minute" >&2
+if ! output=$(./forge test --quick 2>&1); then
+  printf '%s\n' "$output" >&2
+  echo "pre-commit: refusing to commit: the quick tier failed (QUAL-5)." >&2
+  echo "pre-commit: to save unfinished work on a branch, add --no-verify." >&2
+  exit 1
+fi

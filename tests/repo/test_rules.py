@@ -234,6 +234,62 @@ def test_a_use_of_a_notebook_is_found() -> None:
     assert reads_notebooks(files) == ["a.py", "b.py"]
 
 
+# Each machine sets its own paths, for DATA-2.
+
+ABSOLUTE = re.compile(
+    r"""(?:^|[\s=(\[{,:`])(?:[bfr]{0,2}["'])?(~?/[A-Za-z][^\s"'`,)]*)"""
+)
+"""An absolute path, or one in the home folder, where a word or a string starts."""
+
+FIXED = re.compile(r"/(?:forge/|etc/forge-yade|proc\b|dev/null|tmp\b|absolute/path$)")
+"""The paths that depend on no machine: those inside the container, and the one
+that `forge`'s message on its settings gives as an example."""
+
+CODE_AND_CONFIGS = ("src/", "catalog/", "studies/", "papers/", "tools/hooks/", "forge")
+"""What must hold no other. The other tools handle no data, and the paths in
+`prune_images.py` are GitHub's."""
+
+
+def absolute_paths(text: str) -> list[str]:
+    """Return the absolute paths in a file that depend on the machine."""
+    return [
+        path
+        for line in text.splitlines()
+        for path in ABSOLUTE.findall(line)
+        if not FIXED.match(path)
+    ]
+
+
+@pytest.mark.req("DATA-2")
+def test_no_code_or_config_holds_a_machines_path() -> None:
+    """Exhibits aside, which are built."""
+    names = [
+        name
+        for name in tracked()
+        if name.startswith(CODE_AND_CONFIGS) and "/exhibits/" not in name
+    ]
+    assert {"forge", "src/forge_yade/cli.py"} < set(names)
+    found = {name: absolute_paths(text_of(name)) for name in names}
+    assert {name: paths for name, paths in found.items() if paths} == {}
+
+
+@pytest.mark.req("DATA-2")
+@pytest.mark.parametrize(
+    ("line", "found"),
+    [
+        ('STORE = Path("/Users/someone/data")', ["/Users/someone/data"]),
+        ("store = '/scratch/forge'", ["/scratch/forge"]),
+        ("FORGE_DATA_STORE=/home/someone/data", ["/home/someone/data"]),
+        ('cd "~/data"', ["~/data"]),
+        ('CPUINFO = Path("/proc/cpuinfo")', []),
+        ('target=/forge/store "$repo"/papers https://example.org/a a/b', []),
+    ],
+)
+def test_a_machines_path_is_found(line: str, found: list[str]) -> None:
+    """In Python, in a config or in a shell script."""
+    assert absolute_paths(line) == found
+
+
 # Unit tests run without YADE, for QUAL-1.
 
 
@@ -284,7 +340,8 @@ def test_every_silenced_finding_says_why() -> None:
     names = [
         name
         for name in tracked()
-        if name in ("forge", "tools/hooks/pre-push")
+        if name == "forge"
+        or name.startswith("tools/hooks/")
         or name.endswith((".py", ".sh", ".yml"))
     ]
     assert [
