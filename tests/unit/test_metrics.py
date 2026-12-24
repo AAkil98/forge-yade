@@ -32,9 +32,10 @@ def compressed(strains: list[float], stresses: list[float]) -> dict[str, float]:
     return uniaxial_compression([-e for e in strains], [-s for s in stresses])
 
 
-# A short line: strain to 1e-3 and stress to 1 MPa, in 10 rows, as YADE
-# records them. Two of its rows lie in the fitted band.
-LINE = ([-1e-4 * row for row in range(11)], [-1e5 * row for row in range(11)])
+# A short line: strain to 1e-3 and stress to 1 MPa, in 20 rows, as YADE
+# records them. Three of its rows, or four, lie in the fitted band: one is at
+# its lower bound, give or take a rounding error.
+LINE = ([-1e-3 * row / 20 for row in range(21)], [-1e6 * row / 20 for row in range(21)])
 LINE_PEAK_STRAIN = 1e-3
 
 
@@ -123,7 +124,8 @@ def test_metrics_are_positive_magnitudes() -> None:
         ([0.0, 1e-3], [0.0, -1e6], "no compressive stress"),
         ([0.0, 1e-3], [0.0, 1e6], "0 row"),
         ([0.0, 1e-3, 2e-3], [0.0, 2e5, 1e6], "1 row"),
-        ([0.0, 1e-3, 1e-3, 2e-3], [0.0, 2e5, 3e5, 1e6], "2 row"),
+        ([0.0, 1e-3, 2e-3, 5e-3], [0.0, 2e5, 3e5, 1e6], "2 row.*needs 3 at"),
+        ([0.0, 1e-3, 2e-3, 2e-3, 5e-3], [0.0, 2e5, 3e5, 3.1e5, 1e6], "3 row"),
         ([0.0, 1e-3], [0.0], "different numbers of rows"),
     ],
     ids=[
@@ -132,14 +134,15 @@ def test_metrics_are_positive_magnitudes() -> None:
         "tension only",
         "straight to the peak",
         "one row in the band",
-        "two rows at one strain",
+        "two rows in the band",
+        "three rows at two strains",
         "columns of different lengths",
     ],
 )
 def test_a_curve_without_its_metrics_is_refused(
     strains: list[float], stresses: list[float], message: str
 ) -> None:
-    """Rather than given a modulus fitted through fewer than two strains."""
+    """Rather than given a modulus fitted through fewer than three strains."""
     with pytest.raises(MetricError, match=message):
         compressed(strains, stresses)
 
