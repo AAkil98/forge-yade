@@ -37,9 +37,9 @@ repeat it.
   lab numbers for a material. They know what a contact model is, and can judge
   a calibration. They don't know forge-yade, and needn't learn its commands or
   its config files.
-- **Later: people who don't know DEM** (G6). They would have to take the app's
-  answer on trust, so they wait for a validated material and for a rule on who
-  accepts it (§1.6).
+- **Then: anyone.** The app is open to everybody, and whoever uses it decides
+  what to do with a material (APP-5). Someone who doesn't know DEM has only the
+  app's marks to go on, so the marks have to be plain (APP-3, APP-4).
 
 ### 1.3 The path, from start to finish
 
@@ -48,11 +48,14 @@ repeat it.
 | 1. Describe | enters the lab's numbers, how they were measured, and where they come from | checks them, and says what's missing or can't be used |
 | 2. Propose | reads the proposal, and sets the tolerances | shows the proposed micro-parameters, how sure they are, and the strength and stiffness to expect |
 | 3. Confirm | starts the simulations, and watches | runs the proposed values on new packings, and shows each specimen being loaded, with its curve beside the lab's numbers |
-| 4. Decide | accepts or rejects the material | shows how far each target was missed or met. It offers to accept only a material that met them all (CAL-4) |
-| 5. Export | takes the results away | writes the material, and a report with the fit, its limits and the record behind it |
+| 4. Decide | accepts the material, rejects it, or takes it as it is | shows how far each target was missed or met. "Accepted" is kept for a material that met them all (CAL-4) |
+| 5. Export | takes the results away | writes the material with its marks, and a report with the fit, its limits and the record behind it |
+| 6. Publish, if they want to | writes a paper's text, in their own editor | puts in the study's figures and values, builds the PDF, and checks that every number can be traced (`forge paper`) |
 
 - **It starts with two numbers:** strength in compression and stiffness, at one
   density. The studies spec decides which others follow.
+- **How the proposal is made,** and whether its model comes already trained, is
+  for the machine learning spec to settle.
 - **A failure is an answer.** If no values match the lab's numbers, the app says
   so, shows the closest it came, and still writes the report.
 - **Rejecting loses nothing.** The runs are kept, and the user can start again
@@ -66,11 +69,21 @@ repeat it.
 - **APP-2:** The app and its simulations run on the user's own machine. The app
   MUST NOT send lab data, or anything made from it, anywhere else. It MAY use
   the network only to download forge's images and its own updates.
-- **APP-3:** The app MUST show which values are only proposed and which were
-  confirmed by simulations. A proposed value MUST NOT appear without how sure
-  it is, and can't be accepted or exported as a material.
-- **APP-4:** Wherever the app shows a material, it MUST show the conditions it
-  was calibrated for, and that it hasn't been validated when that's so (CAL-9).
+- **APP-3:** The app MUST mark every material as proposed, confirmed by
+  simulations, or short of its targets, on screen and in every file it exports.
+  A proposed value MUST NOT appear without how sure it is.
+- **APP-4:** Wherever the app shows or exports a material, it MUST give the
+  conditions it was calibrated for, and say that it hasn't been validated when
+  that's so (CAL-9).
+- **APP-5:** The user decides what to do with a material. The app MUST NOT
+  refuse to export one, or to simulate with it, because it missed its targets
+  or wasn't validated. It marks it instead (APP-3, APP-4).
+- **APP-6:** A user's files (lab data, materials, studies and papers) MUST live
+  in a project folder of their own. The app MUST NOT need them to open, change
+  or know about forge-yade's repo, or to use git.
+- **APP-7:** The app is built and tested on the Mac first. Its public release
+  MUST run on macOS, Linux and Windows, so its design MUST NOT depend on
+  anything that only one of them has.
 
 **Success:** someone who knows DEM but has never seen forge-yade installs the
 app on their own machine, and calibrates a material from their own numbers the
@@ -90,32 +103,30 @@ same day, using only the documentation.
 - **Clusters.** The app uses the machine it runs on.
 - **Other tests and contact models.** It offers what forge has: CPM, and
   compression of a cube.
-- **Writing papers.** `forge paper` stays on the command line.
+- **Editing text.** The app builds and checks papers, but the authors write
+  them, in the editor they like (NG5).
+- **Publishing archives.** `forge release` sends data to Zenodo, which APP-2
+  rules out. It stays on the command line.
 
 ### 1.6 Open questions
 
-1. **Where do a user's own files live?** Today materials, studies and lab data
-   go into forge-yade's own repo. For someone who only uses the app, that
-   breaks in three places:
-   - runs from files that aren't committed can't feed a figure (REPRO-9), so
-     step 5's report couldn't show any;
-   - accepting a material means committing a catalog entry (CAL-4);
-   - importing lab data takes a script in the repo (DATA-9).
+The project lead answered this section's first questions on 2026-12-25. APP-5 to
+APP-7 and step 6 record the answers. They raise these, for later sections:
 
-   I suggest a project folder for each user, apart from forge-yade's repo and
-   with its own git history, which the app keeps for them. This changes the
-   project spec's rules on where configs live, so it comes first in §4.
-2. **Does the surrogate model come already trained?** What it learns, how
-   micro-parameters set strength and stiffness, doesn't depend on the user's
-   numbers. Trained once by us and shipped, it could propose values in seconds
-   (step 2). Trained by each user, it needs many simulations first. I suggest
-   shipping it. The machine learning spec decides.
-3. **Which computers?** forge runs on Macs and on Linux. Windows is untested,
-   and many engineers use it. I suggest Mac first, then Linux, and Windows once
-   someone needs it.
-4. **Who accepts a material for a user who can't judge it?** Not needed for the
-   first users, who can. It has to be answered before the app is offered to
-   people who don't know DEM.
+1. **How does a project folder keep its history?** Three rules assume that a
+   user's files are committed to forge-yade's repo: figures are built only from
+   committed files (REPRO-9), accepting a material is a commit (CAL-4), and
+   importing lab data takes a script in the repo (DATA-9). I suggest that the
+   app keeps a git history inside the project folder, which the user never has
+   to see. For §4.
+2. **How does forge reach a user who never sees its repo?** Today it runs from a
+   checkout. I suggest that each version of the app carries a fixed copy of
+   forge, and records which one. For §3.
+3. **How does forge run on Windows?** Its host script is a POSIX shell script,
+   and Docker via WSL2 is untested. For §3, before a technology is chosen.
+4. **Does the report need LaTeX?** Building papers takes an image that adds
+   2.8 GB to the download. I suggest a report that doesn't need it, so that
+   only those who build a paper download it. For §3.
 
 ## 2. Screens
 
@@ -144,7 +155,10 @@ replaces point 6 of 0023, and the project lead's approval (ROAD-3).
 | NG2 | names this document. The app also reads results, to show them | §1.4 |
 | Section 1.4 | a new stakeholder: DEM users from outside the project | §1.2 |
 | Section 1.6, question 2 | answered: on their own machines | APP-2 |
-| Section 1.6, question 3 | answered for users who know DEM. Open for the others | §1.6 |
+| Section 1.6, question 3 | answered: the user, whoever they are | APP-5 |
+| G6, and point 3 of 0023 | say that forge gives no answer outside the validated range. APP-5 marks instead of refusing. To settle when design briefs come | APP-5 |
 | Glossary | gains *app* | the introduction |
 | ENV-6, sections 5.1 to 5.5 | the app is a new component on the host, where only the `forge` script runs today, and a new interface | APP-1 |
-| CAL-4, DATA-9, REPRO-9 | depend on where a user's files live | §1.6 |
+| CAL-4, DATA-9, REPRO-9 | hold for a user's project folder too, not only for the repo | APP-6 |
+| ENV-9, REPRO-7 | containers see only the repo and the data store today, and runs record the repo's commit. Both need the project folder and the app's copy of forge | APP-6 |
+| Section 4.2 | Windows goes from "best effort, untested" to supported | APP-7 |
