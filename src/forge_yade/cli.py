@@ -90,8 +90,8 @@ MARKERS = Path("/etc/forge-yade")
 # No file in git may be this large or larger (QUAL-7, DATA-1).
 MAX_FILE_BYTES = 1_000_000
 
-# The most processes the plain tests are split over. On the Mac, more take as
-# long: twelve took 19.8 s, six 20.6 s and four 24.6 s, on 12 CPUs.
+# The most processes that tests are split over. On the Mac, more take as long:
+# for the plain tests, twelve took 19.8 s, six 20.6 s and four 24.6 s, on 12 CPUs.
 MAX_PARTS = 6
 
 # The data store, as messages name it: the container sees it only at its
@@ -1009,6 +1009,8 @@ def simulation_tests(repo: Path) -> bool:
 
     The simulation tests' files run at once, each in a YADE of its own with its
     own temporary and home folders, as the launcher starts YADE (decision 0012).
+    By file, since a file's tests share their packings and runs: split test by
+    test, they took 71 s instead of 38, on four of the Mac's CPUs.
     The regression tests follow alone, since each uses every CPU itself.
 
     YADE starts the system Python, which sees neither the repo's package nor
