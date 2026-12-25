@@ -26,7 +26,8 @@ history is the session log.
    machine learning's, then the studies'. Only then update the project spec,
    since the drafts show which edits it needs.
 3. **Don't touch `docs/spec/project.md` until the lead says go.** That includes
-   proposing to lift the hold.
+   proposing to lift the hold. Its update then closes M1, tagged `spec-v2`, and
+   anything of M1's that remains moves to M2.
 4. **The graphical interface's spec is drafted and agreed,** all six sections:
    `docs/spec/graphical-interface.md`. Its section 6 collects the edits that the
    project spec needs.
