@@ -986,50 +986,95 @@ def plain_tests(repo: Path, parts: int | None = None) -> bool:
     """Run the tests that don't use YADE, in parts that run at once (QUAL-5).
 
     One process per CPU, up to `MAX_PARTS`, each takes its share of the tests
-    (tests/conftest.py). Prints how each part ended, and all of a failed part's
-    output.
+    (tests/conftest.py).
     """
     tool = shutil.which("pytest")
     if tool is None:
         print("forge: pytest isn't installed", file=sys.stderr)
         return False
-    if parts is None:
-        parts = min(os.process_cpu_count() or 1, MAX_PARTS)
-
-    def part(index: int, folder: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(  # noqa: S603 - fixed command, built by forge
-            [tool, "-q", f"--part={index}/{parts}", f"--basetemp={folder}/{index}"],
-            cwd=repo,
-            check=False,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-
-    with (
-        tempfile.TemporaryDirectory() as folder,
-        ThreadPoolExecutor(parts) as pool,
-    ):
-        done = list(pool.map(part, range(parts), [folder] * parts))
-    for index, ended in enumerate(done, 1):
-        shown = ended.stdout.strip()
-        if ended.returncode == 0:
-            shown = shown.splitlines()[-1]
-        print(f"part {index} of {parts}: {shown}", flush=True)
-    return all(ended.returncode == 0 for ended in done)
+    parts = parts or _processes()
+    with tempfile.TemporaryDirectory() as folder:
+        commands = {
+            f"part {index + 1} of {parts}": (
+                [tool, "-q", f"--part={index}/{parts}", f"--basetemp={folder}/{index}"],
+                None,
+            )
+            for index in range(parts)
+        }
+        return _at_once(repo, commands, parts)
 
 
 def simulation_tests(repo: Path) -> bool:
     """Run the tests that use YADE, inside YADE, on one thread (§10.1, REPRO-5).
 
+    The simulation tests' files run at once, each in a YADE of its own with its
+    own temporary and home folders, as the launcher starts YADE (decision 0012).
+    The regression tests follow alone, since each uses every CPU itself.
+
     YADE starts the system Python, which sees neither the repo's package nor
     the test tools, so both go on its path: the tools last, since they must
     replace none of the image's packages (QUAL-4, env/README.md).
     """
+    tool = shutil.which("yade")
+    if tool is None:
+        print("forge: yade isn't installed", file=sys.stderr)
+        return False
     paths = [os.environ.get("PYTHONPATH", ""), sysconfig.get_path("purelib")]
     env = {**os.environ, "PYTHONPATH": ":".join(path for path in paths if path)}
-    script = "tests/simulation/run.py"
-    return run(repo, "yade", "-j1", "-n", "-x", script, env=env)
+    yade = ["-j1", "-n", "-x", "tests/simulation/run.py"]
+    with tempfile.TemporaryDirectory() as folder:
+        commands = {}
+        for path in sorted((repo / "tests" / "simulation").glob("test_*.py")):
+            file = path.relative_to(repo).as_posix()
+            own = Path(folder, path.stem)
+            own.mkdir()
+            commands[file] = (
+                [tool, *yade, file],
+                {**env, "HOME": str(own), "TMPDIR": str(own)},
+            )
+        passed = _at_once(repo, commands, _processes())
+    return run(repo, "yade", *yade, "tests/regression", env=env) and passed
+
+
+def _processes() -> int:
+    """Return how many processes share the tests: one per CPU, up to `MAX_PARTS`."""
+    return min(os.process_cpu_count() or 1, MAX_PARTS)
+
+
+def _at_once(
+    repo: Path,
+    commands: Mapping[str, tuple[list[str], Mapping[str, str] | None]],
+    processes: int,
+) -> bool:
+    """Run commands, each with its environment, at once; return whether all passed.
+
+    Each goes by its name. Once all have ended, prints the last line of those
+    that passed, and all the output of those that failed.
+    """
+
+    def start(
+        command: tuple[list[str], Mapping[str, str] | None],
+    ) -> subprocess.CompletedProcess[str]:
+        argv, env = command
+        return subprocess.run(  # noqa: S603 - fixed commands, built by forge
+            argv,
+            cwd=repo,
+            env=env,
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+        )
+
+    with ThreadPoolExecutor(processes) as pool:
+        done = list(pool.map(start, commands.values()))
+    for name, ended in zip(commands, done, strict=True):
+        shown = ended.stdout.strip()
+        if ended.returncode == 0:
+            shown = shown.rpartition("\n")[2]
+        print(f"{name}: {shown}", flush=True)
+    return all(ended.returncode == 0 for ended in done)
 
 
 def no_secrets(repo: Path) -> bool:
