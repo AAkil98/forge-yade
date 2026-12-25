@@ -1,6 +1,6 @@
 # Graphical interface — Specification
 
-- **Status:** draft. Sections 1 to 3 of 6 are written, and 6 is started.
+- **Status:** draft. Sections 1 to 4 of 6 are written, and 6 is started.
   Nothing is built from this document until the project spec allows it: decision
   0023 lets it be written early, but not built
 - **Companions:** the project specification, `docs/spec/project.md`, called "the
@@ -150,22 +150,6 @@ For good:
   them, in the editor they like (NG5).
 - **Publishing archives.** `forge release` sends data to Zenodo, which APP-2
   rules out. It stays on the command line.
-
-### 1.7 Open questions
-
-For later sections:
-
-1. **How does a project folder keep its history?** Three rules assume that a
-   user's files are committed to forge-yade's repo: figures are built only from
-   committed files (REPRO-9), accepting a material is a commit (CAL-4), and
-   importing lab data takes a script in the repo (DATA-9). I suggest that the
-   app keeps a git history inside the project folder, which the user never has
-   to see. For §4.
-2. **What must a user's own script look like?** A usual YADE script builds its
-   specimen and its material as well as the test, so it isn't only a test. I
-   suggest allowing both: a whole script that says which settings it takes and
-   what it measures, and a test that receives a specimen from forge. forge can't
-   vouch for either, and says so (§2.3). For §4.
 
 ## 2. Screens
 
@@ -590,16 +574,169 @@ LaTeX, whose 2.8 GB are downloaded only by those who build a paper.
 
 ### 3.7 Open questions
 
-1. **How does the app know that the engine in WSL hasn't been changed?** A
-   container runtime starts from an untouched image each time. WSL keeps what
-   was changed. For §4.
-2. **Is it fast enough?** Two things aren't measured: VTK with 50,000 moving
+1. **Is it fast enough?** Two things aren't measured: VTK with 50,000 moving
    spheres, and simulations under WSL. Both should be tried before much is
    built.
 
 ## 4. Its interface with forge
 
-_TBD_
+Agreed with the project lead on 2026-12-25, question by question.
+
+### 4.1 Commands and files, and nothing else
+
+The app runs the `forge` commands that anyone could type, and reads the files
+that they write. There's no server and no hidden connection between the two.
+
+- **APP-29:** The app and forge MUST exchange nothing but commands and files.
+  The app MUST NOT import forge's code.
+- **APP-30:** Every command that the app uses MUST be able to answer in JSON, in
+  a form defined in `schemas/` (ARCH-10).
+
+| Command | What the app uses it for | Today |
+|---|---|---|
+| `forge list` | which materials, tests, contact models and measurements exist, with their settings, units and limits | **missing** |
+| `forge check` | the problems in a study's files | there, as text |
+| `forge plan` | a study's simulations, and the state of each | there, in JSON too |
+| `forge run` | starting the simulations. It reports each one's start, end or failure, one line for each event | there, but reports only the ends, as text |
+| `forge results` | metrics, statistics and the report | there, without the report |
+| `forge calibrate` | new values by rule or by learning, and the verdicts (§2.5) | **missing** |
+| `forge paper build`, `forge paper check` | papers | there, as text |
+
+**The live view doesn't come through a command.** The app reads the curve and
+the specimen from the files that each simulation writes as it goes.
+
+- **APP-31:** forge runs as a program of its own. If the app crashes, or the
+  user closes it and lets the simulations finish, they MUST go on. When the app
+  opens again, it finds their state in the run directories.
+- *Stop* sends forge the same signal as Ctrl-C.
+- **APP-32:** Unless the user chooses otherwise, the app MUST leave at least two
+  of the computer's cores free while simulations run.
+- **APP-33:** On Windows, the app MUST check when it starts that the engine is
+  as it was delivered, and offer to put the original back if it isn't. WSL keeps
+  whatever changes. Docker and Podman start from an untouched copy each time.
+
+### 4.2 The project folder
+
+A user's own files and the simulations are kept apart:
+
+| | What it holds | Where | May it be synced? |
+|---|---|---|---|
+| Project folder | materials, tests, lab data, studies, papers and reports: small files | wherever the user likes | yes |
+| Data store | packings, simulations and results: many files, and larger | a folder on the computer's own disk, which the app makes and looks after | no: a sync service can damage it (the data-store contract, section 5) |
+
+```text
+my-project/
+├── project.toml      # the project's name, and the app's version that last saved it
+├── materials/
+├── tests/
+├── lab-data/
+├── studies/
+├── papers/
+└── reports/
+```
+
+All the projects on a computer share one data store, so a simulation that two
+studies need is made once (EXP-6).
+
+- **APP-34:** The app MUST NOT keep simulations in the project folder. *Export
+  project* packs the folder and its simulations into one file, and *Import*
+  opens that file on another computer.
+- **APP-35:** When a study starts, forge MUST save a copy of the files that it
+  uses with the results: the study, its materials, its test and its lab data.
+  The user can look at that copy, and bring it back into the project.
+
+**There's no git.** Every simulation already records everything that went into
+it, so changing a material later doesn't touch an old result. forge itself needs
+git only to know which code it's running, and in the app that's the app's
+version. A hidden git folder could be damaged by a sync service, and on many
+Windows computers OneDrive syncs the user's documents.
+
+What this gives up is the history of files that were changed and never run.
+Anyone who wants it can put the project folder under git themselves.
+
+### 4.3 Test plugins
+
+A kind of test is one folder with three files (APP-9):
+
+```text
+bending/
+├── test.toml     # what the test is: its settings, and what it measures
+├── loading.py    # how YADE carries it out
+└── results.py    # how the curve becomes numbers
+```
+
+For example, shortened:
+
+```toml
+name = "Three-point bending"
+specimen = "prism"
+
+[settings.span]
+meaning = "Distance between the two supports"
+unit = "m"
+shown_in = "mm"
+default = 0.150
+min = 0.010
+
+[measures.deflection]
+unit = "m"
+shown_in = "mm"
+
+[measures.force]
+unit = "N"
+
+[results.bending_strength]
+meaning = "Largest tensile stress in the prism, from the peak force"
+unit = "Pa"
+shown_in = "MPa"
+```
+
+Values are in SI units, as in every config file (EXP-2). `shown_in` names the
+unit that the app shows.
+
+- **APP-36:** forge MUST be able to describe a test from its `test.toml` alone,
+  without running its code. So a user can look at a test that someone sent them
+  before trusting it.
+- **APP-37:** Both scripts MUST run only in the sealed engine, since either may
+  come from someone else. `loading.py` runs inside YADE, and `results.py` MUST
+  NOT import it (ARCH-1). A change to `loading.py` makes the test's simulations
+  stale (EXP-7). A change to `results.py` only means computing the results again
+  (DATA-7).
+- **APP-38:** Compression becomes the first plugin. In the same environment, it
+  MUST give the same `series.csv` as before, to the byte, for M1's stored runs.
+
+**Users' own scripts,** in the next version, use the same folder. Many YADE
+scripts build their own specimen and material. For those, `test.toml` says
+`specimen = "own"`, and forge leaves that part to the script. forge can't vouch
+for what such a test measures, and the app says so (§2.3).
+
+### 4.4 Contracts to write before the code
+
+ARCH-10 asks for each of these before either side is built:
+
+| Contract | Where |
+|---|---|
+| what each command answers in JSON | `schemas/` |
+| the project folder, and the exported file | `docs/interfaces/project-folder.md`, new |
+| a test plugin's three files | `docs/interfaces/test-plugin.md`, new, and a schema for `test.toml` |
+| the snapshots of a specimen | `docs/interfaces/run-directory.md` |
+| opening and sealing the engine in WSL | `docs/interfaces/host.md` |
+
+### 4.5 Open questions
+
+1. **To try on the project lead's Windows computer,** before much is built:
+   - do simulations go on once the app is closed? WSL may shut its Linux system
+     down with the program that opened it;
+   - does *Stop* reach forge through WSL?
+   - how fast are simulations, and reading files that Windows and Linux share?
+   - how long does checking the engine take (APP-33)?
+2. **Where do checks between two settings go?** In compression, for example, the
+   test must not stop before the platens are seated. `test.toml` gives limits
+   for one setting at a time. I suggest a short function in `results.py`, which
+   runs without YADE.
+3. **How does a user free up disk space?** `forge clean` is planned for M3
+   (DATA-4). With snapshots, a user may need it sooner. I suggest measuring
+   first how large they are.
 
 ## 5. How it's verified
 
@@ -614,7 +751,7 @@ replaces point 6 of 0023, and the project lead's approval (ROAD-3).
 |---|---|---|
 | Section 12, RISK-6 | the app, test plugins and machine learning move to M2. Today nothing is built for G6 before M4 | §1.1 |
 | G5, CONCEPT-2 | independence from the kind of test joins independence from the material | APP-8, APP-9 |
-| ARCH-4, section 5.5 | tests become plugins, with a contract of their own | APP-9 |
+| ARCH-4, section 5.5, EXP-6 | tests become plugins, with a contract of their own. A plugin's `loading.py` counts in a run's fingerprint | APP-9, APP-37 |
 | NG2 | names this document. The app also reads results, to show them | §1.5 |
 | Section 1.4 | a new stakeholder: DEM users from outside the project | §1.2 |
 | Section 1.6, question 2 | answered: on their own machines | APP-2 |
@@ -623,7 +760,11 @@ replaces point 6 of 0023, and the project lead's approval (ROAD-3).
 | Glossary | gains *app*, *project folder*, *plugin*, *mark*, *trusted* and *engine* | the introduction, APP-6, APP-9, §2.3, §2.5 |
 | ENV-6, sections 5.1 to 5.5 | the app is a new component on the host, where only the `forge` script runs today, and a new interface. A user's computer needs no git, and on Windows no container runtime | APP-1, APP-6, §3.2 |
 | ENV-9, the host contract | on Windows, the engine runs in WSL. The app starts it and seals it | APP-24 |
-| CAL-4, DATA-9, REPRO-9 | hold for a user's project folder too, not only for the repo | APP-6 |
+| REPRO-9 | in a user's project, figures come from files saved with the results, not from files committed to git | APP-35 |
+| CAL-4 | in a user's project, accepting a material writes its file there, and isn't a commit | APP-6 |
+| DATA-9 | lab data typed into the app needs no import script | APP-6 |
+| Sections 5.3 and 5.5, QUAL-9 | new contracts and new commands: `forge list`, and answers in JSON | APP-30, §4.4 |
+| The data-store contract | the app makes the store, in a place of its own on each system | §4.2 |
 | ENV-9, REPRO-7 | containers see only the repo and the data store today, and runs record the repo's commit. Both need the project folder and the app's copy of forge, with its version | APP-6, APP-21, APP-23 |
 | Section 4.2 | Windows goes from "best effort, untested" to supported | APP-7 |
 | Section 5.3, `CLAUDE.md` | `app/` joins the repo, and is developed outside the containers, in a virtual environment | §3.3 |
