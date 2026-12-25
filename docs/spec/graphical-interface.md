@@ -1,6 +1,7 @@
 # Graphical interface — Specification
 
-- **Status:** draft. Sections 1 to 4 of 6 are written, and 6 is started.
+- **Status:** draft. All six sections are written. Section 5 is still to be
+  agreed.
   Nothing is built from this document until the project spec allows it: decision
   0023 lets it be written early, but not built
 - **Companions:** the project specification, `docs/spec/project.md`, called "the
@@ -439,7 +440,8 @@ Checked in the code on 2026-12-25. §4 decides how.
 **Three of these change the simulation code:** test plugins, snapshots and the
 strain inside. Each makes every stored run stale (EXP-7). The runs are kept, and
 what they showed still stands. But the demo paper's ten have to be made again,
-and its figure rebuilt. Making the changes together means paying that once.
+and its figure rebuilt. Releasing the changes together means paying that once.
+They're still made one at a time, plugins first (§5.4).
 
 ### 2.7 Open questions
 
@@ -610,7 +612,8 @@ the specimen from the files that each simulation writes as it goes.
   opens again, it finds their state in the run directories.
 - *Stop* sends forge the same signal as Ctrl-C.
 - **APP-32:** Unless the user chooses otherwise, the app MUST leave at least two
-  of the computer's cores free while simulations run.
+  of the computer's cores free while simulations run. One simulation can always
+  run, even on a computer with two cores.
 - **APP-33:** On Windows, the app MUST check when it starts that the engine is
   as it was delivered, and offer to put the original back if it isn't. WSL keeps
   whatever changes. Docker and Podman start from an untouched copy each time.
@@ -740,7 +743,110 @@ ARCH-10 asks for each of these before either side is built:
 
 ## 5. How it's verified
 
-_TBD_
+A proposal, still to be agreed with the project lead.
+
+The methods are those of the project spec's Appendix A: **T**, an automated
+test; **I**, a review by a person or a read-only agent; **D**, shown once, at
+the point named.
+
+### 5.1 Kinds of tests
+
+forge's side of each contract is tested as forge is today, in `tests/`. In the
+table of §5.2, *unit*, *simulation* and *code check* mean the project spec's
+kinds. The app adds three:
+
+| Kind | What it does | Needs the engine | When |
+|---|---|---|---|
+| *Screen* | opens the app's real windows, then clicks and types as a user would. A stand-in gives forge's answers | no | before each commit that touches `app/`, and on every push, on the three systems |
+| *Whole path* | the installed app with the real engine, from an empty project to a report, on a very small study | yes | at each milestone gate and before each release, on the three systems |
+| *Trial* | a person installs the app on an ordinary computer, and follows a written list | yes | before each release, on the three systems |
+
+- **The stand-in can't drift from forge:** its answers and forge's are checked
+  against the same schemas (APP-30).
+- **Where the whole path runs.** GitHub's Linux machines can run the engine. Its
+  Macs can't: they don't allow a virtual machine inside another. Its newest
+  Windows machines have WSL 2, but GitHub doesn't promise that it works. So the
+  Mac's runs on the project lead's Mac, and Windows' on their computer if
+  GitHub's won't do.
+
+### 5.2 Each requirement
+
+| Requirement | Method | How |
+|---|---|---|
+| APP-1 | T, I | screen: for each action, the stand-in receives exactly the command that *Show commands* shows; whole path: the same files, run from the command line, give the same run IDs; review: `app/` computes no result |
+| APP-2 | T, I | code check: only the module that downloads can use the network; whole path: once set up, everything works with the network cut off; review: what's downloaded, and from where |
+| APP-3 | T | screen: a material shows its marks wherever it appears; unit: every kind of export holds them, and a learned value without its uncertainty is an error |
+| APP-4 | T | screen and unit: as APP-3, for the calibration's conditions and *trusted* |
+| APP-5 | T | screen: a material that missed its targets, and one that isn't trusted, can be exported and simulated with |
+| APP-6 | T | whole path: on a computer without git and without forge-yade's repo |
+| APP-7 | T, D: release | the screen tests, on the three systems; a trial on each |
+| APP-8 | T | code check: no name that `forge list` gives is written in `app/`; screen: a made-up material and a made-up test in the stand-in's answers get their forms, axes and results |
+| APP-9 | T | unit: forge's own tests and a user's load through the same code; simulation: compression and bending, each as a plugin |
+| APP-10 | T | screen: every step works without machine learning, and no learned value shows before its check on simulations it hasn't learned from; unit: learning reads only the project's simulations. The machine learning spec adds its own |
+| APP-11 | T | screen: every mark shows its words |
+| APP-12 | T | screen: the app is killed on each screen and opened again, and nothing entered is lost; closing it during simulations asks; whole path: killed during simulations, it loses none that finished |
+| APP-13 | T, I | unit: each kind of failure has its three answers, and an unknown one leads to the log; review: the messages, by someone who didn't write them |
+| APP-14 | T | screen: anything estimated at over a minute says so first; a simulation's progress never shows a percentage |
+| APP-15 | T | screen: every action, with the keyboard alone; every screen at 1280 × 800, with the longest names |
+| APP-16 | T | unit: a lab number used both to set and to check is refused; values held fixed keep their sources; freeing more values marks the material |
+| APP-17 | T, D: M2 | unit: which ways are offered, and in what order, for each case; a material calibrated by rule, confirmed on packings that weren't used to calibrate it |
+| APP-18 | T | screen: a lab dataset that doesn't say where strain was measured brings up the question; simulation: in a specimen stretched evenly, the strain inside is the one imposed |
+| APP-19 | T | unit: the three verdicts on made-up results, the borderline ones included; a tolerance or number of specimens changed after the start is in the report |
+| APP-20 | T | unit: each of the three groups of changes gets its mark, and the study still runs |
+| APP-21 | T | whole path: writing to forge's code from inside the engine fails; a copied test can be changed, and runs |
+| APP-22 | T | unit: a download that's damaged or cut short is refused, and can be started again |
+| APP-23 | T | unit: every result names the app's version and the engine; an update leaves every file of a data store as it was, and marks what's now older |
+| APP-24 | T | whole path, on each system: from inside the engine, reaching the network fails, and so does reading or writing a file outside the folders allowed |
+| APP-25 | D: release | `forge compare` on a reference study made on each system. Its report is kept in `docs/` |
+| APP-26 | T, D: M2 | simulation: a snapshot, read back with VTK, holds YADE's own positions, sizes and bonds; ParaView opens one |
+| APP-27 | T, I | screen: a new version is announced, and nothing is downloaded until the user agrees; review: every released version can still be downloaded |
+| APP-28 | D: release | a trial from an account that isn't an administrator's, on each system |
+| APP-29 | T | code check: import rules |
+| APP-30 | T | unit: the answers of every command, and the stand-in's, validate against their schemas |
+| APP-31 | T | whole path, on each system: the app is killed while simulations run. They finish, and the app shows them when it opens again |
+| APP-32 | T | unit: how many simulations run at once, on computers with 1, 2, 4 and many cores |
+| APP-33 | T | whole path, on Windows: a file of the engine is changed. The app notices when it starts, and puts the original back |
+| APP-34 | T | unit: a project exported, then imported into an empty data store, gives the same files; the project folder never holds a simulation |
+| APP-35 | T | unit: files changed after a study started; its copy still holds the old ones, and can be brought back |
+| APP-36 | T | unit: a test whose two scripts fail as soon as they run can still be described |
+| APP-37 | T | code check: import rules; unit: a run's fingerprint changes with `loading.py`, and not with `results.py`; whole path: neither script can reach the network or the user's other files |
+| APP-38 | T, D: M2 | regression: the reference compression study still gives its values; M1's ten runs, made again with the plugin, give the same `series.csv` by checksum |
+
+### 5.3 The success test
+
+It decides whether the app does what it's for (§1.5), and no automated test can
+stand in for it.
+
+- **Who:** at least one person who knows DEM and had no part in building
+  forge-yade. I suggest that they use Windows, as most people do.
+- **What they get:** the link to download the app, and its documentation. Nobody
+  helps them.
+- **What they do:** everything in §1.5's success test, with a material of their
+  own, on their own computer.
+- **It passes** if they finish the same day. Whether or not they do, we write
+  down how long each step took and every place where they got stuck, and keep it
+  in `docs/`, without their name unless they agree.
+
+### 5.4 What comes first
+
+The parts that could change the design are tried before the rest is built:
+
+1. **On Windows:** the four questions of §4.5.
+2. **VTK's speed:** 50,000 moving spheres in a Qt window, on the project lead's
+   Mac.
+3. **Compression as a plugin, alone,** compared with M1's runs (APP-38). It has
+   to come before the strain inside the specimen, which adds a column to
+   `series.csv`: after that, the files can't be the same.
+4. **Snapshots and the strain inside,** together. Then the demo paper's ten runs
+   are made again.
+
+### 5.5 Open questions
+
+1. **How fast is fast enough?** The number should be set before measuring. I
+   suggest at least 20 pictures a second while turning a specimen of 50,000
+   spheres.
+2. **Who takes the success test?** Finding them takes time, so it's worth asking
+   early.
 
 ## 6. Edits the project spec needs
 
@@ -775,3 +881,5 @@ replaces point 6 of 0023, and the project lead's approval (ROAD-3).
 | CAL-3, DATA-9 | a lab dataset says where the strain was measured | APP-18 |
 | CAL-7 | other packing settings are marked. Today planning fails without a reason | APP-20 |
 | Section 8 | a report is written for each study | §2.6 |
+| QUAL-4, QUAL-5, section 10.3 | the app's tests run outside the dev image, in the app's own virtual environment, on the three systems. Whole-path tests and trials join the integration tier | §5.1 |
+| QUAL-11, `tools/check_spec.py` | tests will cite this document's requirements too. The checker reads one spec, and calls any other ID an error | §5.2 |
