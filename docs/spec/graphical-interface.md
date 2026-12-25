@@ -1,7 +1,6 @@
 # Graphical interface — Specification
 
-- **Status:** draft. All six sections are written. Section 5 is still to be
-  agreed.
+- **Status:** draft. All six sections are written and agreed.
   Nothing is built from this document until the project spec allows it: decision
   0023 lets it be written early, but not built
 - **Companions:** the project specification, `docs/spec/project.md`, called "the
@@ -743,7 +742,7 @@ ARCH-10 asks for each of these before either side is built:
 
 ## 5. How it's verified
 
-A proposal, still to be agreed with the project lead.
+Agreed with the project lead on 2026-12-25.
 
 The methods are those of the project spec's Appendix A: **T**, an automated
 test; **I**, a review by a person or a read-only agent; **D**, shown once, at
@@ -832,21 +831,18 @@ stand in for it.
 The parts that could change the design are tried before the rest is built:
 
 1. **On Windows:** the four questions of §4.5.
-2. **VTK's speed:** 50,000 moving spheres in a Qt window, on the project lead's
-   Mac.
+2. **VTK's speed:** 50,000 spheres in a Qt window, on the project lead's Mac. It
+   passes at 20 pictures a second or more while the specimen is turned.
 3. **Compression as a plugin, alone,** compared with M1's runs (APP-38). It has
    to come before the strain inside the specimen, which adds a column to
    `series.csv`: after that, the files can't be the same.
 4. **Snapshots and the strain inside,** together. Then the demo paper's ten runs
    are made again.
 
-### 5.5 Open questions
+### 5.5 Open question
 
-1. **How fast is fast enough?** The number should be set before measuring. I
-   suggest at least 20 pictures a second while turning a specimen of 50,000
-   spheres.
-2. **Who takes the success test?** Finding them takes time, so it's worth asking
-   early.
+**Who takes the success test?** Finding them takes time, so it's worth asking
+early.
 
 ## 6. Edits the project spec needs
 
