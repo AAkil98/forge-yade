@@ -3,9 +3,9 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-24, by Claude, during a session, with the quick
-  tier's tests run in parallel
-- **main:** cd11154 (#72). This handoff's own pull request merges on top of
+- **Updated:** 2026-12-24, by Claude, during a session, with CI's YADE
+  tests run in parallel
+- **main:** af0012b (#73). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
   0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
   0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011,
@@ -94,10 +94,17 @@ history is the session log.
   six processes at once (`cli.plain_tests`). About half of the tests' time goes
   to reading the repo through Docker's file sharing: on a copy inside the
   container they took 9.6 s instead of 20. Not done, since it would test a copy.
-- **CI's time varies with the runner.** Over #61 to #64, jobs took 8.3 to 13.0
-  min on amd64 and 7.3 to 11.0 on arm64, of the full tier's 15. That's less
-  room than decision 0024 expected at worst. If a run goes over, 0024 is
-  revisited. Better shortened before M2's second material joins (§12.2).
+- **Where CI's time goes,** measured on nine commits on 2026-12-25. The regression
+  test takes over half of a job: about 5.3 min on arm64 (5.1 to 5.7), and 7.2 on
+  amd64 (4.5 to 9.3). It uses all four CPUs, and its spread on amd64 explains
+  nearly all of a job's, up to 14.9 min of the full tier's 15.
+  - The plain tests went from about 50 to 20 s (#73). The simulation tests took
+    2.1 to 2.4 min one after the other. In this handoff's own pull request, their
+    files run at once: 38 s instead of 123 on four of the Mac's CPUs.
+  - A second regression study of the same size, for M2's second material (§12.2),
+    won't fit in 15 min on a slow runner. Claude proposed a CI job for each
+    regression study. It changes the checks that `main` requires and §10.5, so it
+    goes with the spec update.
 - **No backup of the data stores for now:** the lead set it aside on 2026-12-24.
   `~/data/forge-yade` holds the only copy of the runs behind the committed
   exhibits, so look twice before deleting anything there.

@@ -262,6 +262,70 @@ def test_a_test_that_fails_in_one_part_fails_them_all(
     assert (tests_to_split / "ran" / "two-4").exists()
 
 
+# A stand-in for YADE: it notes when it starts and ends, and where its home and
+# temporary folders are, and fails for the tests that `break` names.
+YADE = """\
+#!/bin/sh
+for tests in "$@"; do :; done
+echo "start $* $HOME $TMPDIR" >> log
+sleep 0.2
+echo "the output of $tests"
+echo "its last line"
+echo "end $tests" >> log
+[ "$(cat break)" != "$tests" ]
+"""
+
+
+@pytest.fixture
+def yade_tests(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Return a repo with two files of simulation tests, and the stand-in for YADE."""
+    folder = tmp_path / "tests" / "simulation"
+    folder.mkdir(parents=True)
+    for name in ("test_a.py", "test_b.py", "examples.py"):
+        (folder / name).touch()
+    (tmp_path / "break").touch()
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "yade").write_text(YADE, encoding="utf-8")
+    (tmp_path / "bin" / "yade").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    return tmp_path
+
+
+@pytest.mark.req("QUAL-5", "REPRO-5")
+def test_each_file_of_simulation_tests_runs_in_its_own_yade(yade_tests: Path) -> None:
+    """On one thread, with folders of its own; the regression tests come after."""
+    assert cli.simulation_tests(yade_tests)
+    log = (yade_tests / "log").read_text(encoding="utf-8").splitlines()
+    started = [line.split() for line in log if line.startswith("start")]
+    command = ["start", "-j1", "-n", "-x", "tests/simulation/run.py"]
+    assert [line[:5] for line in started] == [command] * 3
+    assert {line[5] for line in started[:2]} == {
+        "tests/simulation/test_a.py",
+        "tests/simulation/test_b.py",
+    }
+    homes = [line[6] for line in started[:2]]
+    assert homes == [line[7] for line in started[:2]]
+    assert len({*homes, os.environ.get("HOME")}) == len(started)
+    assert log[-2].split()[5] == "tests/regression"
+    assert log[-1] == "end tests/regression"
+
+
+@pytest.mark.req("QUAL-5")
+@pytest.mark.parametrize("broken", ["tests/simulation/test_a.py", "tests/regression"])
+def test_yade_tests_that_fail_fail_the_check(
+    yade_tests: Path, broken: str, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """The others still run, and what failed shows its whole output."""
+    (yade_tests / "break").write_text(broken, encoding="utf-8")
+    assert not cli.simulation_tests(yade_tests)
+    log = (yade_tests / "log").read_text(encoding="utf-8")
+    assert log.count("end ") == len(("test_a", "test_b", "regression"))
+    out = capfd.readouterr().out
+    assert f"the output of {broken}" in out
+    assert "the output of tests/simulation/test_b.py" not in out
+    assert "tests/simulation/test_b.py: its last line" in out
+
+
 @pytest.fixture
 def examples(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Return a copy of the example configs, as the repo forge check reads."""
