@@ -1,6 +1,6 @@
 # Graphical interface — Specification
 
-- **Status:** draft. Section 1 of 6 is written, and section 6 is started.
+- **Status:** draft. Sections 1 and 2 of 6 are written, and 6 is started.
   Nothing is built from this document until the project spec allows it: decision
   0023 lets it be written early, but not built
 - **Companions:** the project specification, `docs/spec/project.md`, called "the
@@ -130,7 +130,162 @@ APP-7 and step 6 record the answers. They raise these, for later sections:
 
 ## 2. Screens
 
-_TBD_
+### 2.1 The screens, and which step each serves
+
+A user's project holds **calibrations** and **papers**. Each calibration goes
+through steps 1 to 5 of §1.3 and ends in one material.
+
+| Screen | Step | What it's for |
+|---|---|---|
+| Set up | before the first use | gets the computer ready |
+| Projects | before step 1 | opens a project folder, or makes one |
+| Describe | 1 | the lab's numbers |
+| Propose | 2 | the proposed values, and the tolerances |
+| Confirm | 3 | the simulations, live |
+| Result | 4 and 5 | the verdict, the decision and the export |
+| Paper | 6 | building and checking a paper |
+
+Inside a project, one window holds everything:
+
+```text
+┌───────────────────────────────────────────────────────────────────────┐
+│ my-project          Describe ─ Propose ─ [Confirm] ─ Result           │
+├──────────────┬──────────────────────────────┬─────────────────────────┤
+│ CALIBRATIONS │                              │  stress                 │
+│  AAC 500     │                              │    │- - - - lab strength │
+│   Proposed   │      the specimen, being     │    │      ╱╲            │
+│  Mix B       │      loaded; broken bonds    │    │    ╱   ╲           │
+│   Accepted   │      in colour               │    │  ╱                 │
+│              │                              │    │╱                   │
+│ PAPERS       │                              │    └──────────── strain │
+│  Paper 1     ├──────────────────────────────┴─────────────────────────┤
+│              │ Specimen 1 done · 2 done · 3 loading · 4 to 10 waiting │
+├──────────────┴────────────────────────────────────────────────────────┤
+│ 2 of 10 done · about 20 min left           [Stop]   [Show commands]   │
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+- **On the left,** the project's calibrations and papers, each with its mark.
+- **On top,** the steps. Earlier ones can always be looked at again. Changing
+  one after simulations have started makes a new calibration, and keeps the old.
+- **At the bottom,** what's running, and **Show commands**: the config files
+  that the app wrote and the `forge` commands that it ran, ready to copy
+  (APP-1).
+
+### 2.2 Each screen
+
+**Set up.** Checks for the container runtime, disk space and forge's images, and
+offers to get what's missing, with the size of each download. It ends with a
+short test simulation, which also measures how fast this computer is.
+
+**Projects.** Recent projects, *New project*, and *Try an example*. The example
+is AAC of 506 kg/m³, from the published values in the studies spec, with its
+sources shown. A newcomer can go through every step before typing a number.
+
+**Describe.** The user enters:
+
+- the material's name, its density, compressive strength and stiffness, each
+  with its scatter and number of specimens if known;
+- how they were measured: the specimens' shape and size, the test standard, and
+  anything else worth noting, such as moisture or the loading direction;
+- where they come from, and what may be published from them (DATA-9, DATA-12).
+  Until the user says otherwise, nothing may be.
+
+Units are the lab's own (MPa, GPa, kg/m³, mm), and the config files hold SI
+units (EXP-2). A number that looks like a slip, such as a strength in the wrong
+unit, is questioned, not refused.
+
+**Propose.** Three things, one above the other:
+
+- the proposed micro-parameters with their likely range, and the ones held
+  fixed, with the source of each;
+- the strength and stiffness they should give, beside the lab's numbers. If the
+  lab's numbers lie outside what the proposal can be trusted for, that is said
+  first;
+- the tolerance on each target and the number of specimens to simulate, with the
+  time it should take on this computer.
+
+The tolerances are fixed once the simulations start, so nobody can move them to
+fit the answer. Changing them afterwards makes a new calibration (§2.1).
+
+**Confirm.** The window drawn above. The user picks which specimen to watch. The
+others go on. *Stop* keeps every finished specimen, and starting again makes
+only the missing ones (EXP-12).
+
+**Result.** The verdict in one sentence, such as "Strength is within its
+tolerance; stiffness is 6% too high, and 5% was allowed." Below it:
+
+- a table: for each target, the lab's value, the simulated mean and scatter, the
+  difference, the tolerance, and whether it was met;
+- every specimen's curve, with the lab's numbers;
+- what the material holds for: its density, packing and test (APP-4).
+
+The choices are *Accept*, *Reject*, *Export* and *Start again from here*.
+*Accept* is there only when every target was met. *Export* always is (APP-5).
+
+**Paper.** The user starts a paper from a template, and picks the results it
+cites. *Open the text* starts their own editor. *Build* shows the PDF, and
+*Check* lists what `forge paper check` found, each with where it is.
+
+### 2.3 The marks
+
+| Mark | Meaning |
+|---|---|
+| Proposed | comes from the machine learning model. No simulation has checked it |
+| Confirmed | simulated, and every target was met |
+| Short of its targets | simulated, and at least one target was missed. Says which, and by how much |
+| Accepted | confirmed, and the user has accepted it |
+| Rejected | the user turned it down. It's kept, with its simulations |
+
+Two more can appear beside any of them: **Not validated**, until a validation
+study says otherwise (CAL-9), and **Outside the trained range**, when the lab's
+numbers lie where the proposal can't be trusted.
+
+### 2.4 Rules for every screen
+
+- **APP-8:** A mark MUST be readable as words, never as a colour or a symbol
+  alone.
+- **APP-9:** Closing the app, or a crash, MUST NOT lose anything the user
+  entered or any finished simulation. What the app shows when it opens MUST come
+  from the project's files, not from a memory of its own.
+- **APP-10:** When something fails, the app MUST say what happened, what that
+  means for the user's work, and what they can do next. The full log is one
+  click away.
+- **APP-11:** Before it starts anything that takes over a minute, the app MUST
+  say how long it should take. While it runs, it MUST show what's done and
+  what's left, and MUST NOT show a percentage that it can't know. A simulation
+  stops some way past the peak, so nobody knows beforehand when that will be.
+- **APP-12:** Every action MUST be reachable from the keyboard, and every screen
+  MUST fit a laptop's display of 1280 × 800.
+
+### 2.5 What forge must be able to do first
+
+Checked in the code on 2026-12-25. §4 decides how.
+
+| The screens need | forge today |
+|---|---|
+| the curve while a specimen is loaded | nearly: a run writes its curve in blocks, about 15 times in a run of two to three minutes, so it would move in jumps |
+| the specimen moving and breaking | **missing:** nothing is recorded of the spheres or their bonds. The run-directory contract has a place for it, `snapshots/` |
+| the state of each simulation | there: `forge plan --json`, and the run directories |
+| metrics and statistics | there: CSV files, in the data store |
+| proposing values, and calibrating | **missing:** planned as `forge calibrate` (CAL-5) |
+| a report | **missing,** and not planned anywhere |
+| papers | there: `forge paper build` and `forge paper check` |
+
+**Recording snapshots has a cost.** It changes the simulation code, so every
+stored run becomes stale (EXP-7), M1's among them. The demo paper's ten runs
+would have to be made again, and its figure rebuilt.
+
+### 2.6 Open questions
+
+1. **Is the moving specimen in the first version?** I suggest yes. It's what DEM
+   shows and a curve doesn't, and the cost above is paid once, best before
+   more studies are run.
+2. **What happens to running simulations when the app is closed?** I suggest
+   asking the user: stop them, or let them finish.
+3. **Can the app run other studies,** such as a sweep or another test on an
+   accepted material? I suggest not in the first version. The files it writes
+   can be used from the command line meanwhile.
 
 ## 3. How it's built and installed
 
@@ -157,8 +312,10 @@ replaces point 6 of 0023, and the project lead's approval (ROAD-3).
 | Section 1.6, question 2 | answered: on their own machines | APP-2 |
 | Section 1.6, question 3 | answered: the user, whoever they are | APP-5 |
 | G6, and point 3 of 0023 | say that forge gives no answer outside the validated range. APP-5 marks instead of refusing. To settle when design briefs come | APP-5 |
-| Glossary | gains *app* | the introduction |
+| Glossary | gains *app*, *project folder* and *mark* | the introduction, APP-6, §2.3 |
 | ENV-6, sections 5.1 to 5.5 | the app is a new component on the host, where only the `forge` script runs today, and a new interface | APP-1 |
 | CAL-4, DATA-9, REPRO-9 | hold for a user's project folder too, not only for the repo | APP-6 |
 | ENV-9, REPRO-7 | containers see only the repo and the data store today, and runs record the repo's commit. Both need the project folder and the app's copy of forge | APP-6 |
 | Section 4.2 | Windows goes from "best effort, untested" to supported | APP-7 |
+| Run-directory contract, simulation code | runs record snapshots of the spheres and their bonds. M1's stored runs become stale | §2.5 |
+| Section 8 | `forge calibrate` proposes values from a trained model, and a report is written for each calibration | §2.5 |
