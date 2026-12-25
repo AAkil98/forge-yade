@@ -1,6 +1,6 @@
 # Graphical interface — Specification
 
-- **Status:** draft. Sections 1 and 2 of 6 are written, and 6 is started.
+- **Status:** draft. Sections 1 to 3 of 6 are written, and 6 is started.
   Nothing is built from this document until the project spec allows it: decision
   0023 lets it be written early, but not built
 - **Companions:** the project specification, `docs/spec/project.md`, called "the
@@ -14,7 +14,8 @@ This document specifies forge-yade's graphical interface: a desktop app, called
 
 - Terms have the meanings of the project spec's glossary (CONCEPT-1), and
   keywords (MUST, SHOULD, MAY) are used as it uses them. For readability, "test"
-  stands for its *test protocol*, and "simulation" for its *run*.
+  stands for its *test protocol*, "simulation" for its *run*, and "engine" for
+  the sealed Linux system with YADE that is its *environment image*.
 - This document's own requirements are numbered `APP-1`, `APP-2` and so on.
   Every other ID is the project spec's.
 - A section number alone (§1.2) is this document's.
@@ -84,7 +85,7 @@ test is built into it. Cellular concrete and compression are only the first.
   Running the same files from the command line MUST give the same runs, by ID.
 - **APP-2:** The app and its simulations run on the user's own machine. The app
   MUST NOT send lab data, or anything made from it, anywhere else. It MAY use
-  the network only to download forge's images and its own updates.
+  the network only to download the engine and its own updates.
 - **APP-3:** The app MUST mark every material with where its values come from
   and what has checked them (§2.3), on screen and in every file it exports. A
   value proposed by machine learning MUST NOT appear without how sure it is.
@@ -160,15 +161,7 @@ For later sections:
    importing lab data takes a script in the repo (DATA-9). I suggest that the
    app keeps a git history inside the project folder, which the user never has
    to see. For §4.
-2. **How does forge reach a user who never sees its repo?** Today it runs from a
-   checkout. I suggest that each version of the app carries a fixed copy of
-   forge, and records which one. For §3.
-3. **How does forge run on Windows?** Its host script is a POSIX shell script,
-   and Docker via WSL2 is untested. For §3, before a technology is chosen.
-4. **Does the report need LaTeX?** Building papers takes an image that adds
-   2.8 GB to the download. I suggest a report that doesn't need it, so that
-   only those who build a paper download it. For §3.
-5. **What must a user's own script look like?** A usual YADE script builds its
+2. **What must a user's own script look like?** A usual YADE script builds its
    specimen and its material as well as the test, so it isn't only a test. I
    suggest allowing both: a whole script that says which settings it takes and
    what it measures, and a test that receives a specimen from forge. forge can't
@@ -217,8 +210,8 @@ Inside a project, one window holds everything. Here a study is running:
 
 ### 2.2 Each screen
 
-**Set up.** Checks for the container runtime, disk space and forge's images, and
-offers to get what's missing, with the size of each download. It ends with a
+**Set up.** Checks for disk space, for the engine and for what opens it (§3.2),
+and offers to get what's missing, with the size of each download. It ends with a
 short test simulation, which also measures how fast this computer is.
 
 **Projects.** Recent projects, *New project*, and *Try an example*. The example
@@ -264,14 +257,16 @@ The app shows the number of simulations this makes, and the time and disk space
 they should take on this computer.
 
 **Study: Run.** The window drawn above: the specimen moves and breaks as it's
-loaded, and its curve grows beside it. The user picks which specimen to watch.
-The others go on. *Stop* keeps every finished specimen, and starting again makes
-only the missing ones (EXP-12).
+loaded, and its curve grows beside it. The user picks which specimen to watch,
+turns it around, cuts it open, colours it by damage or stress, and clicks a
+sphere or a bond to read its values. The others go on. *Stop* keeps every
+finished specimen, and starting again makes only the missing ones (EXP-12).
 
 **Study: Results.** Every specimen's curve, then each variation's mean and
-scatter, beside the lab's numbers if there are any. *Export* writes the data,
-the figures and the report. *Use in a paper* and *Calibrate from this* go on to
-the next screens.
+scatter, beside the lab's numbers if there are any. A finished specimen can be
+watched again, and opened in ParaView. *Export* writes the data, the figures and
+the report. *Use in a paper* and *Calibrate from this* go on to the next
+screens.
 
 **Calibrate.** The user picks the lab data. For each number, they choose whether
 it sets a value or is kept back as a check, and set its tolerance. The app shows
@@ -323,6 +318,8 @@ Others can appear beside a material or a result:
   from the calibration (APP-20);
 - **More free values than lab numbers:** other values would match as well
   (APP-16);
+- **Made with an earlier version:** the simulation code has changed since. The
+  result isn't wrong, and it's rerun only if the user asks (APP-23);
 - **Outside what was learned:** the lab's numbers lie where the project's
   simulations say little;
 - **The user's own test:** forge ran a script that isn't one of its own, and
@@ -445,7 +442,7 @@ Checked in the code on 2026-12-25. §4 decides how.
 | the list of materials, tests, settings, units and measurements | partly: the schemas hold them, but no command gives them out |
 | projects outside forge-yade's repo | **missing:** studies and the catalog are read from the repo |
 | the curve while a specimen is loaded | nearly: a run writes its curve in blocks, about 15 times in a run of two to three minutes, so it would move in jumps |
-| the specimen moving and breaking | **missing:** nothing is recorded of the spheres or their bonds. The run-directory contract has a place for it, `snapshots/` |
+| the specimen moving and breaking | **missing,** but YADE can do it: its `VTKRecorder` saves spheres, bonds and, for CPM, each sphere's damage and stress. The run-directory contract has a place for the files, `snapshots/` |
 | the strain inside the specimen | **missing:** only the platens' is recorded |
 | the state of each simulation | there: `forge plan --json`, and the run directories |
 | metrics and statistics | there: CSV files, in the data store |
@@ -474,7 +471,133 @@ and its figure rebuilt. Making the changes together means paying that once.
 
 ## 3. How it's built and installed
 
-_TBD_
+Agreed with the project lead on 2026-12-25, question by question, except §3.6,
+which is a proposal.
+
+### 3.1 What the user gets
+
+Two things, kept apart because they change at very different speeds:
+
+| Part | What it holds | Size | How often it changes |
+|---|---|---|---|
+| The app | the window, forge's code, and the materials and tests that come with forge | about 200 MB, estimated | with every version |
+| The engine | Linux and YADE, pinned as for any forge run (ENV-1) | about 0.7 GB to download | rarely |
+
+- **APP-21:** The app carries forge's code, and MUST hand it to the engine
+  read-only. A user can copy the materials and tests that come with it into a
+  project, and change them there.
+- **APP-22:** The engine is downloaded once, and MUST be checked against its
+  checksum before its first use. It holds the released YADE, unchanged (NG1).
+- **APP-23:** Every result MUST record the app's version and the engine it came
+  from. An update MUST NOT rerun, change or delete a result by itself. Results
+  whose simulation code has changed since are marked (§2.3).
+
+If forge's code were inside the engine, every update would make another engine.
+A run's ID depends on its environment (EXP-6), so each update would make all of
+a user's simulations look out of date.
+
+### 3.2 How the engine is opened
+
+| System | What opens it | What the user installs |
+|---|---|---|
+| Windows | WSL, the Linux layer that's part of Windows. The app adds the engine to it from one file | the app |
+| Mac | Docker or Podman | the app, and one of them |
+| Linux | Docker or Podman | the app, and one of them if it's missing |
+
+Docker Desktop and Podman normally run on WSL on Windows, so going straight to
+it asks nothing more of the user, and takes a program out of the middle. WSL may
+be switched off: turning it on takes an administrator, and often a restart. *Set
+up* says so, and how.
+
+- **APP-24:** The engine MUST be sealed in the same way on every system: no
+  network, and nothing of the user's computer in sight except the project
+  folder, the data store and forge's code (ENV-9). On Windows no container
+  runtime does this, so the app has to, and a test MUST check it.
+- **APP-25:** Before the app is released for a system, a study run there MUST
+  pass `forge compare` against the reference results (REPRO-6).
+
+**Turned down:**
+
+- **Building YADE for Windows and Mac,** without an engine: smaller, with
+  nothing else to install. But nobody seems to have done it, it means changing
+  YADE, and the whole project would rest on it.
+- **Asking every user for Docker:** Docker Desktop needs a paid licence in
+  larger companies.
+
+**Later, perhaps:** on Macs with an Apple chip and a recent macOS, Apple's own
+tools can run Linux containers. That would spare those users Docker or Podman.
+
+### 3.3 What it's built with
+
+| Part | Choice | Why |
+|---|---|---|
+| Window | Python with Qt (PySide6) | forge's own language, so one person can keep up both, and users can contribute |
+| Moving specimen | VTK | made for scientific pictures. ParaView is built with it, and with Qt |
+| Live curves | pyqtgraph | made for curves that change quickly. Figures for papers still come from forge |
+| Forms | generated from forge's schemas | a new test gets its form without a change to the app (APP-8) |
+| Tests | pytest, with pytest-qt | the project's tools already |
+| Installers | PyInstaller. Fallback: Briefcase | makes a program that needs no Python on the user's computer |
+
+**Fallback for Qt:** Electron with TypeScript, whose look needs less work. It
+would add a second language, and has only a part of VTK. What would trigger the
+switch: Qt and VTK failing to work together on one of the three systems.
+
+- **The code lives in `app/`,** in forge-yade's repo, so that the app and forge
+  change together.
+- **It's developed outside the containers,** since a window needs the computer's
+  own screen. Its packages stay in a virtual environment inside `app/`, and
+  nothing is installed for the whole computer.
+- **Licences:** the app's own code is MIT, like forge's. Qt's is the LGPL, which
+  allows this while Qt stays a separate library. YADE's is the GPL, and it stays
+  a separate program, in the engine.
+
+### 3.4 The specimen's files
+
+- **APP-26:** Snapshots of the specimen MUST be files in VTK's own formats,
+  which ParaView opens as they are. The app MUST NOT be the only way to look at
+  them.
+
+What the app shows is described in §2.2. For anything more, there's ParaView.
+
+### 3.5 Installing, updating and signing
+
+- **One file for each system:** `.exe` for Windows, `.dmg` for Mac, AppImage for
+  Linux. GitHub's machines make all three, and they're published with the
+  project's releases.
+- **APP-27:** The app MAY say that a new version exists, and MUST NOT install it
+  unless the user says so. Every released version stays available, so that an
+  old result can be made again as it was.
+- **APP-28:** Installing the app itself SHOULD NOT need an administrator.
+
+**Signing.** Windows and Mac warn users about a program from an unknown
+developer. Test versions go out unsigned. Before the public release:
+
+| System | How | Cost |
+|---|---|---|
+| Windows | the SignPath Foundation, which signs open-source projects and appears as the publisher | free, if they accept the project |
+| Mac | Apple's developer membership | about $99 a year |
+
+Applying and paying are the project lead's to do, and to decide.
+
+### 3.6 The report
+
+forge writes each study's report as one web page, with its figures inside. It
+opens in any browser, which can also print it to a PDF. So a report never needs
+LaTeX, whose 2.8 GB are downloaded only by those who build a paper.
+
+### 3.7 Open questions
+
+1. **Which versions of each system?** I suggest Windows 11, the two latest
+   versions of macOS on Apple chips, and Ubuntu's two latest long-term releases.
+2. **Which Windows computer is it tested on?** GitHub's machines can make the
+   installer, but someone has to install it on an ordinary computer, WSL
+   included, before anyone else gets it.
+3. **How does the app know that the engine in WSL hasn't been changed?** A
+   container runtime starts from an untouched image each time. WSL keeps what
+   was changed. For §4.
+4. **Is it fast enough?** Two things aren't measured: VTK with 50,000 moving
+   spheres, and simulations under WSL. Both should be tried before much is
+   built.
 
 ## 4. Its interface with forge
 
@@ -499,12 +622,14 @@ replaces point 6 of 0023, and the project lead's approval (ROAD-3).
 | Section 1.6, question 2 | answered: on their own machines | APP-2 |
 | Section 1.6, question 3 | answered: the user, whoever they are | APP-5 |
 | G6, and point 3 of 0023 | say that forge gives no answer outside the validated range. APP-5 marks instead of refusing. To settle when design briefs come | APP-5 |
-| Glossary | gains *app*, *project folder*, *plugin*, *mark* and *trusted* | the introduction, APP-6, APP-9, §2.3, §2.5 |
-| ENV-6, sections 5.1 to 5.5 | the app is a new component on the host, where only the `forge` script runs today, and a new interface | APP-1 |
+| Glossary | gains *app*, *project folder*, *plugin*, *mark*, *trusted* and *engine* | the introduction, APP-6, APP-9, §2.3, §2.5 |
+| ENV-6, sections 5.1 to 5.5 | the app is a new component on the host, where only the `forge` script runs today, and a new interface. A user's computer needs no git, and on Windows no container runtime | APP-1, APP-6, §3.2 |
+| ENV-9, the host contract | on Windows, the engine runs in WSL. The app starts it and seals it | APP-24 |
 | CAL-4, DATA-9, REPRO-9 | hold for a user's project folder too, not only for the repo | APP-6 |
-| ENV-9, REPRO-7 | containers see only the repo and the data store today, and runs record the repo's commit. Both need the project folder and the app's copy of forge | APP-6 |
+| ENV-9, REPRO-7 | containers see only the repo and the data store today, and runs record the repo's commit. Both need the project folder and the app's copy of forge, with its version | APP-6, APP-21, APP-23 |
 | Section 4.2 | Windows goes from "best effort, untested" to supported | APP-7 |
-| Run-directory contract, simulation code | runs record snapshots of the spheres and their bonds. M1's stored runs become stale | §2.6 |
+| Section 5.3, `CLAUDE.md` | `app/` joins the repo, and is developed outside the containers, in a virtual environment | §3.3 |
+| Run-directory contract, DATA-5, simulation code | runs record snapshots of the spheres and their bonds, in VTK's formats instead of `.npz`. M1's stored runs become stale | §2.6, APP-26 |
 | Decision 0011, compression's measurements | the strain is also measured inside the specimen, and gives a second stiffness | APP-18 |
 | CAL-1, CAL-4 | one free value for each lab number. A target is met when the 90% interval is within the tolerance, not only the mean. "Can't tell yet" is a third verdict | APP-16, APP-19 |
 | CAL-4, CAL-5 | calibration can go by a contact model's rule, or learn from simulations that a project already holds, not only from rounds of its own | APP-10, APP-17 |
