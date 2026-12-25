@@ -471,8 +471,7 @@ and its figure rebuilt. Making the changes together means paying that once.
 
 ## 3. How it's built and installed
 
-Agreed with the project lead on 2026-12-25, question by question, except §3.6,
-which is a proposal.
+Agreed with the project lead on 2026-12-25, question by question.
 
 ### 3.1 What the user gets
 
@@ -561,6 +560,8 @@ What the app shows is described in §2.2. For anything more, there's ParaView.
 
 ### 3.5 Installing, updating and signing
 
+- **Systems supported:** Windows 11, the two latest versions of macOS on Apple
+  chips, and Ubuntu's two latest long-term releases.
 - **One file for each system:** `.exe` for Windows, `.dmg` for Mac, AppImage for
   Linux. GitHub's machines make all three, and they're published with the
   project's releases.
@@ -568,6 +569,8 @@ What the app shows is described in §2.2. For anything more, there's ParaView.
   unless the user says so. Every released version stays available, so that an
   old result can be made again as it was.
 - **APP-28:** Installing the app itself SHOULD NOT need an administrator.
+- **Each Windows installer is tried on an ordinary computer,** WSL included,
+  before anyone else gets it. The project lead has one.
 
 **Signing.** Windows and Mac warn users about a program from an unknown
 developer. Test versions go out unsigned. Before the public release:
@@ -587,15 +590,10 @@ LaTeX, whose 2.8 GB are downloaded only by those who build a paper.
 
 ### 3.7 Open questions
 
-1. **Which versions of each system?** I suggest Windows 11, the two latest
-   versions of macOS on Apple chips, and Ubuntu's two latest long-term releases.
-2. **Which Windows computer is it tested on?** GitHub's machines can make the
-   installer, but someone has to install it on an ordinary computer, WSL
-   included, before anyone else gets it.
-3. **How does the app know that the engine in WSL hasn't been changed?** A
+1. **How does the app know that the engine in WSL hasn't been changed?** A
    container runtime starts from an untouched image each time. WSL keeps what
    was changed. For §4.
-4. **Is it fast enough?** Two things aren't measured: VTK with 50,000 moving
+2. **Is it fast enough?** Two things aren't measured: VTK with 50,000 moving
    spheres, and simulations under WSL. Both should be tried before much is
    built.
 
