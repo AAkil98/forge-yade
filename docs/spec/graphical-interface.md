@@ -65,12 +65,13 @@ test is built into it. Cellular concrete and compression are only the first.
 | 5. Keep | exports the results, or uses them in another study | writes the files with their marks, and a report with the record behind them |
 | 6. Publish, if they want to | writes a paper's text, in their own editor | puts in the figures and values, builds the PDF, and checks that every number can be traced (`forge paper`) |
 
-- **Calibration is a study like any other,** whose aim is to match lab data. By
-  hand, the user varies a material's values, and compares the results with the
-  lab's numbers.
+- **Calibration is a study** whose aim is to match lab data. A material is
+  *calibrated* when it matches the lab's numbers, and *trusted* once it also
+  predicts one that it wasn't fitted to. §2.5 says how.
 - **Machine learning is offered once there's enough to learn from.** When a
   project holds enough simulations, with varied enough values, the app offers to
   learn from them and to propose values that match the lab data (APP-10).
+  Calibration doesn't wait for it.
 - **A failure is an answer.** If nothing matches the lab's numbers, the app says
   so, and shows the closest it came.
 - **Nothing is lost.** Every simulation is kept. A user can always go back,
@@ -88,11 +89,11 @@ test is built into it. Cellular concrete and compression are only the first.
   and what has checked them (§2.3), on screen and in every file it exports. A
   value proposed by machine learning MUST NOT appear without how sure it is.
 - **APP-4:** Wherever the app shows or exports a calibrated material, it MUST
-  give the conditions it was calibrated for, and say that it hasn't been
-  validated when that's so (CAL-9).
+  give the conditions it was calibrated for, and say whether it's trusted
+  (§2.5).
 - **APP-5:** The user decides what to do with a material. The app MUST NOT
-  refuse to export one, or to simulate with it, because it missed its targets
-  or wasn't validated. It marks it instead (APP-3, APP-4).
+  refuse to export one, or to simulate with it, because it missed its targets or
+  isn't trusted. It marks it instead (APP-3, APP-4).
 - **APP-6:** A user's files (materials, tests, lab data, studies and papers)
   MUST live in a project folder of their own. The app MUST NOT need them to
   open, change or know about forge-yade's repo, or to use git.
@@ -114,14 +115,14 @@ test is built into it. Cellular concrete and compression are only the first.
   relies on it. Whether that's good enough is the user's decision.
 
 **Success:** someone who knows DEM but has never seen forge-yade installs the
-app on their own machine, runs a material of their own through a test, and gets
-its curves, scatter and report, the same day, using only the documentation.
+app on their own machine, runs a material of their own through a test,
+calibrates it to their lab's strength and stiffness, and gets the curves, the
+scatter and a report, the same day, using only the documentation.
 
 - The day includes the downloads and the simulations.
 - It's shown with at least one person who had no part in building forge-yade.
 - Their material has to suit CPM, the only contact model so far.
-- Calibration with machine learning has its own test, in the machine learning
-  spec.
+- Machine learning has its own test, in the machine learning spec.
 
 ### 1.6 What it leaves out
 
@@ -130,6 +131,8 @@ From the first version, but the design allows for them:
 - **The user's own YADE scripts.** They come next, once the plugin contract has
   served forge's two tests (APP-9). They'd let people keep what they have, and
   gain repeats, traceability and figures.
+- **Machine learning.** It comes second, still within M2. The first version
+  calibrates by rule and by hand (§2.5).
 - **Other contact models.** CPM only, so "any material" means any that CPM can
   represent. Another joins when a material needs it (ARCH-4).
 - **Learning from lab results directly,** such as a producer's hundreds of
@@ -181,7 +184,7 @@ For later sections:
 | Projects | before step 1 | opens a project folder, or makes one |
 | Material, Test, Lab data | 1 and 2 | one screen for each kind of item: look at it, change it, import or export it |
 | Study | 2 to 5 | three parts: Plan, Run and Results |
-| Calibrate | 4 and 5, optional | matches a material to lab data, with machine learning once there's enough to learn from |
+| Calibrate | 4 and 5, optional | matches a material to lab data, and checks whether it can be trusted |
 | Paper | 6 | building and checking a paper |
 
 Inside a project, one window holds everything. Here a study is running:
@@ -220,8 +223,9 @@ short test simulation, which also measures how fast this computer is.
 
 **Projects.** Recent projects, *New project*, and *Try an example*. The example
 holds AAC of 506 kg/m³, with published lab data and its sources, studies that
-have already run, and enough varied simulations to try machine learning on. A
-newcomer can see everything work before bringing anything.
+have already run and, once the app has machine learning, enough varied
+simulations to try it on. A newcomer can see everything work before bringing
+anything.
 
 **Material.** The contact model, then each of its parameters with its value,
 unit, meaning and source. *New*, *Copy* and *Import* make one, and *Export*
@@ -235,8 +239,9 @@ name and used again.
 **Lab data.** The user enters:
 
 - the measured values, each with its scatter and number of specimens if known;
-- how they were measured: the specimens' shape and size, the test standard, and
-  anything else worth noting, such as moisture or the loading direction;
+- how they were measured: the specimens' shape and size, the test standard,
+  where the strain was measured (APP-18), and anything else worth noting, such
+  as moisture or the loading direction;
 - where they come from, and what may be published from them (DATA-9, DATA-12).
   Until the user says otherwise, nothing may be.
 
@@ -247,7 +252,9 @@ is questioned, not refused.
 **Study: Plan.** The user picks:
 
 - one material or several, and a test;
-- the specimen: its shape and size, and the size of its spheres;
+- the specimen: its shape and size, and the size of its spheres. If the material
+  still has to be calibrated, the app advises settling the sphere size first,
+  since a calibration holds for one size only (APP-20);
 - what to vary: any setting of the material, the specimen or the test, with the
   values to try;
 - how many specimens to make of each;
@@ -266,25 +273,29 @@ scatter, beside the lab's numbers if there are any. *Export* writes the data,
 the figures and the report. *Use in a paper* and *Calibrate from this* go on to
 the next screens.
 
-**Calibrate.** The user picks lab data as the target, sets a tolerance on each
-number, and chooses which of the material's values may change. Then:
+**Calibrate.** The user picks the lab data. For each number, they choose whether
+it sets a value or is kept back as a check, and set its tolerance. The app shows
+which of the material's values that frees, and the ways to find them (§2.5).
+Then:
 
-1. **Closest so far.** The app lists the variations already simulated that come
-   closest to the lab's numbers.
-2. **Is there enough to learn from?** If there isn't, the app says what's
-   missing, for example "all 40 simulations use the same stiffness", and offers
-   to plan the study that would fill the gap. If there is, *Learn* trains the
-   model and shows how well it predicts simulations that were set aside.
-3. **Proposal.** The proposed values, how sure they are, and what they should
-   give, beside the lab's numbers.
-4. **Confirm.** The app plans a study with those values, on new packings. Its
-   verdict is one sentence, such as "Strength is within its tolerance;
-   stiffness is 6% too high, and 5% was allowed."
+1. **Start.** The app plans a study of the material as it stands, to see how far
+   off it is.
+2. **Propose.** The new values, where they come from, how sure they are, and
+   what they should give, beside the lab's numbers.
+3. **Confirm.** The app plans a study with those values, on new packings. Its
+   verdict is one sentence for each number, such as "Strength is met: 0.7% below
+   the lab's, and 5% was allowed."
+4. **Check.** If a lab number was kept back, the app plans the test that
+   predicts it, and gives the same kind of verdict.
+
+To propose by machine learning, the app first says whether there's enough to
+learn from. If there isn't, it says what's missing, for example "all 40
+simulations use the same stiffness", and offers to plan the study that would
+fill the gap. If there is, *Learn* trains the model and shows how well it
+predicts simulations that were set aside.
 
 The choices are then *Accept*, *Reject* and *Export*. *Accept* is there only
-when every target was met. *Export* always is (APP-5). The tolerances are fixed
-once the confirming study starts, so nobody can move them to fit the answer.
-Changing them afterwards starts a new calibration, and keeps the old one.
+when every number that set a value was met. *Export* always is (APP-5).
 
 **Paper.** The user starts a paper from a template, and picks the results it
 cites. *Open the text* starts their own editor. *Build* shows the PDF, and
@@ -297,15 +308,21 @@ A material has one of these:
 | Mark | Meaning |
 |---|---|
 | Given | typed in or imported, with its source. Nothing was checked here |
-| Proposed | comes from machine learning. No simulation has checked it |
-| Confirmed | simulated, and every target was met |
-| Short of its targets | simulated, and at least one target was missed. Says which, and by how much |
-| Accepted | confirmed, and the user has accepted it |
+| Proposed | comes from a rule or from machine learning. No simulation has checked it |
+| Calibrated | simulated, and every lab number it was fitted to is met |
+| Can't tell yet | simulated, but with too few specimens to say. Says how many more would settle it |
+| Short of its targets | simulated, and at least one lab number was missed. Says which, and by how much |
+| Accepted | calibrated, and the user has accepted it |
 | Rejected | the user turned it down. It's kept, with its simulations |
 
-Three more can appear beside a material or a result:
+Others can appear beside a material or a result:
 
-- **Not validated:** no validation study has checked it (CAL-9);
+- **Trusted,** or **Not trusted yet:** whether it also predicted a lab number
+  that was kept back. It's the project spec's *validated* (CAL-9);
+- **Not calibrated for this,** or **Not checked for this:** the study differs
+  from the calibration (APP-20);
+- **More free values than lab numbers:** other values would match as well
+  (APP-16);
 - **Outside what was learned:** the lab's numbers lie where the project's
   simulations say little;
 - **The user's own test:** forge ran a script that isn't one of its own, and
@@ -331,7 +348,93 @@ Three more can appear beside a material or a result:
 - **APP-15:** Every action MUST be reachable from the keyboard, and every screen
   MUST fit a laptop's display of 1280 × 800.
 
-### 2.5 What forge must be able to do first
+### 2.5 Calibration
+
+Agreed with the project lead on 2026-12-25. forge does the calculating, and the
+app shows it (APP-1).
+
+**What the words mean.** A material is **calibrated** when it matches the lab's
+numbers within set tolerances. Any model with enough free values can do that. It
+is **trusted** only once it also predicts a lab number that it wasn't fitted to,
+such as the strength in bending after a calibration in compression.
+
+**Which values change**
+
+- **APP-16:** A calibration frees one value of the material for each lab number
+  that sets one, and holds the others fixed, with their sources. A lab number
+  either sets a value or checks the result, and MUST NOT do both. The user MAY
+  free more, and the app then marks the material (§2.3).
+
+Which values are freed, and in what order, comes with the contact model, not
+with the app (APP-8). For CPM:
+
+| Lab numbers that set a value | Values that change |
+|---|---|
+| stiffness | `young` |
+| and strength in compression | `eps_crack_onset`, with `sigma_t` in step |
+| and a third, such as strength in bending | `sigma_t` on its own |
+
+The app never frees the reach of the bonds (`interaction_radius`) by itself:
+from 1.5 to 1.8 it raised the strength 2.6 times.
+
+**How they're found**
+
+- **APP-17:** The app MUST offer every way that applies, in this order:
+  1. **by rule,** when the contact model has one that leads from the simulated
+     numbers to the lab's;
+  2. **by machine learning,** when there's enough to learn from (APP-10);
+  3. **by hand,** always: the user varies values, and the app lists the
+     variations that come closest.
+
+CPM has a rule: `young` scales the stiffness, and `young`, `eps_crack_onset` and
+`sigma_t` together scale the strength. In a throwaway trial on 2026-12-25, one
+correction took M1's material from 7.15 MPa and 2.81 GPa to 3.91 MPa and
+1.54 GPa, over six specimens. The lab's numbers are 3.94 MPa and 1.56 GPa.
+
+**What is compared**
+
+- **APP-18:** The app MUST ask where the lab measured the strain: on the
+  specimen or between the platens. forge MUST measure it in the same place, or
+  say that it didn't.
+
+This decides whether calibration works. Between the platens, the strain includes
+their settling onto the specimen's uneven faces. In the same trial, M1's
+material came out at 1.87 GPa from the platens and 2.81 GPa inside. CPM's rule
+held within 1% inside, and missed by 17% from the platens.
+
+**When a match is good enough**
+
+- **APP-19:** Each lab number gets one of three verdicts, from the 90% interval
+  of the simulated mean, as in REPRO-6. The tolerance is 5% unless the user sets
+  another. It's set before the confirming study starts, and so is the number of
+  specimens. If either changes afterwards, the report MUST say so.
+
+| Verdict | When |
+|---|---|
+| Met | the whole interval is within the tolerance |
+| Missed | the whole interval is outside it |
+| Can't tell yet | the interval crosses the limit |
+
+The first study measures the scatter, so the app can say how many specimens the
+confirming one needs. Beside each verdict it shows how sure the lab's own number
+is. A match can't be better known than what it was matched to.
+
+**What a calibrated material holds for**
+
+- **APP-20:** When a study uses a calibrated material in other conditions, the
+  app MUST mark its results, and MUST NOT refuse to run it (APP-5):
+
+| What differs | Mark | What the app offers |
+|---|---|---|
+| how the specimen is built: sphere size, packing density, reach of the bonds | Not calibrated for this | to calibrate again |
+| the specimen's size or shape, or the loading speed | Not checked for this | a study that checks it |
+| the kind of test | Not trusted yet, until it predicts a lab number of that test | to compare with one, if there is one |
+
+Sphere size matters most. With the same values, the strength of a solid cube
+went from 4.1 MPa with spheres of 6.25 mm to 8.3 MPa with 2.1 mm, in throwaway
+runs on 2026-12-23.
+
+### 2.6 What forge must be able to do first
 
 Checked in the code on 2026-12-25. §4 decides how.
 
@@ -343,23 +446,31 @@ Checked in the code on 2026-12-25. §4 decides how.
 | projects outside forge-yade's repo | **missing:** studies and the catalog are read from the repo |
 | the curve while a specimen is loaded | nearly: a run writes its curve in blocks, about 15 times in a run of two to three minutes, so it would move in jumps |
 | the specimen moving and breaking | **missing:** nothing is recorded of the spheres or their bonds. The run-directory contract has a place for it, `snapshots/` |
+| the strain inside the specimen | **missing:** only the platens' is recorded |
 | the state of each simulation | there: `forge plan --json`, and the run directories |
 | metrics and statistics | there: CSV files, in the data store |
-| a report | **missing,** and not planned anywhere |
+| calibrating by rule | **missing** |
+| the three verdicts | partly: `forge compare` makes the same kind of test, between two sets of results |
 | learning, and proposing values | **missing:** `forge calibrate` is planned (CAL-5), but works in rounds of its own, not from a project's simulations |
+| a report | **missing,** and not planned anywhere |
 | papers | there: `forge paper build` and `forge paper check` |
 
-**Test plugins and snapshots both change the simulation code,** so every stored
-run becomes stale (EXP-7). The runs are kept, and what they showed still stands.
-But the demo paper's ten have to be made again, and its figure rebuilt. Making
-both changes together means paying that once.
+**Three of these change the simulation code:** test plugins, snapshots and the
+strain inside. Each makes every stored run stale (EXP-7). The runs are kept, and
+what they showed still stands. But the demo paper's ten have to be made again,
+and its figure rebuilt. Making the changes together means paying that once.
 
-### 2.6 Open questions
+### 2.7 Open questions
 
-1. **Is Calibrate in the first version?** I suggest that it comes second, still
-   within M2, together with machine learning. Until then a user can calibrate by
-   hand, with a study that varies the values and shows the lab's numbers beside
-   the results.
+1. **How far does CPM's rule hold?** It was tried on one material and one sphere
+   size, in compression, on six specimens. Before a release it has to be tried
+   with finer spheres and a quite different material. For the studies spec.
+2. **What if bending comes out wrong?** The rule moves the strength in
+   compression and in tension together, so it can't mend a wrong ratio between
+   them. From the strength of the bonds, a rough estimate puts AAC's tension
+   about 40% too low. The material would then be calibrated and not trusted.
+   Freeing `sigma_t` might mend it, and takes one more lab number to check
+   against. For the studies spec.
 
 ## 3. How it's built and installed
 
@@ -388,10 +499,15 @@ replaces point 6 of 0023, and the project lead's approval (ROAD-3).
 | Section 1.6, question 2 | answered: on their own machines | APP-2 |
 | Section 1.6, question 3 | answered: the user, whoever they are | APP-5 |
 | G6, and point 3 of 0023 | say that forge gives no answer outside the validated range. APP-5 marks instead of refusing. To settle when design briefs come | APP-5 |
-| Glossary | gains *app*, *project folder*, *plugin* and *mark* | the introduction, APP-6, APP-9, §2.3 |
+| Glossary | gains *app*, *project folder*, *plugin*, *mark* and *trusted* | the introduction, APP-6, APP-9, §2.3, §2.5 |
 | ENV-6, sections 5.1 to 5.5 | the app is a new component on the host, where only the `forge` script runs today, and a new interface | APP-1 |
 | CAL-4, DATA-9, REPRO-9 | hold for a user's project folder too, not only for the repo | APP-6 |
 | ENV-9, REPRO-7 | containers see only the repo and the data store today, and runs record the repo's commit. Both need the project folder and the app's copy of forge | APP-6 |
 | Section 4.2 | Windows goes from "best effort, untested" to supported | APP-7 |
-| Run-directory contract, simulation code | runs record snapshots of the spheres and their bonds. M1's stored runs become stale | §2.5 |
-| Section 8 | calibration can learn from simulations that a project already holds, not only from rounds of its own. A report is written for each study | APP-10, §2.5 |
+| Run-directory contract, simulation code | runs record snapshots of the spheres and their bonds. M1's stored runs become stale | §2.6 |
+| Decision 0011, compression's measurements | the strain is also measured inside the specimen, and gives a second stiffness | APP-18 |
+| CAL-1, CAL-4 | one free value for each lab number. A target is met when the 90% interval is within the tolerance, not only the mean. "Can't tell yet" is a third verdict | APP-16, APP-19 |
+| CAL-4, CAL-5 | calibration can go by a contact model's rule, or learn from simulations that a project already holds, not only from rounds of its own | APP-10, APP-17 |
+| CAL-3, DATA-9 | a lab dataset says where the strain was measured | APP-18 |
+| CAL-7 | other packing settings are marked. Today planning fails without a reason | APP-20 |
+| Section 8 | a report is written for each study | §2.6 |
