@@ -526,6 +526,11 @@ tools can run Linux containers. That would spare those users Docker or Podman.
 would add a second language, and has only a part of VTK. What would trigger the
 switch: Qt and VTK failing to work together on one of the three systems.
 
+- **VTK draws inside Qt's own graphics widget:** its
+  `vtkGenericOpenGLRenderWindow` in a `QOpenGLWidget`. The Qt widget that comes
+  with VTK for Python, `QVTKRenderWindowInteractor`, repainted without end on
+  the Mac: it kept the processor busy while nothing moved, and the window never
+  answered.
 - **The code lives in `app/`,** in forge-yade's repo, so that the app and forge
   change together.
 - **It's developed outside the containers,** since a window needs the computer's
@@ -575,9 +580,10 @@ LaTeX, whose 2.8 GB are downloaded only by those who build a paper.
 
 ### 3.7 Open questions
 
-1. **Is it fast enough?** Two things aren't measured: VTK with 50,000 moving
-   spheres, and simulations under WSL. Both should be tried before much is
-   built.
+1. **Is it fast enough on ordinary computers?** VTK is, on the project lead's
+   Mac (§5.4), which has a much faster graphics chip than most laptops. It
+   should be tried on the Windows computer too, along with simulations under
+   WSL, before much is built.
 
 ## 4. Its interface with forge
 
@@ -737,8 +743,10 @@ ARCH-10 asks for each of these before either side is built:
    for one setting at a time. I suggest a short function in `results.py`, which
    runs without YADE.
 3. **How does a user free up disk space?** `forge clean` is planned for M3
-   (DATA-4). With snapshots, a user may need it sooner. I suggest measuring
-   first how large they are.
+   (DATA-4). With snapshots, a user may need it sooner. A first idea of their
+   size: 50,460 spheres with their radius, damage and stress took 3.4 MB in one
+   VTK file, without bonds. A hundred such snapshots would take 340 MB for each
+   simulation.
 
 ## 5. How it's verified
 
@@ -832,7 +840,19 @@ The parts that could change the design are tried before the rest is built:
 
 1. **On Windows:** the four questions of §4.5.
 2. **VTK's speed:** 50,000 spheres in a Qt window, on the project lead's Mac. It
-   passes at 20 pictures a second or more while the specimen is turned.
+   passes at 20 pictures a second or more while the specimen is turned. **Passed
+   on 2026-12-25,** on an M4 Pro, in a window of 1280 × 800 points:
+
+   | 50,460 spheres | Pictures a second | Slowest 5% |
+   |---|---|---|
+   | turning | 277 | 185 |
+   | turning, moving and changing colour | 227 | 159 |
+   | turning, cut open | 272 | 133 |
+
+   These draw each sphere with `vtkOpenGLSphereMapper`. Drawing them as small
+   meshes gave 127 to 191. 147,059 bonds gave 670 while turning. The spheres
+   were made up, on a slightly uneven grid, and the reading of files from a
+   running simulation wasn't tried.
 3. **Compression as a plugin, alone,** compared with M1's runs (APP-38). It has
    to come before the strain inside the specimen, which adds a column to
    `series.csv`: after that, the files can't be the same.
