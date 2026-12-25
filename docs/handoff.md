@@ -3,28 +3,85 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-25, by Claude, at the session's close
-- **main:** 1f6f53f (#74). This handoff's own pull request merges on top of
-  it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
-  0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
-  0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011,
-  0012, 0016, 0022, 0026 and 0027; the data store contract (0010) by 0013
+- **Updated:** 2026-12-25, by Claude, at the close of the day's second session
+- **main:** f2a9811 (#75), unchanged since · **spec:** spec-v1 (ed0c732),
+  amended since by decisions 0003 to 0006, 0008, 0010, 0012 to 0015 and 0021 to
+  0024. The host contract is amended by 0007, 0018 to 0021 and 0025; the
+  run-directory contract by 0008, 0009, 0011, 0012, 0016, 0022, 0026 and 0027;
+  the data store contract (0010) by 0013
+- **Active branch:** `m2/specs`, pushed, without a pull request. This handoff is
+  on it, so `main`'s copy is older. Its commits aren't named here, because a
+  squash merge removes them
 - **Milestone:** M1 is built, and all five of its criteria pass. Only the spec
-  update keeps it open.
+  update keeps it open. Of M2, only a specification is written: no code.
 
-## Start here: what the lead decided on 2026-12-25
+## Start here
 
-1. **Don't touch the spec until the lead says go.** That includes proposing to
-   lift the hold.
-2. **The spec update then closes M1,** tagged `spec-v2`. Anything of M1's that
-   remains moves to M2.
-3. **M2 "will change significantly in scope and purpose".** Don't plan or build
-   from the spec's §12.2 as it stands. Begin with the charter's purpose gate:
-   agree with the lead on M2's purpose and what counts as success. What Claude
-   suggested for the old M2 is only a suggestion: starting with CPM's fit to a
-   published curve, and a CI job for each regression study.
+1. **M2's purpose, from the lead (2026-12-25):** a desktop app (the graphical
+   interface) and machine learning, so that people who use DEM can adopt forge
+   at once for what they already do. The lead hopes for something working by
+   about 2027-01-01: a tool that people can use, not a demo for its own sake.
+   The spec's §12.2 is no longer M2's plan.
+2. **The order, from the lead:** draft the graphical interface's spec, then
+   machine learning's, then the studies'. Only then update the project spec,
+   since the drafts show which edits it needs.
+3. **Don't touch `docs/spec/project.md` until the lead says go.** That includes
+   proposing to lift the hold.
+4. **The graphical interface's spec is drafted and agreed,** all six sections:
+   `docs/spec/graphical-interface.md`. Its section 6 collects the edits that the
+   project spec needs.
 
-**So the next step is the lead's:** the go for the spec update, or M2's purpose.
+**The next step is the machine learning spec,** in a file of its own. The first
+question for the lead: what exactly does it learn, and what does it predict?
+Settled already:
+
+- it's optional, and offered once a user has enough varied simulations. It comes
+  after the app's first version, still within M2 (APP-10);
+- it learns only from the simulations in the user's own project. Lab numbers are
+  only the target;
+- in a calibration it's the second way, after the contact model's rule and
+  before doing it by hand (APP-17);
+- a value that it proposes always shows how sure it is (APP-3), and the app
+  shows how well it predicts simulations it hasn't seen. Whether that's good
+  enough is the user's decision;
+- it needs its own success test. The interface's spec leaves that to it.
+
+**How the lead likes to work on a spec:** one question at a time, in plain
+words, with a recommendation and what it costs. Nothing is drafted until its
+questions are settled.
+
+**The hard read:** nothing of the app exists yet, and an app before M4
+contradicts the project spec's §12 and decision 0023. So building it waits for
+the lead's go and a decision record.
+
+## What was decided on the app, beyond its spec
+
+- **Ideas the lead turned down.** Don't propose them again:
+  - building YADE for Windows or the Mac itself: too risky;
+  - an app that only shows results, with simulations to install later: people
+    want it working from the start;
+  - anything that serves the Mac only, since most people use Windows;
+  - leaving calibration to a second version;
+  - naming a material or a kind of test in the app's code.
+- **Electron was the first proposal.** The lead raised VTK, and the choice
+  became Python with Qt and VTK. Electron stays as the fallback.
+- **The lead has a Windows computer** for the trials of the interface spec's
+  §4.5. Nothing has been tried on Windows, WSL or Podman yet.
+- **VTK's speed trial passed** on the Mac (the interface spec's §5.4). Its
+  script, results and pictures are in
+  `~/code/drafts/forge-yade-vtk-trial-2026-12-25/`, to run again on the Windows
+  computer. What it had installed is deleted.
+- **CPM can be calibrated by a rule,** in throwaway trials:
+  `~/code/drafts/forge-yade-calibration-trials-2026-12-25/`. Against 3.94 MPa
+  and 1.56 GPa it gave 3.91 MPa and 1.54 GPa, on six packings it wasn't fitted
+  on:
+  - stiffness has to be measured inside the specimen. From the platens it came
+    out about a third too low, because they settle onto uneven faces;
+  - bending isn't tested. By a rough estimate it would come out about 40% too
+    weak. A trial was offered to the lead, who hasn't answered.
+- **What building it does to stored runs:** test plugins, snapshots and the
+  strain inside all change the simulation code, so M1's runs become stale. The
+  plugin comes first, alone, so that its curves can be compared byte for byte.
 
 ## The spec update that closes M1 (on hold)
 
@@ -43,8 +100,8 @@ closing M1 needs:
     (note it in 0024); 0009 cites CAL-6 for CAL-7; §5.3's layout; and
     `catalog/packings/cube-50mm.toml` points to this file, which is rewritten.
 - **Additions:** CONCEPT-1's glossary lacks claim, launcher, attempt,
-  fingerprint, key metric, margin, platen and seating. Criterion 4's result isn't
-  in the spec, and RISK-4 still awaits it.
+  fingerprint, key metric, margin, platen and seating. Criterion 4's result
+  isn't in the spec, and RISK-4 still awaits it.
 - **Moves to M2:** ENV-7's second half. Nothing records a study's actual
   computing needs: run times are stored, peak memory isn't.
 - **The roadmap:** §12.2 lists what M1 built already, and EXP-4 is in no
@@ -62,16 +119,16 @@ closing M1 needs:
   verdict: all five criteria hold, and M1 can close once QUAL-5's commit hook
   exists. It does since #71. The agent recomputed criterion 4 from the stored
   runs, with the same result.
-- **Criterion 1,** on `main` at af9bce6: the README's two blocks of commands, run
-  word for word with an empty home folder, went from `git clone` to the paper's
-  PDF in 10 min. All 10 packings and 10 runs came out identical to the
+- **Criterion 1,** on `main` at af9bce6: the README's two blocks of commands,
+  run word for word with an empty home folder, went from `git clone` to the
+  paper's PDF in 10 min. All 10 packings and 10 runs came out identical to the
   originals, and so did the figure and the value. The images were already on the
   Mac, so their first download wasn't tested. Only the way tests are run has
   changed since, so Claude sees no need to repeat it.
 - **Criterion 2:** `forge paper check demo` passes. The exhibits were rebuilt
   twice, and neither the value nor the figure changed by a byte.
-- **Criterion 4:** see "The comparison with amd64". **Criterion 5:** see "For the
-  benchmark".
+- **Criterion 4:** see "The comparison with amd64". **Criterion 5:** see "For
+  the benchmark".
 - **The integration tier** passed at af9bce6, on the Mac and on Linux. QUAL-5
   asks for it at each milestone gate: `./forge test --integration` on the Mac,
   and its workflow, started by hand, for Linux. Docker only: Podman waits for a
@@ -83,9 +140,9 @@ closing M1 needs:
 ## CI and the quick tier
 
 - **The quick tier takes 28 s on the Mac,** down from 58: its tests run in six
-  processes (#73). About half of the tests' time goes to reading the repo through
-  Docker's file sharing: on a copy inside the container they took 9.6 s instead
-  of 20. Not done, since it would test a copy.
+  processes (#73). About half of the tests' time goes to reading the repo
+  through Docker's file sharing: on a copy inside the container they took 9.6 s
+  instead of 20. Not done, since it would test a copy.
 - **A CI job's time,** measured on ten commits, before and since #73 and #74:
 
   | Part | arm64 | amd64 |
@@ -104,12 +161,15 @@ closing M1 needs:
 
 ## Waiting on the lead
 
-- the go for the spec update, and M2's purpose, as above;
+- the go for the project spec's update;
+- **for the app, not urgent:** someone who knows DEM, had no part in forge-yade
+  and can take the success test, ideally on Windows; before the public release,
+  applying to the SignPath Foundation and joining Apple's developer programme;
 - whether to post the bug report on YADE's checkpoints, drafted in
   `~/code/drafts/yade-bug-cpmphys-not-saved.md`. Posting is public;
 - which lessons to copy to the knowledge base: see the end of this file;
-- the size of §6.2's density sweep, if M2 keeps it: 42 runs are too few for a 2%
-  margin at 3% scatter;
+- the size of §6.2's density sweep, if M2 keeps it: 42 runs are too few for a
+  2% margin at 3% scatter;
 - how a study's override of a material value is credited;
 - whether to exempt `forge check` from needing a data store;
 - around 2027-01-17, one more dry-run report of the image pruning, then a
@@ -117,9 +177,7 @@ closing M1 needs:
 
 Set aside by the lead, so don't raise them: **a backup of the data stores**
 (2026-12-24). `~/data/forge-yade` holds the only copy of the runs behind the
-committed exhibits, so look twice before deleting anything there. **The studies
-specification** is parked too, and the graphical interface's and machine
-learning's specs still come after M1.
+committed exhibits, so look twice before deleting anything there.
 
 ## The comparison with amd64 (criterion 4: passed on 2026-12-24)
 
@@ -202,8 +260,12 @@ learning's specs still come after M1.
   0`), and nothing else running. This Mac turns it on when on battery, which is
   the likely reason runs drop from 1200 to 750 steps/s.
 
-## For the studies spec (parked on 2026-12-23, at the lead's request)
+## For the studies spec (parked; it comes after machine learning's)
 
+- **Claude's suggestion, not yet discussed:** start it again with one study
+  only, the calibration, since the app needs a real one. The interface spec's
+  §2.7 leaves it two questions: how far CPM's rule holds, and what to do if
+  bending comes out wrong.
 - **Where it is:** the branch `m1/studies-spec`, at d262169, without a pull
   request. Sections 1 and 2 of 7 are drafted. The lead approved section 2's
   targets, and bending as the test that sets the strength in tension. Next is
@@ -252,15 +314,6 @@ learning's specs still come after M1.
 
 ## Since the last handoff (what git doesn't show)
 
-- **Approved in conversation (2026-12-24):**
-  - the text of `papers/demo/manuscript.tex`, and its author, Abderrahim Akil;
-  - at least three rows in the modulus's band (#68). No stored run loses its
-    modulus: of 680, 675 have 10 rows or more, with the same metrics as before.
-    The other 5 are the pilot's, refused already (decision 0016);
-  - decisions 0026 and 0027, on abandoned claims. Writing down how one is taken
-    over (#69) showed that two launchers could end up holding one run (#70).
-- **Tried by hand, in a pseudo-terminal:** Ctrl-C at a real `forge run` stops it
-  at once, with exit code 130 and its claims released.
 - **Three replicates understate the scatter.** The pilot gave 2.0% and 4.2%;
   300 gave 3.8% and 8.5%, for the peak stress and the modulus.
 - **Errata left as they are:** #44's description says that the Mac's TeX image
@@ -295,10 +348,9 @@ learning's specs still come after M1.
   - the store holds 368 runs and 341 packings, 72 MB, the benchmark's and the
     regression reference's included. 18 of the runs are from the pilot's first
     attempt, before decision 0016;
-  - the session's scratchpad (155 MB) holds clones for trials, CI logs and
-    measuring scripts. It's gone at the next reboot, and nothing depends on it;
-  - branches: only `main` and the parked `m1/studies-spec` remain, besides this
-    handoff's own. Thirteen merged ones were deleted from the Mac;
+  - the session's scratchpad holds a copy of YADE's source and trial scripts.
+    It's gone at the next reboot, and nothing depends on it;
+  - branches: `main`, `m2/specs` and the parked `m1/studies-spec`;
   - the M1 status report, `~/code/drafts/forge-yade-state-of-M1-latest.md`, is
     from 2026-12-23, so it's out of date.
 - **Still true from before:**
@@ -347,3 +399,15 @@ Proposed, not copied yet. The nineteen before them are all copied.
    setup: 38 s instead of 71, and 123 unsplit (`cli.simulation_tests`).
 5. A check that every requirement is cited by a test doesn't show that the tests
    cover it. Have someone independent compare them with the verification plan.
+6. Give every trial that opens a window a hard time limit, such as Python's
+   `faulthandler.dump_traceback_later(70, exit=True)`. One without it kept the
+   processor busy for an hour.
+7. Look at the picture before believing a graphics benchmark: a blank window
+   scored 1,800 pictures a second, against a true 277.
+8. To put VTK in a PySide6 window, use `vtkGenericOpenGLRenderWindow` inside a
+   `QOpenGLWidget`, and call its `SetIsCurrent(True)`, or it draws nothing. The
+   widget that VTK ships repaints without end on macOS. A working example is in
+   the VTK trial's folder.
+9. A stiffness measured from the platens includes how they settle onto the
+   specimen, and that doesn't scale with the material. Calibrate on the strain
+   inside.
