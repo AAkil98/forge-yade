@@ -220,6 +220,49 @@ def test_a_failing_check_fails_forge_test_after_every_check_ran(
 
 
 @pytest.fixture
+def tests_to_split(tmp_path: Path) -> Path:
+    """Return a repo with ten tests; each leaves a file, and refuses to run twice."""
+    shutil.copy(cli.REPO / "pyproject.toml", tmp_path)
+    (tmp_path / "tests").mkdir()
+    shutil.copy(cli.REPO / "tests" / "conftest.py", tmp_path / "tests")
+    (tmp_path / "ran").mkdir()
+    for name in ("one", "two"):
+        (tmp_path / "tests" / f"test_{name}.py").write_text(
+            "from pathlib import Path\nimport pytest\n\n"
+            "@pytest.mark.parametrize('n', range(5))\n"
+            "def test_it(n):\n"
+            f"    Path(f'ran/{name}-{{n}}').touch(exist_ok=False)\n"
+            f"    assert not Path(f'break-{name}-{{n}}').exists()\n",
+            encoding="utf-8",
+        )
+    return tmp_path
+
+
+@pytest.mark.req("QUAL-5")
+@pytest.mark.parametrize("parts", [1, 3, 4])
+def test_split_in_parts_every_test_runs_once(
+    tests_to_split: Path, parts: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Whether or not the tests divide evenly; a part that passes takes one line."""
+    assert cli.plain_tests(tests_to_split, parts)
+    ran = {path.name for path in (tests_to_split / "ran").iterdir()}
+    assert ran == {f"{name}-{n}" for name in ("one", "two") for n in range(5)}
+    assert len(capsys.readouterr().out.splitlines()) == parts
+
+
+@pytest.mark.req("QUAL-5")
+def test_a_test_that_fails_in_one_part_fails_them_all(
+    tests_to_split: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Its part's output is shown, so the test is named; the others still run."""
+    (tests_to_split / "break-two-3").touch()
+    assert not cli.plain_tests(tests_to_split, 3)
+    assert "FAILED tests/test_two.py::test_it[3]" in capsys.readouterr().out
+    assert (tests_to_split / "ran" / "one-0").exists()
+    assert (tests_to_split / "ran" / "two-4").exists()
+
+
+@pytest.fixture
 def examples(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Return a copy of the example configs, as the repo forge check reads."""
     copied = Path(shutil.copytree(EXAMPLES, tmp_path / "examples"))

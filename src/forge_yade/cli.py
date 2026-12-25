@@ -16,6 +16,8 @@ import signal
 import subprocess
 import sys
 import sysconfig
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
@@ -87,6 +89,10 @@ MARKERS = Path("/etc/forge-yade")
 
 # No file in git may be this large or larger (QUAL-7, DATA-1).
 MAX_FILE_BYTES = 1_000_000
+
+# The most processes the plain tests are split over. On the Mac, more take as
+# long: twelve took 19.8 s, six 20.6 s and four 24.6 s, on 12 CPUs.
+MAX_PARTS = 6
 
 # The data store, as messages name it: the container sees it only at its
 # mount point, not at its path on the host (data-store.md §4).
@@ -936,7 +942,7 @@ def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
             partial(run, repo, "ruff", "format", "--check", "--no-cache", "."),
         ),
         ("mypy", partial(run, repo, "mypy", "--cache-dir=/dev/null")),
-        ("pytest", partial(run, repo, "pytest")),
+        ("pytest", partial(plain_tests, repo)),
         *(yade_tests if tier == "full" else []),
         (
             "ShellCheck",
@@ -974,6 +980,43 @@ def run(
         [executable, *args], cwd=repo, check=False, env=env
     )
     return done.returncode == 0
+
+
+def plain_tests(repo: Path, parts: int | None = None) -> bool:
+    """Run the tests that don't use YADE, in parts that run at once (QUAL-5).
+
+    One process per CPU, up to `MAX_PARTS`, each takes its share of the tests
+    (tests/conftest.py). Prints how each part ended, and all of a failed part's
+    output.
+    """
+    tool = shutil.which("pytest")
+    if tool is None:
+        print("forge: pytest isn't installed", file=sys.stderr)
+        return False
+    if parts is None:
+        parts = min(os.process_cpu_count() or 1, MAX_PARTS)
+
+    def part(index: int, folder: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # noqa: S603 - fixed command, built by forge
+            [tool, "-q", f"--part={index}/{parts}", f"--basetemp={folder}/{index}"],
+            cwd=repo,
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+
+    with (
+        tempfile.TemporaryDirectory() as folder,
+        ThreadPoolExecutor(parts) as pool,
+    ):
+        done = list(pool.map(part, range(parts), [folder] * parts))
+    for index, ended in enumerate(done, 1):
+        shown = ended.stdout.strip()
+        if ended.returncode == 0:
+            shown = shown.splitlines()[-1]
+        print(f"part {index} of {parts}: {shown}", flush=True)
+    return all(ended.returncode == 0 for ended in done)
 
 
 def simulation_tests(repo: Path) -> bool:

@@ -3,9 +3,9 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-24, by Claude, during a session, with M1's final
-  runs
-- **main:** af9bce6 (#71). This handoff's own pull request merges on top of
+- **Updated:** 2026-12-24, by Claude, during a session, with the quick
+  tier's tests run in parallel
+- **main:** cd11154 (#72). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
   0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
   0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011,
@@ -90,9 +90,10 @@ history is the session log.
 - **The studies specification is parked,** at the lead's request: see "For the
   studies spec". The graphical interface's and machine learning's specs still
   come after M1.
-- **The pre-commit hook takes 58 s,** and QUAL-5 gives the quick tier a minute.
-  Its tests split over five containers took about 22 s in a trial. Claude
-  proposed that as a small unit early in M2.
+- **The quick tier takes 28 s on the Mac,** down from 58, since its tests run in
+  six processes at once (`cli.plain_tests`). About half of the tests' time goes
+  to reading the repo through Docker's file sharing: on a copy inside the
+  container they took 9.6 s instead of 20. Not done, since it would test a copy.
 - **CI's time varies with the runner.** Over #61 to #64, jobs took 8.3 to 13.0
   min on amd64 and 7.3 to 11.0 on arm64, of the full tier's 15. That's less
   room than decision 0024 expected at worst. If a run goes over, 0024 is
