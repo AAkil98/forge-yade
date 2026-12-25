@@ -3,123 +3,123 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-24, by Claude, during a session, with CI's YADE
-  tests run in parallel
-- **main:** af0012b (#73). This handoff's own pull request merges on top of
+- **Updated:** 2026-12-25, by Claude, at the session's close
+- **main:** 1f6f53f (#74). This handoff's own pull request merges on top of
   it · **spec:** spec-v1 (ed0c732), amended since by decisions 0003 to 0006,
   0008, 0010, 0012 to 0015 and 0021 to 0024. The host contract is amended by
   0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011,
   0012, 0016, 0022, 0026 and 0027; the data store contract (0010) by 0013
-- **Milestone:** M1 is built and all five of its criteria are met. Only the spec
-  update keeps it open, and the lead put that on hold on 2026-12-24: don't touch
-  the spec until they say so. Done since #57:
-  - **criterion 1 passes, on `main` at af9bce6,** on 2026-12-24. The README's two
-    blocks of commands, run word for word with an empty home folder, went from
-    `git clone` to the paper's PDF in 10 min, with nothing else done by hand.
-    All 10 packings and 10 runs came out identical to the originals, and so did
-    the figure and the value. A first trial, at 48242ef, gave the same. The
-    images were already on the Mac, so their first download wasn't tested;
-  - **the integration tier passes** at the same commit, on the Mac and on Linux
-    (its workflow, started by hand), as QUAL-5 asks for a gate;
-  - **criterion 4 passes:** the Mac and amd64 agree on both key metrics. See
-    "The comparison with amd64";
-  - goal G6, usable without knowing DEM (#58, decision 0023);
-  - the benchmark, and with it all of criterion 5's figures in the spec (#59):
-    see "For the benchmark";
-  - the regression reference, `m1-regression` (#60, #61, decision 0024). The R2
-    check stays on the launching tests' study;
-  - the demo paper's exhibits, rebuilt from `main` at 53f7e94 (#62), then at
-    e1f6cc6 (#69). `forge paper check demo` passes (criterion 2). Neither time
-    did the value or the figure change by a byte;
-  - a key metric that doesn't exist is refused when a study is loaded, so by
-    `forge check`, `plan` and `run` too (#64). `plan` used to warn only, and
-    `compare` failed once every run was done;
-  - CI checks each commit once (#65): a pull request from a branch of this repo
-    no longer starts its own run. Limiting pushes to `main` instead would have
-    gone against QUAL-8's "every push";
-  - the integration tier, `forge test --integration`, with Docker only (#66,
-    decision 0025). QUAL-5 asks for it at each milestone gate: run it on the
-    Mac, and its workflow on Linux, before the gate review. Podman waits for a
-    machine that needs it (the lead asked why we'd need it, on 2026-12-24);
-  - Ctrl-C at a real `forge run`, in a pseudo-terminal: it stops at once, with
-    exit code 130 and its claims released;
-  - every requirement verified by test whose code exists is now cited by one
-    (QUAL-11, ROAD-1; #67). `tests/repo/` checks the repo itself: pins, decision
-    records, spec changes, silenced findings, this handoff's commits, and what
-    git holds. The 26 left uncited wait for code that comes after M1;
-  - the demo paper's author is Abderrahim Akil, and the modulus fit needs three
-    rows in its band (both the lead's, 2026-12-24; #68). No stored run loses its
-    modulus: of 680, 675 have 10 rows or more, with the same metrics as before,
-    and the other 5 were refused already. Those are the pilot's runs that ended
-    while seating (decision 0016);
-  - the run-directory contract says how an abandoned claim is taken over (#69,
-    decision 0026). Writing that down showed that two launchers could end up
-    holding one run; fixed since (#70, decision 0027);
-  - the lead approved the text of `papers/demo/manuscript.tex` on 2026-12-24.
-- **The gate review of M1:** an independent, read-only agent read `main` at
-  5e579c5 on 2026-12-24. Its verdict: all five criteria hold, and M1 can close
-  once QUAL-5's commit hook exists. It recomputed criterion 4 from the stored
-  runs, with the same result. Since then:
-  - the `pre-commit` hook exists, and so do the checks that Appendix A promised
-    and no test made (#71): REPRO-4's clock and cache, DATA-2's paths, and
-    QUAL-2's list of parts. 28 requirements are uncited, all for later
-    milestones. #67 had checked that requirements were cited, not that the tests
-    covered all of Appendix A;
-  - the final runs pass, as above.
-- **What's left of M1: the spec update,** on hold. ROAD-1 needs it to close a
-  milestone, and `spec-v2` tags it. By decision record, for the lead to review:
+- **Milestone:** M1 is built, and all five of its criteria pass. Only the spec
+  update keeps it open.
+
+## Start here: what the lead decided on 2026-12-25
+
+1. **Don't touch the spec until the lead says go.** That includes proposing to
+   lift the hold.
+2. **The spec update then closes M1,** tagged `spec-v2`. Anything of M1's that
+   remains moves to M2.
+3. **M2 "will change significantly in scope and purpose".** Don't plan or build
+   from the spec's §12.2 as it stands. Begin with the charter's purpose gate:
+   agree with the lead on M2's purpose and what counts as success. What Claude
+   suggested for the old M2 is only a suggestion: starting with CPM's fit to a
+   published curve, and a CI job for each regression study.
+
+**So the next step is the lead's:** the go for the spec update, or M2's purpose.
+
+## The spec update that closes M1 (on hold)
+
+One pull request with a decision record, for the lead to review. Keep it to what
+closing M1 needs:
+
+- **Corrections:**
   - ENV-4 in Appendix A: planning doesn't "refuse" mixed environments, since a
     plan has only one, and runs from another don't count;
-  - ENV-7: nothing records a study's actual computing needs. Claude proposed
-    moving that half to M2. Run times are stored, peak memory isn't;
   - EXP-10: the runner also uses pydantic, not only the standard library.
-    Appendix A's check of its imports doesn't exist yet;
-  - CONCEPT-1: the glossary lacks claim, launcher, attempt, fingerprint, key
-    metric, margin, platen and seating;
-  - §10.5's CI times: up to 15.0 min on amd64, not 13, and nothing enforces
-    QUAL-5's 15. QUAL-8's "every pull request" is out of date since #65;
-  - criterion 4's result isn't in the spec, and RISK-4 still awaits it;
-  - §12.2 lists what M1 built already; EXP-4 is in no milestone;
-  - risks: the reader would raise 1, 2 (explicit pores), 3, 6 and 8, lower 7
-    for runs, and add two: CPM's runs can't resume, and M1's packing recipe
-    fails with finer spheres. Claude proposed starting M2 with CPM's fit to a
-    published curve, since a failure there changes what follows;
+    Appendix A's check of its imports doesn't exist yet: write it with the update;
+  - §10.5's CI times are out of date: see "CI and the quick tier". Nothing
+    enforces QUAL-5's 15 min. QUAL-8's "every pull request" is out of date since
+    #65: CI checks each commit once;
   - minor: the regression reference was made at a commit that isn't on `main`
     (note it in 0024); 0009 cites CAL-6 for CAL-7; §5.3's layout; and
     `catalog/packings/cube-50mm.toml` points to this file, which is rewritten.
-- **The studies specification is parked,** at the lead's request: see "For the
-  studies spec". The graphical interface's and machine learning's specs still
-  come after M1.
-- **The quick tier takes 28 s on the Mac,** down from 58, since its tests run in
-  six processes at once (`cli.plain_tests`). About half of the tests' time goes
-  to reading the repo through Docker's file sharing: on a copy inside the
-  container they took 9.6 s instead of 20. Not done, since it would test a copy.
-- **Where CI's time goes,** measured on nine commits on 2026-12-25. The regression
-  test takes over half of a job: about 5.3 min on arm64 (5.1 to 5.7), and 7.2 on
-  amd64 (4.5 to 9.3). It uses all four CPUs, and its spread on amd64 explains
-  nearly all of a job's, up to 14.9 min of the full tier's 15.
-  - The plain tests went from about 50 to 20 s (#73). The simulation tests took
-    2.1 to 2.4 min one after the other. In this handoff's own pull request, their
-    files run at once: 38 s instead of 123 on four of the Mac's CPUs.
-  - A second regression study of the same size, for M2's second material (§12.2),
-    won't fit in 15 min on a slow runner. Claude proposed a CI job for each
-    regression study. It changes the checks that `main` requires and §10.5, so it
-    goes with the spec update.
-- **No backup of the data stores for now:** the lead set it aside on 2026-12-24.
-  `~/data/forge-yade` holds the only copy of the runs behind the committed
-  exhibits, so look twice before deleting anything there.
-- **Waiting on the lead:**
-  - when to update the spec. Two choices in it are theirs: whether ENV-7's second
-    half moves to M2, and whether M2 starts with CPM's fit;
-  - whether to post the bug report on YADE's checkpoints, drafted in
-    `~/code/drafts/yade-bug-cpmphys-not-saved.md`;
-  - the size of §6.2's density sweep, when M2 is planned: 42 runs are too few
-    for a 2% margin at 3% scatter;
-  - still open from earlier sessions:
-    - how a study's override of a material value is credited;
-    - whether to exempt `forge check` from needing a data store;
-    - around 2027-01-17, one more dry-run report of the image pruning, then a
-      one-line PR so the weekly run deletes.
+- **Additions:** CONCEPT-1's glossary lacks claim, launcher, attempt,
+  fingerprint, key metric, margin, platen and seating. Criterion 4's result isn't
+  in the spec, and RISK-4 still awaits it.
+- **Moves to M2:** ENV-7's second half. Nothing records a study's actual
+  computing needs: run times are stored, peak memory isn't.
+- **The roadmap:** §12.2 lists what M1 built already, and EXP-4 is in no
+  milestone. How much of §12.2 to rewrite depends on M2's new purpose.
+- **Risk ratings, the lead's to approve:** the gate reader would raise 1, 2
+  (explicit pores), 3, 6 and 8, lower 7 for runs, and add two: CPM's runs can't
+  resume, and M1's packing recipe fails with finer spheres.
+- **From before:** §7.8 and RISK-3 say that targets come from public sources
+  (the lead, 2026-12-21); §1's numbers on sphere size are to be replaced: see
+  "For the studies spec".
+
+## How M1's criteria were met
+
+- **An independent, read-only agent** read `main` at 5e579c5 on 2026-12-24. Its
+  verdict: all five criteria hold, and M1 can close once QUAL-5's commit hook
+  exists. It does since #71. The agent recomputed criterion 4 from the stored
+  runs, with the same result.
+- **Criterion 1,** on `main` at af9bce6: the README's two blocks of commands, run
+  word for word with an empty home folder, went from `git clone` to the paper's
+  PDF in 10 min. All 10 packings and 10 runs came out identical to the
+  originals, and so did the figure and the value. The images were already on the
+  Mac, so their first download wasn't tested. Only the way tests are run has
+  changed since, so Claude sees no need to repeat it.
+- **Criterion 2:** `forge paper check demo` passes. The exhibits were rebuilt
+  twice, and neither the value nor the figure changed by a byte.
+- **Criterion 4:** see "The comparison with amd64". **Criterion 5:** see "For the
+  benchmark".
+- **The integration tier** passed at af9bce6, on the Mac and on Linux. QUAL-5
+  asks for it at each milestone gate: `./forge test --integration` on the Mac,
+  and its workflow, started by hand, for Linux. Docker only: Podman waits for a
+  machine that needs it (decision 0025).
+- **28 requirements are cited by no test,** all for later milestones. A citation
+  shows that a test exists, not that it covers what Appendix A promises: #67
+  checked the first only, and the gate reader found the gaps that #71 filled.
+
+## CI and the quick tier
+
+- **The quick tier takes 28 s on the Mac,** down from 58: its tests run in six
+  processes (#73). About half of the tests' time goes to reading the repo through
+  Docker's file sharing: on a copy inside the container they took 9.6 s instead
+  of 20. Not done, since it would test a copy.
+- **A CI job's time,** measured on ten commits, before and since #73 and #74:
+
+  | Part | arm64 | amd64 |
+  |---|---|---|
+  | Start up and download the image | 0.6 min | 0.6 min |
+  | Checks and plain tests | 0.9, now 0.4 min | 1.0, now 0.4 min |
+  | Simulation tests | 2.4, now 0.7 min | 2.1, now 0.7 min |
+  | Regression test | 5.1 to 5.7 min | 4.5 to 9.3 min |
+
+  The slowest job took 14.9 min, of QUAL-5's 15. #74's own took 8.8 and 7.5. The
+  same slow runner should now take about 13.
+- **The regression test is over half of a job.** It uses all four CPUs, and its
+  spread on amd64 explains nearly all of a job's. A second one of the same size
+  won't fit in 15 min on a slow runner. A job for each regression study would
+  solve it, but changes the checks that `main` requires, and §10.5.
+
+## Waiting on the lead
+
+- the go for the spec update, and M2's purpose, as above;
+- whether to post the bug report on YADE's checkpoints, drafted in
+  `~/code/drafts/yade-bug-cpmphys-not-saved.md`. Posting is public;
+- which lessons to copy to the knowledge base: see the end of this file;
+- the size of §6.2's density sweep, if M2 keeps it: 42 runs are too few for a 2%
+  margin at 3% scatter;
+- how a study's override of a material value is credited;
+- whether to exempt `forge check` from needing a data store;
+- around 2027-01-17, one more dry-run report of the image pruning, then a
+  one-line pull request so the weekly run deletes.
+
+Set aside by the lead, so don't raise them: **a backup of the data stores**
+(2026-12-24). `~/data/forge-yade` holds the only copy of the runs behind the
+committed exhibits, so look twice before deleting anything there. **The studies
+specification** is parked too, and the graphical interface's and machine
+learning's specs still come after M1.
 
 ## The comparison with amd64 (criterion 4: passed on 2026-12-24)
 
@@ -194,7 +194,7 @@ history is the session log.
 - **Fine specimens are expensive:** at M1's loading rate, about 3 h a run with
   17,000 spheres and 14 h with 50,000. That bears on the studies spec, whose
   carved voids need finer spheres than M1's.
-- **It matters for M2 and the studies spec:** larger or finer specimens can't
+- **It matters for later studies:** larger or finer specimens can't
   use M1's recipe as it is, and calibrated values hold only for the packing
   density they were calibrated at (CAL-6). Settle the density first. M1's own
   318 packings all settled.
@@ -252,9 +252,15 @@ history is the session log.
 
 ## Since the last handoff (what git doesn't show)
 
-- **Approved in conversation (2026-12-23):** starting the amd64 runs, decision
-  0022, the bug report's draft (not posting it), and the benchmark as first
-  designed.
+- **Approved in conversation (2026-12-24):**
+  - the text of `papers/demo/manuscript.tex`, and its author, Abderrahim Akil;
+  - at least three rows in the modulus's band (#68). No stored run loses its
+    modulus: of 680, 675 have 10 rows or more, with the same metrics as before.
+    The other 5 are the pilot's, refused already (decision 0016);
+  - decisions 0026 and 0027, on abandoned claims. Writing down how one is taken
+    over (#69) showed that two launchers could end up holding one run (#70).
+- **Tried by hand, in a pseudo-terminal:** Ctrl-C at a real `forge run` stops it
+  at once, with exit code 130 and its claims released.
 - **Three replicates understate the scatter.** The pilot gave 2.0% and 4.2%;
   300 gave 3.8% and 8.5%, for the peak stress and the modulus.
 - **Errata left as they are:** #44's description says that the Mac's TeX image
@@ -263,7 +269,7 @@ history is the session log.
   strength" is `sigmaT`, the cohesion in shear.
 - **Honest gaps:**
   - the curve after the peak still depends on rate and damping, and the
-    material is 1.8 times too strong (decision 0017). Both are M2's;
+    material is 1.8 times too strong (decision 0017). Both were planned for M2;
   - CPM's contacts never damage in compression in the pinned YADE. `epsSoft`,
     off by default, is the first remedy, by decision record;
   - `main`'s ruleset hasn't been tested by a direct push.
@@ -284,16 +290,17 @@ history is the session log.
     it first: `docker run --rm --network none -v "$PWD":/repo:ro -w /repo
     rhysd/actionlint .github/workflows/<file>`.
 - **Leftovers:**
-  - on the Mac: the arm64 images, the TeX image under two digests, and
-    actionlint's (152 MB);
+  - on the Mac: the arm64 images, the TeX image under two digests, gitleaks'
+    (78 MB) and actionlint's (152 MB);
   - the store holds 368 runs and 341 packings, 72 MB, the benchmark's and the
     regression reference's included. 18 of the runs are from the pilot's first
     attempt, before decision 0016;
-  - the scratchpad holds the clone that made the Mac's runs, and the
-    checkpoint and packing probes. They're gone at the next reboot, and nothing
-    depends on them;
-  - the M1 status report is `~/code/drafts/forge-yade-state-of-M1-latest.md`,
-    refreshed this session.
+  - the session's scratchpad (155 MB) holds clones for trials, CI logs and
+    measuring scripts. It's gone at the next reboot, and nothing depends on it;
+  - branches: only `main` and the parked `m1/studies-spec` remain, besides this
+    handoff's own. Thirteen merged ones were deleted from the Mac;
+  - the M1 status report, `~/code/drafts/forge-yade-state-of-M1-latest.md`, is
+    from 2026-12-23, so it's out of date.
 - **Still true from before:**
   - run `git config core.hooksPath tools/hooks` on each new clone;
   - only `-j1` runs repeat bit for bit;
@@ -303,8 +310,6 @@ history is the session log.
     `non-finite`;
   - a results write interrupted mid-way leaves a hidden folder in
     `results/<study>/` until cleaned (DATA-4);
-  - no lab data: targets come from public sources (the lead, 2026-12-21).
-    The spec's §7.8 and RISK-3 are updated at M1's end (ROAD-1);
   - probes of YADE:
     - run `docker run --rm --network none` on the environment image by
       digest, with the repo mounted read-only at `/forge/repo` and the
@@ -337,3 +342,8 @@ Proposed, not copied yet. The nineteen before them are all copied.
 3. Before a long run over a range of sizes, try the extremes for a minute. A
    sphere packing recipe that settles with 1,000 spheres can fail with 5,000
    (`catalog/packings/cube-50mm.toml`).
+4. Before speeding up a slow test suite, time its parts: here one test took over
+   half. Then split by file, not by test, when a file's tests share an expensive
+   setup: 38 s instead of 71, and 123 unsplit (`cli.simulation_tests`).
+5. A check that every requirement is cited by a test doesn't show that the tests
+   cover it. Have someone independent compare them with the verification plan.
