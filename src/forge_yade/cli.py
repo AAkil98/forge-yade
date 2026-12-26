@@ -930,7 +930,8 @@ def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
     )
     # The workflows run some of the checks, so they cite requirements too.
     cited = ("tests", ".github/workflows")
-    spec = ("tools/check_spec.py", "docs/spec/project.md", "--tests", *cited)
+    specs = ("docs/spec/project.md", "docs/spec/graphical-interface.md")
+    spec = ("tools/check_spec.py", *specs, "--tests", *cited)
     yade_tests = [("simulation tests", partial(simulation_tests, repo))]
     # The caches would outlive the container in the mounted repo, and a new
     # container never finds them, so the tools keep none.

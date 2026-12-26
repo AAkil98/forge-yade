@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Check a Markdown project specification for consistency.
+"""Check a project's Markdown specifications for consistency.
 
-Usage: check_spec.py SPEC.md [--max-width 80] [--exempt RISK ...]
-                     [--tests PATH ...] [--report]
+Usage: check_spec.py SPEC.md [SPEC.md ...] [--max-width 80]
+                     [--exempt RISK ...] [--tests PATH ...] [--report]
 
 Errors (exit status 1):
   - a requirement with no RFC 2119 keyword (MUST, SHOULD or MAY);
@@ -15,6 +15,10 @@ Errors (exit status 1):
     listed twice, a row naming something that isn't a requirement, an empty
     cell, or a method other than T, I, A or "D: <milestone>";
   - with --tests: a citation of an ID that isn't a requirement.
+
+Several specs are checked together: an ID is defined in one of them, once, and
+the others and the tests can refer to it. Section references, numbering and
+verification tables stay each spec's own.
 
 Warnings (exit status 0): number gaps or out-of-order numbers within a prefix,
 sections still marked _TBD, and (with --tests) requirements verified by test
@@ -153,7 +157,7 @@ def citations(paths: list[Path]) -> tuple[dict[str, set[str]], list[str]]:
 class Findings:
     """Errors and warnings about one spec file, in the order found."""
 
-    path: Path
+    path: Path | None
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -167,39 +171,44 @@ class Findings:
 
 
 def check_definitions(
-    reqs: list[tuple[str, int, str]], exempt: set[str], found: Findings
-) -> tuple[dict[str, int], dict[str, list[int]]]:
+    reqs: list[tuple[str, int, str]],
+    exempt: set[str],
+    first_seen: dict[str, tuple[Path | None, int]],
+    found: Findings,
+) -> dict[str, list[int]]:
     """Check for repeated IDs and missing keywords.
 
-    Return where each ID is first defined, and the numbers seen per prefix.
+    Add where each ID is first defined to `first_seen`, which the specs share,
+    and return the numbers seen per prefix.
     """
-    first_seen: dict[str, int] = {}
     numbers: dict[str, list[int]] = defaultdict(list)
     for rid, number, text in reqs:
         prefix, n = rid.rsplit("-", 1)
         numbers[prefix].append(int(n))
         if rid in first_seen:
-            found.error(number, f"{rid} is already defined on line {first_seen[rid]}")
+            path, line = first_seen[rid]
+            where = "" if path == found.path else f" of {path}"
+            found.error(number, f"{rid} is already defined on line {line}{where}")
         else:
-            first_seen[rid] = number
+            first_seen[rid] = (found.path, number)
         if prefix not in exempt and not KEYWORD.search(text):
             found.error(number, f"{rid} has no MUST, SHOULD or MAY")
-    return first_seen, numbers
+    return numbers
 
 
 def check_lines(
     lines: list[tuple[int, str]],
-    first_seen: dict[str, int],
-    numbers: dict[str, list[int]],
+    defined: set[str],
     max_width: int,
     found: Findings,
 ) -> None:
     """Check references, section links, line widths and TBD markers."""
     headings = {m.group(1) for _, line in lines if (m := HEADING.match(line))}
+    prefixes = {rid.rsplit("-", 1)[0] for rid in defined}
     for number, line in lines:
         for m in ID_REF.finditer(line):
             rid = f"{m.group(1)}-{m.group(2)}"
-            if m.group(1) in numbers and rid not in first_seen:
+            if m.group(1) in prefixes and rid not in defined:
                 found.error(number, f"{rid} is referenced but never defined")
         for m in SECTION_REF.finditer(line):
             if m.group(1) not in headings:
@@ -306,44 +315,68 @@ def print_report(
 
 
 def check(
-    path: Path,
+    paths: list[Path],
     max_width: int,
     exempt: set[str],
     tests: list[Path] | None,
     *,
     show_report: bool,
 ) -> int:
-    """Check one spec file, print the findings, and return the exit status."""
-    lines = prose_lines(path.read_text(encoding="utf-8").splitlines())
-    found = Findings(path)
-    reqs = requirements(lines)
-    first_seen, numbers = check_definitions(reqs, exempt, found)
-    check_lines(lines, first_seen, numbers, max_width, found)
-    check_numbering(numbers, found)
-    counted = [rid for rid, _, _ in reqs if rid.rsplit("-", 1)[0] not in exempt]
-    methods_of, has_table = check_verification(lines, reqs, set(counted), found)
-    cited = (
-        check_citations(tests, counted, methods_of, found) if tests is not None else {}
-    )
+    """Check the specs, print the findings, and return the exit status."""
+    specs = []
+    first_seen: dict[str, tuple[Path | None, int]] = {}
+    for path in paths:
+        lines = prose_lines(path.read_text(encoding="utf-8").splitlines())
+        found = Findings(path)
+        reqs = requirements(lines)
+        numbers = check_definitions(reqs, exempt, first_seen, found)
+        specs.append((lines, reqs, numbers, found))
 
-    for message in found.errors + found.warnings:
+    counted: list[str] = []
+    methods_of: dict[str, list[str]] = {}
+    has_table = False
+    for lines, reqs, numbers, found in specs:
+        check_lines(lines, set(first_seen), max_width, found)
+        check_numbering(numbers, found)
+        own = [rid for rid, _, _ in reqs if rid.rsplit("-", 1)[0] not in exempt]
+        methods, table = check_verification(lines, reqs, set(own), found)
+        counted += own
+        methods_of.update(methods)
+        has_table = has_table or table
+
+    of_tests = Findings(None)
+    cited: dict[str, set[str]] = {}
+    if tests is not None:
+        cited = check_citations(tests, counted, methods_of, of_tests)
+
+    findings = [*(found for *_, found in specs), of_tests]
+    errors = [message for found in findings for message in found.errors]
+    warnings = [message for found in findings for message in found.warnings]
+    for message in errors + warnings:
         print(message)
     if show_report:
         print_report(counted, methods_of, cited)
+    ids = sum(len(reqs) for _, reqs, _, _ in specs)
     summary = (
-        f"{len(counted)} requirements, {len(reqs) - len(counted)} exempt IDs; "
-        f"{len(found.errors)} errors, {len(found.warnings)} warnings"
+        f"{len(counted)} requirements, {ids - len(counted)} exempt IDs; "
+        f"{len(errors)} errors, {len(warnings)} warnings"
     )
     if has_table:
         summary += f"; {len(methods_of)} with a verification method"
     print(summary)
-    return 1 if found.errors else 0
+    return 1 if errors else 0
 
 
 def main() -> int:
-    """Parse the command line and check the spec."""
+    """Parse the command line and check the specs."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("spec", type=Path, help="the specification's Markdown file")
+    parser.add_argument(
+        "specs",
+        nargs="+",
+        type=Path,
+        metavar="spec",
+        help="a specification's Markdown file",
+    )
     parser.add_argument("--max-width", type=int, default=80, help="longest prose line")
     parser.add_argument(
         "--exempt",
@@ -364,7 +397,7 @@ def main() -> int:
     )
     args = parser.parse_args()
     return check(
-        args.spec,
+        args.specs,
         args.max_width,
         set(args.exempt),
         args.tests,

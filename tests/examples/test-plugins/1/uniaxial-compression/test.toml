@@ -1,0 +1,134 @@
+# Compression between platens, as the code has it today (decisions 0011, 0013
+# and 0016). test_plugins.py compares the two, to show that the format can hold
+# a real test. The defaults are catalog/protocols/uniaxial-compression.toml's.
+format = "test-plugin/1"
+name = "Uniaxial compression"
+meaning = """The specimen is crushed along z between two rigid platens, its sides \
+free. The test stops at a strain limit, or once the stress has fallen past its \
+peak."""
+specimen = "box"
+
+[settings.platens]
+label = "Platens"
+meaning = "The two rigid plates that load the specimen, and how they touch it."
+
+[settings.platens.settings.young]
+label = "Stiffness"
+meaning = "Young's modulus of the platens' contacts (YADE: `FrictMat.young`)."
+unit = "Pa"
+shown_in = "GPa"
+default = 2.0e11 # steel
+above = 0
+
+[settings.platens.settings.poisson]
+label = "Shear stiffness ratio"
+meaning = "Ratio of shear to normal contact stiffness (YADE: `FrictMat.poisson`)."
+unit = "1"
+default = 0.3
+min = 0
+
+[settings.platens.settings.friction_angle]
+label = "Friction angle"
+meaning = """Friction angle between the platens and the specimen; 0 makes them \
+frictionless (YADE: `FrictMat.frictionAngle`)."""
+unit = "rad"
+shown_in = "deg"
+default = 0.23 # steel on concrete
+min = 0
+below = 1.5707963267948966 # a right angle
+
+[settings.strain_rate]
+label = "Strain rate"
+meaning = "How fast the platens move together: negative, since the specimen shortens."
+unit = "1/s"
+default = -0.1
+below = 0
+
+[settings.stop_strain]
+label = "Largest strain"
+meaning = "The test stops when the axial strain reaches this value."
+unit = "1"
+shown_in = "%"
+default = -0.02
+below = 0
+
+[settings.stop_after_peak]
+label = "Stop after the peak"
+meaning = """After the peak, the test stops once the axial stress falls below this \
+fraction of the largest stress so far."""
+unit = "1"
+default = 0.5
+above = 0
+below = 1
+
+[settings.seating_strain]
+label = "Seating strain"
+meaning = """A falling stress stops the test only once the axial strain has reached \
+this value, when the platens are seated on the specimen."""
+unit = "1"
+shown_in = "%"
+default = -2.0e-3
+below = 0
+
+[settings.max_steps]
+label = "Step limit"
+meaning = "A simulation that reaches this many steps has failed."
+unit = "1"
+whole = true
+default = 3_000_000
+above = 0
+
+[settings.record_every]
+label = "Steps between measurements"
+meaning = "A row of the curve is recorded every this many steps."
+unit = "1"
+whole = true
+default = 100
+above = 0
+
+[measures.axial_strain]
+label = "Axial strain"
+meaning = """Strain along z: the change in the platens' gap over their initial gap, \
+negative in compression (decision 0011)."""
+unit = "1"
+shown_in = "%"
+
+[measures.axial_stress]
+label = "Axial stress"
+meaning = """Nominal stress along z: the mean force of the spheres on the two platens \
+over the specimen's initial cross-section, negative in compression (decision 0011)."""
+unit = "Pa"
+shown_in = "MPa"
+
+[curve.x]
+measure = "axial_strain"
+label = "Compressive strain"
+flipped = true
+
+[curve.y]
+measure = "axial_stress"
+label = "Compressive stress"
+flipped = true
+
+[results.peak_stress]
+label = "Compressive strength"
+meaning = """The largest compressive axial stress, as a positive magnitude: the \
+compressive strength."""
+unit = "Pa"
+shown_in = "MPa"
+
+[results.strain_at_peak]
+label = "Strain at the peak"
+meaning = """The compressive axial strain where the curve first reaches its peak, as a \
+positive magnitude, measured from the platens' initial gap, seating included \
+(decision 0011)."""
+unit = "1"
+shown_in = "%"
+
+[results.elastic_modulus]
+label = "Stiffness"
+meaning = """The least-squares slope of compressive stress against strain over the \
+rows before the peak whose stress lies between 15 % and a third of the peak's, within \
+EN 12390-13's bounds (analysis/metrics.py)."""
+unit = "Pa"
+shown_in = "GPa"

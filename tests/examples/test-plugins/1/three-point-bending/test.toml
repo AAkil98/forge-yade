@@ -1,0 +1,53 @@
+# An example for the tests: a second kind of test, to try the format on. Its
+# values are made up, and nothing runs it.
+format = "test-plugin/1"
+name = "Three-point bending"
+meaning = """A prism on two supports is pressed down at the middle of its span, until \
+it breaks."""
+specimen = "box"
+
+[settings.span]
+label = "Span"
+meaning = "Distance between the two supports."
+unit = "m"
+shown_in = "mm"
+default = 0.150
+min = 0.010
+
+[settings.speed]
+label = "Loading speed"
+meaning = "How far the load moves down in a second, over the span."
+unit = "1/s"
+default = 1.0e-2
+above = 0
+
+[settings.max_steps]
+label = "Step limit"
+meaning = "A simulation that reaches this many steps has failed."
+unit = "1"
+whole = true
+default = 5_000_000
+min = 1
+
+[measures.deflection]
+label = "Deflection"
+meaning = "How far the load has moved down since it touched the prism."
+unit = "m"
+shown_in = "mm"
+
+[measures.force]
+label = "Force"
+meaning = "The force of the load on the prism."
+unit = "N"
+
+[curve.x]
+measure = "deflection"
+
+[curve.y]
+measure = "force"
+
+[results.bending_strength]
+label = "Bending strength"
+meaning = "Largest tensile stress in the prism, from the peak force."
+unit = "Pa"
+shown_in = "MPa"
