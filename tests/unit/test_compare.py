@@ -20,6 +20,7 @@ from forge_yade.analysis.results import ResultsError, results_metrics, run_metri
 from forge_yade.config.study import load_study
 from forge_yade.orchestration.plan import make_plan
 from forge_yade.store.layout import init_store
+from tests.unit.kinds import COMPRESSION
 from tests.unit.repos import commit_all, git
 from tests.unit.stores import complete_run, series
 
@@ -190,7 +191,7 @@ def test_other_analysis_code_is_mentioned(
     two.complete(HERE, spread=0.005)
     two.complete(THERE, spread=0.005)
     two.results(capsys)
-    two.monkeypatch.setattr(cli, "analysis_fingerprint", lambda: "0" * 64)
+    two.monkeypatch.setattr(cli, "analysis_fingerprint", lambda _: "0" * 64)
     _, out, _ = compared(capsys)
     assert "another version of the analysis code" in out
 
@@ -281,7 +282,7 @@ def test_margins_refuses_a_key_metric_that_doesnt_exist(two: Two) -> None:
     settings = load_study(two.repo, "rate-check").config.study
     changed = settings.model_copy(update={"key_metrics": ["toughness"]})
     with pytest.raises(ResultsError, match="no metric 'toughness' to compare"):
-        margins(changed, "uniaxial-compression")
+        margins(changed, COMPRESSION)
 
 
 @pytest.mark.req("REPRO-6")
@@ -350,7 +351,7 @@ def test_metrics_read_back_are_those_of_the_runs(
     folder = two.results(capsys)
     study = load_study(two.repo, "rate-check")
     plan = make_plan(study, two.stores[THERE], THERE)
-    direct = run_metrics(two.stores[THERE], cli.planned_study(plan))
+    direct = run_metrics(two.stores[THERE], cli.planned_study(study, plan))
     identity, table = results_metrics(folder, SHOWN)
     assert table == direct
     assert identity.environment == THERE

@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Unit tests of a test plugin's `test.toml`, src/forge_yade/schemas/plugins.py.
 
-The examples are in tests/examples/test-plugins/1/. Compression's holds what the
-code says of compression today, and is compared with it: if the format can't
-hold a real test, that shows here, before the code moves into a plugin.
+The example in tests/examples/test-plugins/1/ is a made-up bending test, which
+the tests break one value at a time. forge's own compression is a real one.
 """
 
 from __future__ import annotations
@@ -11,38 +10,24 @@ from __future__ import annotations
 import copy
 import math
 import tomllib
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import annotated_types
 import pytest
 from pydantic import ValidationError
 
-from forge_yade.exhibits.builders import AXES
-from forge_yade.schemas import results
-from forge_yade.schemas.catalog import Platens, UniaxialCompression
 from forge_yade.schemas.plugins import (
     LOADING,
     RUN_COLUMNS,
     SERIES_COLUMNS,
     UNITS,
-    Group,
     Plugin,
     Setting,
+    SettingsError,
 )
-from forge_yade.schemas.run_directory import SERIES
+from tests.unit.kinds import BENDING, COMPRESSION, KIND, REPO
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
-    from forge_yade.schemas.base import Column, Model
-    from forge_yade.schemas.plugins import Axis, Quantity
-
-REPO = Path(__file__).resolve().parents[2]
-EXAMPLES = REPO / "tests/examples/test-plugins/1"
-KIND = "uniaxial-compression"
-COMPRESSION = EXAMPLES / KIND / "test.toml"
-BENDING = EXAMPLES / "three-point-bending/test.toml"
+    from pathlib import Path
 
 # Passed as a value to `changed`, removes the key.
 DELETE = object()
@@ -75,113 +60,79 @@ def refused(data: dict[str, Any]) -> str:
 
 
 @pytest.mark.req("APP-9", "ARCH-10")
-@pytest.mark.parametrize("path", [COMPRESSION, BENDING], ids=lambda p: p.parent.name)
-def test_both_example_tests_are_valid(path: Path) -> None:
+def test_another_kind_of_test_is_valid() -> None:
     """Two kinds of test, since a format that has held only one is unproven."""
-    Plugin.model_validate(read(path))
+    assert Plugin.model_validate(read(BENDING)).name == "Three-point bending"
 
 
-# Compression as the code has it today, against its test.toml.
+# Compression's test.toml: what forms, files and figures take from it.
 
 
-def limits(schema: type[Model], name: str) -> dict[str, float]:
-    """Return a field's limits in a schema, by the names that settings give them."""
-    names = {
-        annotated_types.Gt: ("above", "gt"),
-        annotated_types.Ge: ("min", "ge"),
-        annotated_types.Lt: ("below", "lt"),
-        annotated_types.Le: ("max", "le"),
-    }
-    field = schema.model_fields[name]
-    # An optional field's limits are on the type inside the `| None`.
-    metadata = [*field.metadata]
-    for part in getattr(field.annotation, "__args__", ()):
-        for item in getattr(part, "__metadata__", ()):
-            metadata += getattr(item, "metadata", [item])
-    return {
-        names[type(item)][0]: getattr(item, names[type(item)][1])
-        for item in metadata
-        if type(item) in names
-    }
+@pytest.mark.req("APP-9", "EXP-1")
+@pytest.mark.parametrize(
+    ("group", "name", "value", "said"),
+    [
+        (None, "strain_rate", 0.05, "0.05 isn't below 0"),
+        (None, "strain_rate", True, "True isn't a number"),
+        (None, "stop_strain", 0, "0 isn't below 0"),
+        (None, "stop_after_peak", 1.0, "1.0 isn't below 1"),
+        (None, "stop_after_peak", 0.0, "0.0 isn't above 0"),
+        (None, "seating_strain", 0.0, "0.0 isn't below 0"),
+        (None, "max_steps", 2.0e6, "2000000.0 isn't a whole number"),
+        (None, "record_every", 0, "0 isn't above 0"),
+        ("platens", "young", 0.0, "0.0 isn't above 0"),
+        ("platens", "poisson", -0.1, "-0.1 isn't at least 0"),
+        ("platens", "friction_angle", math.pi / 2, "isn't below 1.57"),
+    ],
+)
+def test_compressions_settings_keep_their_limits(
+    group: str | None, name: str, value: object, said: str
+) -> None:
+    """Those that decisions 0011 and 0016 gave them."""
+    given = {name: value} if group is None else {group: {name: value}}
+    with pytest.raises(SettingsError) as raised:
+        COMPRESSION.about.complete(given)
+    ((where, what),) = raised.value.problems
+    assert where == ((name,) if group is None else (group, name))
+    assert said in what
 
 
-def unit_of(schema: type[Model], name: str) -> str:
-    """Return the unit that a schema gives a field."""
-    found = schema.model_json_schema()["properties"][name]
-    units = [found, *found.get("anyOf", [])]
-    return next(str(part["unit"]) for part in units if "unit" in part)
+@pytest.mark.req("APP-9", "ARCH-3")
+def test_compressions_defaults_are_the_catalogs_protocol() -> None:
+    """So the plugin alone gives the test that M1's studies ran."""
+    protocol = read(REPO / f"catalog/protocols/{KIND}.toml")
+    assert {LOADING: KIND, **COMPRESSION.about.complete({})} == protocol
 
 
-def check_settings(settings: Mapping[str, object], schema: type[Model]) -> None:
-    """Check settings against the fields of today's schema: names, units, limits."""
-    for name, setting in settings.items():
-        if isinstance(setting, Group):
-            continue
-        assert isinstance(setting, Setting)
-        given = {k: getattr(setting, k) for k in ("min", "above", "max", "below")}
-        assert {k: v for k, v in given.items() if v is not None} == limits(schema, name)
-        assert setting.unit == unit_of(schema, name), name
-
-
-@pytest.mark.req("APP-9")
-def test_the_format_holds_compressions_settings() -> None:
-    """Each one that the code has, under its name, with its unit and its limits."""
-    plugin = Plugin.model_validate(read(COMPRESSION))
-    assert {LOADING, *plugin.settings} == set(UniaxialCompression.model_fields)
-    check_settings(plugin.settings, UniaxialCompression)
-    platens = plugin.settings["platens"]
-    assert isinstance(platens, Group)
-    assert set(platens.settings) == set(Platens.model_fields)
-    check_settings(platens.settings, Platens)
-
-
-def defaults(settings: Mapping[str, object]) -> dict[str, Any]:
-    """Return the settings' defaults, laid out as a study or a run has them."""
-    found: dict[str, Any] = {}
-    for name, setting in settings.items():
-        if isinstance(setting, Group):
-            found[name] = defaults(setting.settings)
-        elif isinstance(setting, Setting):
-            found[name] = setting.accept(setting.default)
-    return found
-
-
-@pytest.mark.req("APP-9", "ARCH-11")
-def test_settings_laid_out_by_name_are_what_a_run_records_today() -> None:
-    """So the runs that are stored already can be read as a plugin's (0031)."""
-    plugin = Plugin.model_validate(read(COMPRESSION))
-    catalog = read(REPO / f"catalog/protocols/{KIND}.toml")
-    today = UniaxialCompression.model_validate(catalog)
-    assert {LOADING: KIND, **defaults(plugin.settings)} == today.model_dump()
-
-
-def check_columns(quantities: Mapping[str, Quantity], columns: list[Column]) -> None:
-    """Check measures or results against today's columns, in order."""
-    given = [(name, q.unit, q.meaning) for name, q in quantities.items()]
-    assert given == [(c.name, c.unit, c.meaning) for c in columns]
+@pytest.mark.req("APP-9", "DATA-5", "EXP-2")
+def test_compressions_files_keep_their_columns() -> None:
+    """The stored runs and results have them, with these units."""
+    about = COMPRESSION.about
+    assert [(column.name, column.unit) for column in about.series_columns()] == [
+        ("step", "1"),
+        ("time", "s"),
+        ("axial_strain", "1"),
+        ("axial_stress", "Pa"),
+    ]
+    assert [(column.name, column.unit) for column in about.result_columns()] == [
+        ("peak_stress", "Pa"),
+        ("strain_at_peak", "1"),
+        ("elastic_modulus", "Pa"),
+    ]
 
 
 @pytest.mark.req("APP-9")
-def test_the_format_holds_what_compression_measures() -> None:
-    """The columns of its files, and the axes of its figure, stay as they are."""
-    plugin = Plugin.model_validate(read(COMPRESSION))
-    first, columns = SERIES[KIND][:2], SERIES[KIND][2:]
-    assert tuple(column.name for column in first) == SERIES_COLUMNS
-    check_columns(plugin.measures, list(columns))
-    check_columns(plugin.results, list(results.METRICS[KIND]))
-
-    def drawn(axis: Axis) -> str:
-        measure = plugin.measures[axis.measure]
-        assert axis.flipped
-        return f"{axis.label} ({measure.shown_in})"
-
-    assert (drawn(plugin.curve.x), drawn(plugin.curve.y)) == AXES[KIND]
+def test_a_group_must_be_a_table() -> None:
+    """The message says where, as for any other setting."""
+    with pytest.raises(SettingsError, match=r"platens: 3 isn't a table of settings"):
+        COMPRESSION.about.complete({"platens": 3})
 
 
 @pytest.mark.req("APP-9")
-def test_the_names_kept_from_results_are_those_that_forge_writes() -> None:
-    """They're written out in plugins.py, so that runs don't depend on results.py."""
-    assert tuple(column.name for column in results.RUN_COLUMNS) == RUN_COLUMNS
+def test_a_quantity_knows_the_size_of_the_unit_its_shown_in() -> None:
+    """Its own unit if it names no other."""
+    measures = Plugin.model_validate(read(BENDING)).measures
+    assert [(m.shown, m.size) for m in measures.values()] == [("mm", 1e-3), ("N", 1.0)]
 
 
 # What the format refuses.

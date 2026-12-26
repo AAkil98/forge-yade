@@ -32,6 +32,7 @@ from forge_yade.schemas.run_directory import (
 from forge_yade.schemas.study import StudyConfig
 from forge_yade.store.directories import DirectoryError
 from forge_yade.store.layout import init_store
+from tests.unit.kinds import copy_compression, write_bending
 from tests.unit.stores import complete_packing
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -278,12 +279,14 @@ def test_every_id_changes_with_the_simulation_code(
 
 
 @pytest.mark.req("EXP-6")
-def test_adding_a_protocol_changes_no_id(store: Path, package: Path) -> None:
-    """Its module isn't the runs' code (EXP-6)."""
-    before = planned(store, package=package)
-    (package / "sim/protocols/shear.py").write_text("# another protocol\n")
-    after = planned(store, package=package)
-    assert after == before
+def test_adding_a_kind_of_test_changes_no_id(store: Path, tmp_path: Path) -> None:
+    """Its plugin isn't the runs' code (EXP-6)."""
+    root = Path(shutil.copytree(EXAMPLES, tmp_path / "examples"))
+    before = planned(store, root=root)
+    write_bending(root)
+    after = planned(store, root=root)
+    assert after.packings == before.packings
+    assert [r.inputs for r in after.runs] == [r.inputs for r in before.runs]
 
 
 @pytest.mark.req("EXP-6")
@@ -391,15 +394,18 @@ def test_runs_made_with_other_code_are_stale(store: Path, package: Path) -> None
 
 
 @pytest.mark.req("EXP-7")
-def test_a_run_whose_protocol_changed_is_stale_on_its_own_packing(
-    store: Path, package: Path
+def test_a_run_whose_test_changed_is_stale_on_its_own_packing(
+    store: Path, tmp_path: Path
 ) -> None:
-    """Protocols aren't packing code, so the packing is still done."""
-    old = planned(store, package=package)
+    """A test's loading isn't packing code, so the packing is still done."""
+    old = planned(store)
     complete_packing(store, old.packings[0].inputs)
     complete_run(store, old.runs[0].inputs)
-    change(package, "sim/protocols/uniaxial_compression.py")
-    plan = planned(store, package=package)
+    root = Path(shutil.copytree(EXAMPLES, tmp_path / "examples"))
+    script = copy_compression(root) / "loading.py"
+    assert planned(store, root=root).runs[0].state == "done"
+    script.write_text(script.read_text() + "# changed\n")
+    plan = planned(store, root=root)
     assert plan.packings[0].state == "done"
     assert plan.runs[0].state == "stale"
     assert plan.runs[0].inputs.identity.packing_id == old.packings[0].inputs.packing_id

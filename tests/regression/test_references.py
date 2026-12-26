@@ -52,9 +52,9 @@ def test_a_reference_study_still_gives_its_reference_values(
         launcher = Launcher(store, REPO, machine(), heartbeat)
         launched = run_study(plan, launcher, Options(jobs=os.cpu_count() or 1))
     assert {found.state for found in launched} == {"complete"}
-    planned = planned_study(plan)
+    planned = planned_study(study, plan)
     _, reference = results_metrics(REFERENCES / name, name)
-    margin = margins(study.config.study, planned.loading)
+    margin = margins(study.config.study, planned.kind)
     compared = compare_metrics(run_metrics(store, planned), reference, margin)
     # pytest shows this only if the test fails.
     print(comparison_table(compared))

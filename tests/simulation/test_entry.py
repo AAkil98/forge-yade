@@ -35,13 +35,21 @@ from forge_yade.schemas.run_directory import (
 from forge_yade.sim.__main__ import USAGE_ERROR
 from forge_yade.sim.packing import generate
 from forge_yade.sim.run import run
-from tests.simulation.examples import complete, packing_directory, run_directory
+from tests.simulation.examples import (
+    LOADING,
+    MEASURES,
+    complete,
+    packing_directory,
+    run_directory,
+)
 
 SIDE = 0.04
 """The packing's cube, in metres: big enough for both architectures (above)."""
 
 ENTRY = Path(sim.__file__).with_name("__main__.py")
 LOG = "log.txt"
+TEST = (LOADING, ",".join(MEASURES))
+"""The entry's last two arguments for a run: its kind of test (decision 0032)."""
 
 FAST = {"strain_rate": -1.0, "stop_strain": -2e-3}
 """Made-up protocol settings for a test that stops at a small strain."""
@@ -129,7 +137,7 @@ def test_the_entry_carries_out_a_run_and_says_how_far_it_went(
 ) -> None:
     """Its outcome's steps are its series' last; its series, this process's (R2)."""
     directory = run_directory(tmp_path / "runs", packing, protocol=FAST)
-    status = start(directory, "run", directory, packing, work=tmp_path / "work")
+    status = start(directory, "run", directory, packing, *TEST, work=tmp_path / "work")
     assert status == 0, (directory / LOG).read_text(encoding="utf-8")
     found = outcome(directory)
     assert (found.yade_version, found.failure) == (config.version, None)
@@ -137,7 +145,7 @@ def test_the_entry_carries_out_a_run_and_says_how_far_it_went(
     files = {path.name for path in directory.iterdir()}
     assert files == {INPUTS_FILE, SERIES_FILE, OUTCOME_FILE, LOG}
     here = run_directory(tmp_path / "here", packing, protocol=FAST)
-    run(here, packing)
+    run(here, packing, LOADING, MEASURES)
     series = (directory / SERIES_FILE).read_bytes()
     assert series == (here / SERIES_FILE).read_bytes()
     assert not any((tmp_path / "work").iterdir())
@@ -149,7 +157,7 @@ def test_a_run_that_reaches_its_step_limit_exits_with_its_failure(
 ) -> None:
     """The outcome holds the reason and the step, and the status is 1."""
     directory = run_directory(tmp_path / "runs", packing, protocol=ENDLESS)
-    status = start(directory, "run", directory, packing, work=tmp_path / "work")
+    status = start(directory, "run", directory, packing, *TEST, work=tmp_path / "work")
     assert status == 1, (directory / LOG).read_text(encoding="utf-8")
     found = outcome(directory)
     assert found.failure is not None
@@ -164,7 +172,7 @@ def test_a_blow_up_aborts_yade_and_leaves_its_reason_in_the_log(
 ) -> None:
     """No outcome: YADE aborts before the entry can write one (decision 0012)."""
     directory = run_directory(tmp_path / "runs", packing, protocol=BLOW_UP)
-    status = start(directory, "run", directory, packing, work=tmp_path / "work")
+    status = start(directory, "run", directory, packing, *TEST, work=tmp_path / "work")
     log = (directory / LOG).read_text(encoding="utf-8", errors="replace")
     assert status == -signal.SIGABRT, log
     assert not (directory / OUTCOME_FILE).exists()
@@ -179,7 +187,7 @@ def test_a_run_whose_packing_cant_be_trusted_exits_with_its_failure(
     copy = shutil.copytree(packing, tmp_path / packing.name)
     (copy / PACKING_FILE).write_bytes(b"")
     directory = run_directory(tmp_path / "runs", copy, protocol=FAST)
-    status = start(directory, "run", directory, copy, work=tmp_path / "work")
+    status = start(directory, "run", directory, copy, *TEST, work=tmp_path / "work")
     assert status == 1, (directory / LOG).read_text(encoding="utf-8")
     found = outcome(directory)
     assert found.failure is not None

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from forge_yade.config.plugins import read_kind
 from forge_yade.provenance.fingerprint import (
     analysis_files,
     analysis_fingerprint,
@@ -23,18 +24,19 @@ from forge_yade.provenance.fingerprint import (
     run_files,
     run_fingerprint,
 )
+from tests.unit.kinds import COMPRESSION, copy_compression
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 # The made-up package: its files and their contents. The simulation code
-# imports `schemas.catalog`, which imports `schemas.base`. Only the protocol
-# imports `schemas.protocols`, through a relative import, and only a contact
-# model no run here uses imports `schemas.results`.
+# imports `schemas.catalog`, which imports `schemas.base`. Only the contact
+# model imports `schemas.contacts`, through a relative import, and only one that
+# no run here uses imports `schemas.results`.
 FILES = {
     "__init__.py": "",
     "analysis/__init__.py": "",
-    "analysis/metrics.py": "from forge_yade.schemas.results import METRICS\n",
+    "analysis/results.py": "from forge_yade.schemas.results import RUN_COLUMNS\n",
     "cli.py": "# commands, not simulation code\n",
     "exhibits/__init__.py": "",
     "exhibits/builders.py": "# builders\n",
@@ -44,17 +46,14 @@ FILES = {
     "schemas/__init__.py": "",
     "schemas/base.py": "# a schema\n",
     "schemas/catalog.py": "from forge_yade.schemas.base import Model\n",
-    "schemas/protocols.py": "# a protocol's schema\n",
+    "schemas/contacts.py": "# a contact model's schema\n",
     "schemas/results.py": "from forge_yade.schemas.base import Model\n",
     "sim/__init__.py": "",
     "sim/packing.py": "# packings\n",
     "sim/run.py": "from forge_yade.schemas.catalog import Material\n",
     "sim/contact_models/__init__.py": "",
-    "sim/contact_models/cpm.py": "# CPM\n",
+    "sim/contact_models/cpm.py": "from ...schemas import contacts\n",
     "sim/contact_models/other.py": "from forge_yade.schemas import results\n",
-    "sim/protocols/__init__.py": "",
-    "sim/protocols/uniaxial_compression.py": "from ...schemas import protocols\n",
-    "sim/protocols/shear.py": "# another protocol\n",
 }
 
 
@@ -76,7 +75,7 @@ def write(path: Path, text: str) -> None:
 def both(package: Path) -> tuple[str, str]:
     """Return a CPM compression run's fingerprint, then a packing's."""
     return (
-        run_fingerprint("cpm", "uniaxial-compression", package),
+        run_fingerprint("cpm", COMPRESSION, package),
         packing_fingerprint(package),
     )
 
@@ -91,7 +90,6 @@ def test_a_fingerprint_hashes_each_files_path_and_checksum(package: Path) -> Non
         "sim/__init__.py",
         "sim/contact_models/__init__.py",
         "sim/packing.py",
-        "sim/protocols/__init__.py",
         "sim/run.py",
     ]
     assert packing_files(package) == counted
@@ -107,7 +105,6 @@ def test_a_fingerprint_hashes_each_files_path_and_checksum(package: Path) -> Non
         "sim/run.py",
         "sim/packing.py",
         "sim/__init__.py",
-        "sim/protocols/__init__.py",
         "sim/new.py",
         "schemas/__init__.py",
         "schemas/catalog.py",
@@ -130,14 +127,11 @@ def test_every_other_file_of_the_simulation_code_counts_for_both(
     "name",
     [
         "sim/contact_models/cpm.py",
-        "sim/protocols/uniaxial_compression.py",
-        "schemas/protocols.py",
+        "schemas/contacts.py",
     ],
 )
-def test_a_runs_contact_model_and_protocol_count_for_the_run_only(
-    package: Path, name: str
-) -> None:
-    """With the schemas only they import: packing generation uses none."""
+def test_a_runs_contact_model_counts_for_the_run_only(package: Path, name: str) -> None:
+    """With the schemas only it imports: packing generation uses none."""
     run, packing = both(package)
     write(package / name, "# changed\n")
     changed_run, changed_packing = both(package)
@@ -150,8 +144,7 @@ def test_a_runs_contact_model_and_protocol_count_for_the_run_only(
     "name",
     [
         "sim/contact_models/other.py",
-        "sim/protocols/shear.py",
-        "sim/protocols/new.py",
+        "sim/contact_models/new.py",
         "schemas/results.py",
         "schemas/new.py",
         "cli.py",
@@ -230,38 +223,120 @@ def test_moving_a_file_changes_the_fingerprints(package: Path) -> None:
 
 
 @pytest.mark.req("EXP-6")
-@pytest.mark.parametrize(
-    ("contact_model", "loading", "message"),
-    [
-        ("dem", "uniaxial-compression", "sim/contact_models/ has no module for 'dem'"),
-        ("cpm", "torsion", "sim/protocols/ has no module for 'torsion': torsion.py"),
-    ],
-)
-def test_a_contact_model_or_protocol_without_its_module_is_an_error(
-    package: Path, contact_model: str, loading: str, message: str
-) -> None:
+def test_a_contact_model_without_its_module_is_an_error(package: Path) -> None:
     """Its code can't be fingerprinted, or run."""
+    message = "sim/contact_models/ has no module for 'dem': dem.py"
     with pytest.raises(LookupError, match=message):
-        run_fingerprint(contact_model, loading, package)
+        run_fingerprint("dem", COMPRESSION, package)
+
+
+# What counts of a test plugin: APP-37 and decision 0031.
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    """Return a copy of forge's compression, for a test to change."""
+    return copy_compression(tmp_path / "project")
+
+
+def edit(path: Path, old: str, new: str) -> None:
+    """Replace text that a file has once."""
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) == 1, old
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
+
+Change = tuple[str, str, str]
+"""A file of the plugin, and the text in it to replace."""
+
+NOTE: Change = ("loading.py", "SPAN = 3.0", "SPAN = 4.0")
+SCRIPT: Change = ("results.py", "MODULUS_LOW = 0.15", "MODULUS_LOW = 0.2")
+MEASURE: Change = ("test.toml", "[measures.axial_strain]", "[measures.strain]")
+RESULT: Change = ("test.toml", "[results.peak_stress]", "[results.peak]")
+LIMIT: Change = ("test.toml", "default = 100", "default = 50")
+WORDS: Change = ("test.toml", 'label = "Axial strain"', 'label = "Strain"')
+
+
+@pytest.mark.req("APP-37", "EXP-6", "EXP-7", "DATA-7", "PAPER-8")
+@pytest.mark.parametrize(
+    ("change", "stale"),
+    [
+        (NOTE, {"run"}),
+        (SCRIPT, {"results", "exhibits"}),
+        (MEASURE, {"run", "exhibits"}),
+        (RESULT, {"results", "exhibits"}),
+        (LIMIT, {"exhibits"}),
+        (WORDS, {"exhibits"}),
+    ],
+    ids=["loading.py", "results.py", "a measure", "a result", "a default", "a label"],
+)
+def test_a_change_to_a_plugin_reaches_what_it_can_change(
+    folder: Path, tmp_path: Path, change: Change, stale: set[str]
+) -> None:
+    """The simulations only through `loading.py`, and through the measures' names."""
+    paper = tmp_path / "exhibits.py"
+    write(paper, "# a paper's exhibits\n")
+
+    def fingerprints() -> dict[str, str]:
+        kind = read_kind(folder, "a-test")
+        return {
+            "run": run_fingerprint("cpm", kind),
+            "results": analysis_fingerprint(kind),
+            "exhibits": exhibits_fingerprint(paper, "elsevier", [kind]),
+        }
+
+    before = fingerprints()
+    name, old, new = change
+    if change == MEASURE:
+        edit(folder / name, 'measure = "axial_strain"', 'measure = "strain"')
+    edit(folder / name, old, new)
+    after = fingerprints()
+    assert {part for part, found in after.items() if found != before[part]} == stale
+
+
+@pytest.mark.req("APP-37", "EXP-6")
+def test_the_measures_order_counts_for_a_run(folder: Path) -> None:
+    """It's the order of the columns in `series.csv`."""
+    before = read_kind(folder, "a-test")
+    text = (folder / "test.toml").read_text(encoding="utf-8")
+    start, middle, end = (
+        text.index(f"[{table}]")
+        for table in ("measures.axial_strain", "measures.axial_stress", "curve.x")
+    )
+    swapped = text[middle:end] + text[start:middle]
+    (folder / "test.toml").write_text(text[:start] + swapped + text[end:])
+    after = read_kind(folder, "a-test")
+    assert list(after.about.measures) == ["axial_stress", "axial_strain"]
+    assert run_fingerprint("cpm", after) != run_fingerprint("cpm", before)
+
+
+@pytest.mark.req("APP-37", "EXP-6")
+def test_a_plugin_counts_the_same_wherever_its_folder_is(folder: Path) -> None:
+    """So a run's ID doesn't depend on where a user keeps their tests."""
+    copy = read_kind(folder, "a-test")
+    assert run_fingerprint("cpm", copy) == run_fingerprint("cpm", COMPRESSION)
+    assert analysis_fingerprint(copy) == analysis_fingerprint(COMPRESSION)
 
 
 @pytest.mark.req("EXP-6", "EXP-8")
 def test_the_real_package_has_both_fingerprints() -> None:
     """CPM and uniaxial compression, the only ones so far."""
-    run = run_fingerprint("cpm", "uniaxial-compression")
+    run = run_fingerprint("cpm", COMPRESSION)
     packing = packing_fingerprint()
     assert run != packing
-    assert run == run_fingerprint("cpm", "uniaxial-compression")
+    assert run == run_fingerprint("cpm", COMPRESSION)
 
 
 @pytest.mark.req("EXP-6")
 def test_the_real_simulation_code_counts_its_schemas_and_no_others() -> None:
-    """Its run directories' schemas count; results and data stores don't."""
-    schemas = {
-        name for name in run_files("cpm", "uniaxial-compression") if "schemas/" in name
-    }
+    """Its run directories' schemas count; results, data stores and plugins don't.
+
+    So a change to what `test.toml` may hold makes no run stale (EXP-7).
+    """
+    schemas = {name for name in run_files("cpm") if "schemas/" in name}
     assert {"schemas/catalog.py", "schemas/run_directory.py"} <= schemas
-    assert not {"schemas/results.py", "schemas/data_store.py"} & schemas
+    others = {"schemas/results.py", "schemas/data_store.py", "schemas/plugins.py"}
+    assert not others & schemas
 
 
 # The analysis code's fingerprint: DATA-7 and decision 0013.
@@ -272,11 +347,11 @@ def test_the_analysis_fingerprint_covers_analysis_and_the_results_schema(
     package: Path,
 ) -> None:
     """But not files Python or file browsers write."""
-    write(package / "analysis/__pycache__/metrics.cpython-314.pyc", "bytecode")
+    write(package / "analysis/__pycache__/results.cpython-314.pyc", "bytecode")
     write(package / "analysis/.DS_Store", "a file browser's")
     assert analysis_files(package) == [
         "analysis/__init__.py",
-        "analysis/metrics.py",
+        "analysis/results.py",
         "schemas/results.py",
     ]
 
@@ -285,7 +360,7 @@ def test_the_analysis_fingerprint_covers_analysis_and_the_results_schema(
 @pytest.mark.parametrize(
     ("name", "counts"),
     [
-        ("analysis/metrics.py", True),
+        ("analysis/results.py", True),
         ("schemas/results.py", True),
         ("schemas/base.py", False),
         ("sim/run.py", False),
@@ -296,18 +371,16 @@ def test_only_analysis_and_the_results_schema_change_it(
     package: Path, name: str, *, counts: bool
 ) -> None:
     """So results get a new ID when how they're computed or written changes."""
-    before = analysis_fingerprint(package)
+    before = analysis_fingerprint(COMPRESSION, package)
     write(package / name, (package / name).read_text() + "# changed\n")
-    assert (analysis_fingerprint(package) != before) == counts
+    assert (analysis_fingerprint(COMPRESSION, package) != before) == counts
 
 
 @pytest.mark.req("DATA-7")
 def test_the_real_analysis_fingerprint_counts_analysis_and_results() -> None:
     """And nothing of the simulation code or the store."""
     files = analysis_files()
-    assert {"analysis/metrics.py", "analysis/results.py", "schemas/results.py"} <= set(
-        files
-    )
+    assert {"analysis/results.py", "schemas/results.py"} <= set(files)
     assert all(
         name.startswith("analysis/") or name == "schemas/results.py" for name in files
     )
@@ -323,7 +396,7 @@ def test_the_exhibits_fingerprint_covers_the_builders_and_the_papers_style(
     """With the analysis code, and without other journals' styles."""
     assert exhibits_files("one", package) == [
         "analysis/__init__.py",
-        "analysis/metrics.py",
+        "analysis/results.py",
         "exhibits/__init__.py",
         "exhibits/builders.py",
         "exhibits/styles/one.mplstyle",
@@ -338,7 +411,7 @@ def test_the_exhibits_fingerprint_covers_the_builders_and_the_papers_style(
         ("exhibits/builders.py", True),
         ("exhibits/styles/one.mplstyle", True),
         ("exhibits/styles/other.mplstyle", False),
-        ("analysis/metrics.py", True),
+        ("analysis/results.py", True),
         ("schemas/results.py", True),
         ("sim/run.py", False),
         ("cli.py", False),
@@ -350,9 +423,9 @@ def test_only_the_code_that_builds_exhibits_changes_it(
     """So `forge paper check` finds the exhibits that older code built."""
     script = tmp_path / "exhibits.py"
     write(script, "# a paper's exhibits\n")
-    before = exhibits_fingerprint(script, "one", package)
+    before = exhibits_fingerprint(script, "one", [], package)
     write(package / name, (package / name).read_text() + "# changed\n")
-    assert (exhibits_fingerprint(script, "one", package) != before) == counts
+    assert (exhibits_fingerprint(script, "one", [], package) != before) == counts
 
 
 @pytest.mark.req("REPRO-8", "PAPER-8")
@@ -364,9 +437,9 @@ def test_the_papers_script_counts_by_its_contents(
     write(first, "# a paper's exhibits\n")
     write(copy, "# a paper's exhibits\n")
     write(changed, "# a paper's other exhibits\n")
-    before = exhibits_fingerprint(first, "one", package)
-    assert exhibits_fingerprint(copy, "one", package) == before
-    assert exhibits_fingerprint(changed, "one", package) != before
+    before = exhibits_fingerprint(first, "one", [], package)
+    assert exhibits_fingerprint(copy, "one", [], package) == before
+    assert exhibits_fingerprint(changed, "one", [], package) != before
 
 
 @pytest.mark.req("PAPER-3", "PAPER-8")
@@ -377,4 +450,4 @@ def test_a_journal_without_a_style_has_no_fingerprint(
     script = tmp_path / "exhibits.py"
     write(script, "")
     with pytest.raises(LookupError, match="no style for the journal 'none'"):
-        exhibits_fingerprint(script, "none", package)
+        exhibits_fingerprint(script, "none", [], package)

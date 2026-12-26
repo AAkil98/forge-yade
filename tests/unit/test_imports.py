@@ -131,7 +131,7 @@ def test_a_broken_rule_is_found(tmp_path: Path) -> None:
         "store/__init__.py": "import forge_yade.orchestration",
         "schemas/__init__.py": "import forge_yade.store",
         "config/__init__.py": "import yade",
-        "sim/protocols/__init__.py": "from forge_yade.sim.contact_models import cpm",
+        "sim/loading.py": "from forge_yade.sim.contact_models import cpm",
     }
     for path, line in breaks.items():
         with (copy / path).open("a", encoding="utf-8") as module:

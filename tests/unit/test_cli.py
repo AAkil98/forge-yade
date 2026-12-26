@@ -357,10 +357,10 @@ def test_forge_check_fails_and_lists_every_problem(
     assert cli.main(["check", "rate-check"]) == 1
     shown = "forge: studies/rate-check/study.toml"
     assert capsys.readouterr().err.splitlines() == [
-        f"{shown}: variation 1 protocol.strain_rate = 1: Input should be less than 0",
+        f"{shown}: variation 1 protocol.strain_rate = 1: 1 isn't below 0",
         (
             f"{shown}: variation 2 protocol.max_steps = 20000000.0:"
-            " Input should be a valid integer"
+            " 20000000.0 isn't a whole number, written without a point"
         ),
     ]
 

@@ -36,6 +36,7 @@ from forge_yade.schemas.results import (
 from forge_yade.store.directories import DirectoryError
 from forge_yade.store.layout import init_store
 from forge_yade.store.readers import RunReader
+from tests.unit.kinds import COMPRESSION, copy_compression
 from tests.unit.repos import git, make_repo
 from tests.unit.stores import complete_run, series
 
@@ -44,7 +45,7 @@ if TYPE_CHECKING:
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 ENVIRONMENT = "sha256:" + "2" * 64
-LOADING = "uniaxial-compression"
+RESULTS = COMPRESSION.about.result_columns()
 FIRST = "protocol.strain_rate=-0.05"
 SECOND = "protocol.max_steps=20000000, protocol.strain_rate=-0.005"
 
@@ -64,9 +65,9 @@ def repo(tmp_path: Path) -> Path:
     return make_repo(tmp_path / "repo")
 
 
-def planned(store: Path) -> Plan:
+def planned(store: Path, root: Path = EXAMPLES) -> Plan:
     """Return the example rate check's plan."""
-    return make_plan(load_study(EXAMPLES, "rate-check"), store, ENVIRONMENT)
+    return make_plan(load_study(root, "rate-check"), store, ENVIRONMENT)
 
 
 def peak(index: int) -> float:
@@ -92,10 +93,15 @@ def build(
     repo: Path,
     package: Path = PACKAGE,
     environment: str = ENVIRONMENT,
+    root: Path = EXAMPLES,
 ) -> Built:
     """Build the rate check's results from the store's complete runs."""
     return build_results(
-        store, planned_study(planned(store)), environment, repo, package
+        store,
+        planned_study(load_study(root, "rate-check"), planned(store, root)),
+        environment,
+        repo,
+        package,
     )
 
 
@@ -131,7 +137,7 @@ def test_results_are_written_as_their_schema_says(store: Path, repo: Path) -> No
     assert record.results_id == built.results_id
     assert [v.name for v in record.identity.variations] == [FIRST, SECOND]
     assert record.identity.run_ids() == set(ids)
-    assert record.identity.analysis == analysis_fingerprint()
+    assert record.identity.analysis == analysis_fingerprint(COMPRESSION)
     assert record.identity.environment == ENVIRONMENT
     assert record.code.commit == git(repo, "rev-parse", "HEAD").strip()
     for name in OUTPUTS:
@@ -148,7 +154,7 @@ def test_metrics_have_a_row_per_complete_run(store: Path, repo: Path) -> None:
     ids = complete(store, [4, 0, 1, 2])
     folder = build(store, repo).folder
     header = (folder / METRICS_FILE).read_text(encoding="utf-8").splitlines()[0]
-    assert header.split(",") == [c.name for c in metrics_columns(LOADING)]
+    assert header.split(",") == [c.name for c in metrics_columns(RESULTS)]
     rows = table(folder / METRICS_FILE)
     order = [0, 1, 2, 4]
     assert [row["run_id"] for row in rows] == [
@@ -175,7 +181,7 @@ def test_statistics_are_each_variations_mean_and_deviation(
     complete(store, [0, 1, 2, 3])
     folder = build(store, repo).folder
     header = (folder / STATISTICS_FILE).read_text(encoding="utf-8").splitlines()[0]
-    assert header.split(",") == [c.name for c in statistics_columns(LOADING)]
+    assert header.split(",") == [c.name for c in statistics_columns(RESULTS)]
     metrics = table(folder / METRICS_FILE)
     first, second = table(folder / STATISTICS_FILE)
     assert (first["variation"], first["runs"]) == (FIRST, "3")
@@ -227,17 +233,39 @@ def test_new_complete_runs_give_new_results_beside_the_old(
 def test_the_analysis_code_and_the_environment_change_the_id(
     store: Path, repo: Path, tmp_path: Path
 ) -> None:
-    """A change to how metrics are computed gives new results (decision 0013)."""
+    """A change to how results are written gives new ones (decision 0013)."""
     complete(store, range(6))
     copied = tmp_path / "forge_yade"
     shutil.copytree(PACKAGE / "analysis", copied / "analysis")
     shutil.copytree(PACKAGE / "schemas", copied / "schemas")
     first = build(store, repo, copied).results_id
-    metrics = copied / "analysis" / "metrics.py"
-    metrics.write_text(metrics.read_text() + "# changed\n")
+    code = copied / "analysis" / "results.py"
+    code.write_text(code.read_text() + "# changed\n")
     second = build(store, repo, copied).results_id
     third = build(store, repo, copied, "sha256:" + "3" * 64).results_id
     assert len({first, second, third}) == 3  # noqa: PLR2004 - three builds
+
+
+@pytest.mark.req("DATA-7", "APP-37")
+def test_a_changed_results_script_gives_new_results_from_the_same_runs(
+    store: Path, repo: Path, tmp_path: Path
+) -> None:
+    """The results are computed again, and no simulation is."""
+    complete(store, range(6))
+    root = Path(shutil.copytree(EXAMPLES, tmp_path / "examples"))
+    script = copy_compression(root) / "results.py"
+    first = build(store, repo, root=root)
+    script.write_text(
+        script.read_text().replace('"peak_stress": peak', '"peak_stress": 2 * peak')
+    )
+    second = build(store, repo, root=root)
+    assert first.results_id != second.results_id
+    assert (first.runs, second.runs) == (6, 6)
+    before, after = (
+        [float(row["peak_stress"]) for row in table(found.folder / METRICS_FILE)]
+        for found in (first, second)
+    )
+    assert after == [2 * value for value in before]
 
 
 @pytest.mark.req("DATA-7")

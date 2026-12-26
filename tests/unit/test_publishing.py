@@ -18,6 +18,7 @@ import pytest
 
 from forge_yade import cli
 from forge_yade.config.paper import load_paper
+from forge_yade.config.plugins import TESTS
 from forge_yade.config.study import load_study
 from forge_yade.exhibits.build import Paper
 from forge_yade.orchestration.plan import make_plan
@@ -25,6 +26,7 @@ from forge_yade.provenance.fingerprint import PACKAGE
 from forge_yade.publishing.check import built_exhibits, check_exhibits
 from forge_yade.publishing.numbers import typed_numbers
 from forge_yade.store.layout import init_store
+from tests.unit.kinds import KIND, copy_compression
 from tests.unit.repos import commit_all, git
 from tests.unit.stores import complete_run, series
 
@@ -46,6 +48,7 @@ A cube of 100~mm reaches \peakStress{}.
 \includegraphics[width=80mm]{exhibits/stress-strain.pdf}
 \end{document}
 """
+PLUGIN = f"{TESTS}/{KIND}"
 STALE_RUNS = "its runs aren't the ones its study has now"
 STALE_RESULTS = "rate-check's results aren't the ones it was built from"
 
@@ -91,6 +94,7 @@ def made(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Made:
     repo = tmp_path / "repo"
     for name in ("catalog", "studies", "papers"):
         shutil.copytree(EXAMPLES / name, repo / name)
+    copy_compression(repo)
     shutil.copytree(
         PACKAGE,
         repo / "src" / "forge_yade",
@@ -192,8 +196,9 @@ def test_a_record_that_cant_be_read_fails(
         ("studies/rate-check/study.toml", "replicates = 3", "replicates = 4"),
         ("studies/rate-check/study.toml", "replicates = 3", "replicates = 2"),
         ("src/forge_yade/sim/run.py", "from __future__", "# changed\nfrom __future__"),
+        (f"{PLUGIN}/loading.py", "from __future__", "# changed\nfrom __future__"),
     ],
-    ids=["one more replicate", "one fewer", "simulation code"],
+    ids=["one more replicate", "one fewer", "simulation code", "the test's loading"],
 )
 def test_other_runs_make_every_exhibit_stale(
     made: Made, file: str, old: str, new: str
@@ -232,7 +237,9 @@ def test_a_study_no_longer_cited_makes_its_exhibits_stale(made: Made) -> None:
         ("papers/demo/exhibits.py", []),
         ("src/forge_yade/exhibits/builders.py", []),
         ("src/forge_yade/exhibits/styles/elsevier.mplstyle", []),
-        ("src/forge_yade/analysis/metrics.py", [STALE_RESULTS]),
+        ("src/forge_yade/analysis/results.py", [STALE_RESULTS]),
+        (f"{PLUGIN}/results.py", [STALE_RESULTS]),
+        (f"{PLUGIN}/test.toml", []),
     ],
 )
 def test_changed_exhibit_code_makes_exhibits_stale(

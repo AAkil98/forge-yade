@@ -41,7 +41,6 @@ from forge_yade.orchestration.launch import (
     run_study,
 )
 from forge_yade.orchestration.plan import Plan, make_plan
-from forge_yade.provenance.fingerprint import PACKAGE
 from forge_yade.schemas.run_directory import (
     FAILURE_FILE,
     INPUTS_FILE,
@@ -62,6 +61,7 @@ from forge_yade.schemas.run_directory import (
 from forge_yade.store.directories import PACKINGS, RUNS, checksum
 from forge_yade.store.layout import init_store
 from tests.unit import stand_in_yade
+from tests.unit.kinds import COMPRESSION, copy_compression
 from tests.unit.repos import git, make_repo
 
 if TYPE_CHECKING:
@@ -190,7 +190,7 @@ def test_a_complete_run_has_its_provenance(
 ) -> None:
     """The steps YADE ran, and the packing it read by ID and checksum."""
     inputs = run_inputs()
-    assert launcher.run(inputs).state == "complete"
+    assert launcher.run(inputs, COMPRESSION).state == "complete"
     directory = run_directory(store)
     record = read(directory / PROVENANCE_FILE, RunProvenance)
     assert record.timing.steps == stand_in_yade.STEPS
@@ -201,7 +201,9 @@ def test_a_complete_run_has_its_provenance(
     arguments = started(directory)["arguments"]
     assert isinstance(arguments, list)
     assert arguments[0] == f"-j{inputs.identity.numerics.threads}"
-    assert arguments[4:] == ["run", str(directory), str(packing)]
+    assert arguments[4:7] == ["run", str(directory), str(packing)]
+    script = str(COMPRESSION.folder / "loading.py")
+    assert arguments[7:] == [script, "axial_strain,axial_stress"]
 
 
 @pytest.mark.req("REPRO-4")
@@ -253,7 +255,7 @@ def test_each_way_a_run_can_fail_is_recorded(
     """With the reason and step, every file kept, and the claim released."""
     reason, step, words = expected
     ends(monkeypatch, how)
-    launched = launcher.run(run_inputs())
+    launched = launcher.run(run_inputs(), COMPRESSION)
     assert launched.state == "failed"
     assert launched.failure is not None
     directory = run_directory(store)
@@ -275,7 +277,7 @@ def test_a_traceback_names_its_exception_in_the_failure(
 ) -> None:
     """The log's last line says what went wrong; the whole log is kept."""
     ends(monkeypatch, "exception")
-    launcher.run(run_inputs())
+    launcher.run(run_inputs(), COMPRESSION)
     record = read(run_directory(store) / FAILURE_FILE, Failure)
     assert record.message.endswith(
         "the log's last line: RuntimeError: the stand-in's uncaught exception"
@@ -327,14 +329,14 @@ def test_a_failed_run_is_rerun_only_on_request(
 ) -> None:
     """Then its attempt is set aside, and the provenance counts it."""
     ends(monkeypatch, "step-limit")
-    launcher.run(run_inputs())
+    launcher.run(run_inputs(), COMPRESSION)
     directory = run_directory(store)
     before = sorted(path.name for path in directory.iterdir())
     ends(monkeypatch, "complete")
-    again = launcher.run(run_inputs())
+    again = launcher.run(run_inputs(), COMPRESSION)
     assert (again.state, again.failure is not None) == ("failed", True)
     assert sorted(path.name for path in directory.iterdir()) == before
-    assert launcher.run(run_inputs(), retry=True).state == "complete"
+    assert launcher.run(run_inputs(), COMPRESSION, retry=True).state == "complete"
     assert read(directory / PROVENANCE_FILE, RunProvenance).attempts == 1
     kept = {path.name for path in (directory / ATTEMPTS / "1").iterdir()}
     assert kept == {INPUTS_FILE, SERIES_FILE, LOG_FILE, OUTCOME_FILE, FAILURE_FILE}
@@ -351,7 +353,7 @@ def test_a_run_another_launcher_holds_is_left_alone(
     """Its claim is live, so nothing in the directory changes."""
     directory = run_directory(store)
     assert claim(directory)
-    assert launcher.run(run_inputs()).state == "held"
+    assert launcher.run(run_inputs(), COMPRESSION).state == "held"
     assert [path.name for path in directory.iterdir()] == [CLAIM]
 
 
@@ -372,7 +374,7 @@ def test_an_interrupted_run_is_taken_over_and_started_over(
     (directory / INPUTS_FILE).write_text("the interrupted attempt's\n")
     (directory / SERIES_FILE).write_text("some rows\n")
     abandon(directory)
-    assert launcher.run(run_inputs()).state == "complete"
+    assert launcher.run(run_inputs(), COMPRESSION).state == "complete"
     names = {path.name for path in directory.iterdir()}
     assert not [name for name in names if name.startswith((CLAIM, BROKEN))]
     kept = directory / ATTEMPTS / "1"
@@ -395,7 +397,7 @@ def test_a_run_complete_by_the_time_it_is_claimed_is_never_redone(
     before = {
         path.name: path.read_bytes() for path in directory.iterdir() if path.is_file()
     }
-    assert launcher.run(run_inputs()).state == "done"
+    assert launcher.run(run_inputs(), COMPRESSION).state == "done"
     after = {path.name: path.read_bytes() for path in directory.iterdir()}
     assert after == before
 
@@ -421,7 +423,7 @@ def test_a_run_whose_launcher_crashed_is_never_complete_without_its_outputs(
     if "outcome written" in done:
         shutil.copy(EXAMPLES / "complete-run" / OUTCOME_FILE, directory)
     abandon(directory)
-    assert launcher.run(run_inputs()).state == "complete"
+    assert launcher.run(run_inputs(), COMPRESSION).state == "complete"
     record = read(directory / PROVENANCE_FILE, RunProvenance)
     assert record.outputs == {SERIES_FILE: checksum(directory / SERIES_FILE)}
     assert (directory / SERIES_FILE).read_text() != "half a series\n"
@@ -438,7 +440,9 @@ def test_a_stopped_launcher_records_nothing_and_releases_its_claims(
     """The run is left interrupted, and nothing more is launched."""
     ends(monkeypatch, "hang")
     results = []
-    thread = threading.Thread(target=lambda: results.append(launcher.run(run_inputs())))
+    thread = threading.Thread(
+        target=lambda: results.append(launcher.run(run_inputs(), COMPRESSION))
+    )
     thread.start()
     directory = run_directory(store)
     deadline = time.monotonic() + WAIT
@@ -475,9 +479,9 @@ JOBS = 2
 """YADE processes at once, in the test that counts them."""
 
 
-def plan_of(store: Path, package: Path = PACKAGE) -> Plan:
+def plan_of(store: Path, root: Path = STUDIES) -> Plan:
     """Plan the example rate check: 2 variations of 3 replicates, 3 packings."""
-    return make_plan(load_study(STUDIES, "rate-check"), store, ENVIRONMENT, package)
+    return make_plan(load_study(root, "rate-check"), store, ENVIRONMENT)
 
 
 def states(launched: list[Launched], kind: str) -> list[str]:
@@ -536,28 +540,22 @@ def test_failed_runs_are_retried_only_on_request(
 
 
 @pytest.fixture
-def changed_package(tmp_path: Path) -> Path:
-    """Return a copy of the simulation code, with the run's protocol changed."""
-    copied = tmp_path / "forge_yade"
-    for folder in ("sim", "schemas"):
-        shutil.copytree(
-            PACKAGE / folder,
-            copied / folder,
-            ignore=shutil.ignore_patterns("__pycache__"),
-        )
-    protocol = copied / "sim" / "protocols" / "uniaxial_compression.py"
-    protocol.write_text(protocol.read_text() + "\n# Changed.\n")
+def changed_test(tmp_path: Path) -> Path:
+    """Return a copy of the examples, with the runs' kind of test changed."""
+    copied = Path(shutil.copytree(STUDIES, tmp_path / "examples"))
+    script = copy_compression(copied) / "loading.py"
+    script.write_text(script.read_text() + "\n# Changed.\n")
     return copied
 
 
 @pytest.mark.req("EXP-7")
 def test_stale_runs_run_anew_only_on_request(
-    launcher: Launcher, store: Path, changed_package: Path
+    launcher: Launcher, store: Path, changed_test: Path
 ) -> None:
     """Into new directories, from the same packings; the stale ones stay."""
     first = plan_of(store)
     run_study(first, launcher, Options())
-    plan = plan_of(store, changed_package)
+    plan = plan_of(store, changed_test)
     assert {run.state for run in plan.runs} == {"stale"}
     assert {packing.state for packing in plan.packings} == {"done"}
     assert run_study(plan, launcher, Options()) == []
