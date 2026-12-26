@@ -257,7 +257,9 @@ def test_a_command_starts_exactly_the_container_the_contract_describes(
     host: Host,
 ) -> None:
     """The environment image by digest, as the host user, with nothing else."""
-    host_variables = {"TERM": "xterm", "SECRET": "s3", "HOME": "/home/me"}
+    # The hyphen keeps the secret from turning up by chance in the name of a
+    # temporary folder, which the mounts below hold: tempfile never uses one.
+    host_variables = {"TERM": "xterm", "SECRET": "s3-cret", "HOME": "/home/me"}
     result = host.run("run", "density-sweep", env=host_variables)
     assert result.returncode == 0, result.stderr
     # One call only: the script never pulls by tag or builds an image (ENV-5).
@@ -282,7 +284,7 @@ def test_a_command_starts_exactly_the_container_the_contract_describes(
             *("sh", "-c", INNER, "forge", "run", "density-sweep"),
         ]
     ]
-    assert not any("s3" in arg or "/home/me" in arg for arg in result.calls[0])
+    assert not any("s3-cret" in arg or "/home/me" in arg for arg in result.calls[0])
 
 
 @pytest.mark.req("QUAL-4", "ENV-9")
