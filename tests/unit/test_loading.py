@@ -14,6 +14,7 @@ import pytest
 
 from forge_yade.sim import FailedError
 from forge_yade.sim.loading import Run, load
+from tests.snapshots import Untaken
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -45,7 +46,7 @@ def made(max_steps: int = LIMIT) -> tuple[Any, Run, list[tuple[float, ...]]]:
     """Return a scene, what a test on it reports to, and the rows it records."""
     scene: Any = Scene()
     rows: list[Any] = []
-    return scene, Run(scene, max_steps, MEASURES, rows.append), rows
+    return scene, Run(scene, max_steps, MEASURES, rows.append, Untaken()), rows
 
 
 def loaded(tmp_path: Path, body: str) -> tuple[Any, list[tuple[float, ...]]]:

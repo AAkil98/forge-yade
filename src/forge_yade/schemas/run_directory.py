@@ -50,6 +50,7 @@ PACKING_FILE = "packing.npz"
 """A packing directory's output: its arrays are `PACKING_ARRAYS`."""
 
 SERIES_FILE = "series.csv"
+SNAPSHOTS = "snapshots"
 """A run's measurements over time: its columns are
 `SERIES_COLUMNS`, then what the test measures."""
 
@@ -473,6 +474,52 @@ SERIES_COLUMNS: tuple[Column, ...] = (
 )
 """The first columns of every `series.csv`. The test's measures come after them,
 in the order of its plugin's `test.toml` (decision 0031)."""
+
+STRESS_COMPONENTS = ("xx", "yy", "zz", "xy", "yz", "xz")
+"""The order of a stress's components, which is VTK's for symmetric tensors."""
+
+SPHERE_ARRAYS: tuple[Array, ...] = (
+    Array(
+        name="radius",
+        dtype="float64",
+        shape="(n,)",
+        unit="m",
+        meaning="Each sphere's radius.",
+    ),
+    Array(
+        name="damage",
+        dtype="float64",
+        shape="(n,)",
+        unit="1",
+        meaning="The mean damage of the sphere's bonds: 0 with none.",
+    ),
+    Array(
+        name="stress",
+        dtype="float64",
+        shape="(n, 6)",
+        unit="Pa",
+        meaning="Each sphere's mean stress, from its contact forces: xx, yy, zz,"
+        " xy, yz and xz, positive in tension.",
+    ),
+)
+"""What a snapshot's file holds of each sphere, besides its centre, a point of
+the file in m. The order is that of `packing.npz` (decision 0033)."""
+
+BOND_ARRAYS: tuple[Array, ...] = (
+    Array(
+        name="damage",
+        dtype="float64",
+        shape="(m,)",
+        unit="1",
+        meaning="Each bond's damage, from 0, whole, to 1, broken.",
+    ),
+)
+"""What it holds of each bond, a line of the file between two spheres."""
+
+
+def snapshot_name(step: int) -> str:
+    """Return the name of a step's file in `snapshots/`, which sorts by step."""
+    return f"{step:09d}.vtp"
 
 
 def read[T: Model](path: Path, schema: type[T]) -> T:

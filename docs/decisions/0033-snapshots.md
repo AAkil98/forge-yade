@@ -40,6 +40,8 @@ The project lead agreed to points 1 and 6 on 2026-12-26.
 6. **The dev image gains VTK, for the tests only:** `python3-vtk9`, from the
    environment's own snapshot of Ubuntu. The environment image doesn't change,
    so neither does the environment ID, and no run becomes stale because of it.
+   The package has no type information, so mypy reads it as untyped, as it does
+   YADE (QUAL-6). One test module uses it, `tests/snapshots.py`.
 7. **The `images` workflow builds the dev image on the pinned environment**
    when nothing that defines the environment has changed. Until now it built
    both. An environment built again gets a new digest even from the same files

@@ -33,6 +33,7 @@ from forge_yade.schemas.run_directory import (
     PACKING_FILE,
     PROVENANCE_FILE,
     SERIES_FILE,
+    SNAPSHOTS,
     Failure,
     PackingProvenance,
     RunProvenance,
@@ -172,3 +173,9 @@ def test_the_same_study_in_another_store_gives_the_same_bytes(
     ):
         made = (other / kind / name / output).read_bytes()
         assert made == (store / kind / name / output).read_bytes()
+    records = [
+        read(place / RUNS / run / PROVENANCE_FILE, RunProvenance).outputs
+        for place in (store, other)
+    ]
+    assert records[0] == records[1]
+    assert any(name.startswith(f"{SNAPSHOTS}/") for name in records[0])

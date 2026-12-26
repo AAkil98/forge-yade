@@ -29,6 +29,7 @@ from forge_yade.schemas.run_directory import (
     OUTCOME_FILE,
     PACKING_FILE,
     SERIES_FILE,
+    SNAPSHOTS,
     Outcome,
     read,
 )
@@ -143,7 +144,7 @@ def test_the_entry_carries_out_a_run_and_says_how_far_it_went(
     assert (found.yade_version, found.failure) == (config.version, None)
     assert found.steps == last_step(directory)
     files = {path.name for path in directory.iterdir()}
-    assert files == {INPUTS_FILE, SERIES_FILE, OUTCOME_FILE, LOG}
+    assert files == {INPUTS_FILE, SERIES_FILE, SNAPSHOTS, OUTCOME_FILE, LOG}
     here = run_directory(tmp_path / "here", packing, protocol=FAST)
     run(here, packing, LOADING, MEASURES)
     series = (directory / SERIES_FILE).read_bytes()

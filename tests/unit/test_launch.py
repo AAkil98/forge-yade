@@ -211,7 +211,7 @@ def test_every_file_the_simulation_writes_is_an_output(tmp_path: Path) -> None:
     """In folders too; but not the records, the log, the claims or attempts."""
     for name in (
         "series.csv",
-        "snapshots/100.npz",
+        "snapshots/000000101.vtp",
         INPUTS_FILE,
         LOG_FILE,
         OUTCOME_FILE,
@@ -224,7 +224,7 @@ def test_every_file_the_simulation_writes_is_an_output(tmp_path: Path) -> None:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(name)
-    assert set(outputs(tmp_path)) == {"series.csv", "snapshots/100.npz"}
+    assert set(outputs(tmp_path)) == {"series.csv", "snapshots/000000101.vtp"}
 
 
 # Tests of failures, for EXP-11 and decision 0012.

@@ -20,6 +20,7 @@ from forge_yade.schemas.run_directory import (
     INPUTS_FILE,
     SERIES_COLUMNS,
     SERIES_FILE,
+    SNAPSHOTS,
     PackingInputs,
     RunInputs,
     read,
@@ -28,6 +29,7 @@ from forge_yade.sim import FailedError, specimen
 from forge_yade.sim.files import packing_bytes
 from forge_yade.sim.loading import Run, load
 from forge_yade.sim.recorders import series
+from forge_yade.sim.snapshots import Snapshots
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -64,6 +66,8 @@ def run(directory: Path, packing: Path, loading: Path, measures: Sequence[str]) 
     omega = specimen.build(data, identity.material, identity.numerics)
     settings = identity.protocol.settings
     columns = [*(column.name for column in SERIES_COLUMNS), *measures]
+    snapshots = Snapshots(directory / SNAPSHOTS, lambda: specimen.snapshot(omega))
     with series(directory / SERIES_FILE, columns) as write:
-        reports = Run(omega, settings[MAX_STEPS], measures, write)
+        reports = Run(omega, settings[MAX_STEPS], measures, write, snapshots)
         load(loading, omega, settings, reports)
+    snapshots.finish()
