@@ -89,7 +89,7 @@ class Column(Model):
 
 
 class Array(Model):
-    """An array of a `.npz` file that forge writes (DATA-5)."""
+    """An array of a file that forge writes (DATA-5)."""
 
     name: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$")]
     """The array's name in the file."""

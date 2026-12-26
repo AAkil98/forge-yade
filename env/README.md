@@ -7,7 +7,7 @@ builds and publishes them (QUAL-8).
 | Image | Definition | Holds |
 |---|---|---|
 | environment | `environment/Dockerfile` | Ubuntu 26.04, YADE and every dependency of runs and exhibit builds (ENV-1); no forge code (ENV-2) |
-| dev | `dev/Dockerfile` | the environment image, plus the test and code-check tools (QUAL-4): pytest, Ruff, mypy, import-linter, ShellCheck, gitleaks |
+| dev | `dev/Dockerfile` | the environment image, plus the test and code-check tools (QUAL-4): pytest, Ruff, mypy, import-linter, ShellCheck, gitleaks, and VTK's Python package |
 | TeX | none: upstream `texlive/texlive`, pinned by digest | TeX Live, for manuscripts (PAPER-7) |
 
 ## `images.lock`
@@ -114,6 +114,16 @@ Found while writing the first environment (2026-12-17, Ubuntu 26.04, apt
   upstream release, checked against the SHA-256 that its release published:
   Ubuntu's is from 2023. Upstream publishes no build attestation, so the
   checksums only pin what was downloaded on 2026-12-18.
+- **VTK's Python package** (`python3-vtk9`) is for the tests only: they read
+  snapshots back with it (APP-26, decision 0033). It isn't in the environment
+  image, because forge writes snapshots without VTK, and adding it there would
+  change the environment ID. It comes from Ubuntu, not PyPI, since YADE has
+  already loaded Ubuntu's VTK in the process that the tests run in. It depends
+  on some of Qt's packages.
+- **It's built on the pinned environment** when a change touches only the dev
+  image. The workflow builds the environment again only if `env/environment/`
+  isn't what `main` has. Otherwise the tests would run on an environment with
+  another digest than the one studies use.
 - **Tests that use YADE** run with pytest started *inside* YADE, not as
   plain `pytest`. YADE's Python package lives in an architecture-specific
   folder (`/usr/lib/<triplet>/yade-double/py`) that only the `yade` launcher

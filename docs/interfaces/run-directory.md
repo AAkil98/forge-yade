@@ -35,7 +35,7 @@ runs/<run-id>/
 ├── .claim-broken-<time>/  # an abandoned claim, until the run completes (§3)
 ├── inputs.json        # resolved inputs: identity, execution and description parts (EXP-5, EXP-6)
 ├── series.csv         # outputs (REPRO-4)
-├── snapshots/<step>.npz
+├── snapshots/<step>.vtp  # the specimen as it's loaded (§1.1)
 ├── log.txt
 ├── outcome.json       # how the simulation says it ended: written last, by YADE (§4)
 ├── checkpoint/        # reserved: no run may resume yet (EXP-12, decision 0022)
@@ -55,6 +55,35 @@ canonical JSON (EXP-6, DATA-6). Its **execution** settings and its
 values) are recorded but not hashed. The launcher writes `inputs.json`, so
 it isn't one of the run's outputs. A packing directory's `inputs.json` has
 the same parts.
+
+### 1.1 Snapshots
+
+Each file is the whole specimen at one step (decision 0033). `<step>` has nine
+digits, with zeros in front: `000001201.vtp`. They're in VTK's XML format for
+points and lines (PolyData, zlib, raw appended data), which ParaView opens as it
+is (APP-26). The schemas define what each holds:
+
+| Where | Name | Unit | What it is |
+|---|---|---|---|
+| points | | m | the spheres' centres, in the order of `packing.npz` |
+| point data | `radius` | m | each sphere's radius |
+| point data | `damage` | 1 | the mean damage of the sphere's bonds: 0 with none |
+| point data | `stress` | Pa | each sphere's mean stress: `xx`, `yy`, `zz`, `xy`, `yz`, `xz`, positive in tension |
+| lines | | | the bonds: the two spheres that each joins, the lower number first, in order |
+| cell data | `damage` | 1 | each bond's damage, from 0, whole, to 1, broken |
+| field data | `TimeValue` | s | the simulated time, under the name that VTK looks for |
+| field data | `step` | 1 | the step |
+
+- **Numbers are exact:** 64 bits, as YADE holds them (DATA-5).
+- **Which steps are kept:** the first, before the test starts, and the last,
+  when it ends. In between they're evenly spaced: every 100 steps, or 200, 400
+  and so on, so that a run keeps 51 to 100. A test of fewer than 5,000 steps
+  has fewer.
+- **While a run goes on,** files are added, and from time to time every second
+  one is deleted. A file is complete as soon as it has its name.
+- **A failed run** keeps the snapshots that it had when it stopped, without one
+  of the end.
+- **Runs from before decision 0033** have none, and are complete without them.
 
 ## 2. States, read from the directory alone
 
@@ -149,7 +178,12 @@ next launcher removes. Every other file is written in step 2 or earlier.
   - retries keeping their attempts;
   - readers ignoring directories that aren't complete;
   - each way a simulation can end (decision 0012), with a stand-in for
-    YADE.
+    YADE;
+  - which snapshots a run keeps, and that VTK reads each value back exactly
+    (`tests/unit/test_snapshots.py`).
+- **Simulation tests of snapshots** (`tests/simulation/test_snapshots.py`): VTK
+  reads back YADE's own positions, sizes and bonds; the spheres' stress agrees
+  with the platens'; and two identical runs give identical files.
 - **Simulation test:** a run killed mid-way and resumed, before any contact
   model's runs may resume (QUAL-2, EXP-12).
 - **Integration tier at M3:** the same races and crashes on the cluster's

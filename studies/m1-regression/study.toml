@@ -22,7 +22,7 @@ reason = "What 16 replicates can show, and all that CI has time for (decision 00
 [study.computing]
 core_time = 700.0               # s, on the Mac: 22 s a packing and 17 s a run
 memory_per_run = 500_000_000    # B
-disk = 5_000_000                # B: up to 0.16 MB a run, and the packings
+disk = 250_000_000              # B: up to 15 MB a run with its snapshots (decision 0033), and the packings
 
 [base]
 specimen = "aac-500-cube-50mm"

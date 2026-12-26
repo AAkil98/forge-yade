@@ -3,19 +3,18 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-26, by Claude, as `m2/compression-plugin` goes up for
-  merging
-- **main:** e51e384 (#79), before that merge · **spec:** spec-v1 (ed0c732),
+- **Updated:** 2026-12-26, by Claude, as `m2/snapshots` goes up for merging
+- **main:** 94f8657 (#80), before that merge · **spec:** spec-v1 (ed0c732),
   amended since by decisions 0003 to 0006, 0008, 0010, 0012 to 0015 and 0021 to
   0024. Until it's updated, 0029 overrides its §12, and 0030 what it says about
   CI (QUAL-5, QUAL-8, QUAL-12, §10.5). The host contract is amended by 0007,
   0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011, 0012,
-  0016, 0022, 0026, 0027 and 0032; the data store contract (0010) by 0013
-- **Active branch:** `m2/compression-plugin`, with its pull request open. The
-  next is cut from `main`, for the snapshots
+  0016, 0022, 0026, 0027, 0032 and 0033; the data store contract (0010) by 0013
+- **Active branch:** `m2/snapshots`, with its pull request open. The next is
+  cut from `main`, for the strain inside the specimen
 - **Milestone:** M1 is built, and all five of its criteria pass. Only the spec
-  update keeps it open. M2 has its specification, and its first step is done:
-  compression is a plugin.
+  update keeps it open. M2 has its specification, its first step, and half of
+  its second: compression is a plugin, and runs save snapshots.
 
 ## Start here
 
@@ -36,20 +35,28 @@ history is the session log.
    of the interface's spec lists the edits it needs. Its update then closes M1,
    tagged `spec-v2`, and anything of M1's that remains moves to M2.
 
-**The first of 0029's five steps is done:** compression is a plugin, in
-`catalog/tests/uniaxial-compression/` (decisions 0031 and 0032). M1's ten runs,
-made again with it, came out the same to the byte. **The next step is
-snapshots, and the strain measured inside the specimen.** What to know first:
+**Of 0029's five steps, the first is done, and half of the second:** compression
+is a plugin (0031, 0032), and runs save snapshots (0033). After each, M1's ten
+runs came out the same to the byte. **The next unit is the strain measured
+inside the specimen.** What to know first:
 
-- **every stored run is stale since this unit,** and the demo's exhibits are out
-  of date: `forge paper check demo` says so. Nothing in CI minds. They're made
-  again once, after the snapshots (0029). Until then, don't launch
-  `m1-cube-compression` into the real store just to clear that;
-- **the snapshots belong in `sim/loading.py`,** in `Run.advance`, which is the
-  only place that runs a test's steps. So no plugin has to change;
+- **it's compression's own,** a measure and a result more in its plugin. The
+  calibration trials measured it as the slope of the spheres' displacement
+  against their height, over the specimen's middle half (`inner.py`, in the
+  drafts folder below). It gave 2.81 GPa where the platens give 1.87;
+- **the regression reference needs a new column,** since `forge compare` refuses
+  two sets with other results (0032). Changing a reference takes the lead's
+  explicit approval. The three columns it has should stay the same to the byte;
+- **then the demo's ten runs are made again,** once, in the real store, and its
+  exhibits rebuilt. Until then every stored run is stale and `forge paper check
+  demo` fails. Nothing in CI minds. Don't launch `m1-cube-compression` into the
+  real store before that;
 - to compare runs to the byte without touching the real store, clone the repo
   elsewhere, with a `forge.local.env` of its own that names a new folder. All
   ten packings and runs took 8 min with `--jobs 10` on the Mac;
+- **no one has opened a snapshot in ParaView yet** (APP-26, by M2's end). One
+  run's are in `~/code/drafts/forge-yade-snapshots-2026-12-26/`, for the lead to
+  try. VTK's own reader, which ParaView uses, reads them all;
 - **APP-37's whole-path check isn't written:** that neither script can reach the
   network or the user's other files. It needs the sealed engine as the app
   starts it. The contract's §8 lists what a stranger's plugin still needs.
@@ -90,8 +97,8 @@ before 0029's third step.
     out about a third too low, because they settle onto uneven faces;
   - bending isn't tested. By a rough estimate it would come out about 40% too
     weak. The bending plugin will measure it, so no throwaway trial is needed.
-- **What building it does to stored runs:** snapshots and the strain inside
-  change the simulation code, as the plugin did, so runs made before them become
+- **What building it does to stored runs:** the plugin, the snapshots and the
+  strain inside each change the simulation code, so runs made before them are
   stale.
 
 ## The spec update that closes M1 (on hold)

@@ -22,6 +22,8 @@ if TYPE_CHECKING:
 
     from yade.wrapper import Omega
 
+    from forge_yade.sim.snapshots import Snapshots
+
 
 class Run:
     """What a test reports to while it loads the specimen."""
@@ -32,15 +34,20 @@ class Run:
         max_steps: int,
         measures: Sequence[str],
         write: Callable[[Sequence[float]], None],
+        snapshots: Snapshots,
     ) -> None:
-        """Step `omega` up to `max_steps`, and give each row to `write`."""
+        """Step `omega` up to `max_steps`, and give each row to `write`.
+
+        Each of `snapshots` is taken at the step it's due.
+        """
         self._omega = omega
         self._max_steps = max_steps
         self._measures = tuple(measures)
         self._write = write
+        self._snapshots = snapshots
 
     def advance(self, steps: int) -> None:
-        """Make YADE run this many steps.
+        """Make YADE run this many steps, and take the snapshots due on the way.
 
         Raises `FailedError` before any of them if they would pass the step
         limit (EXP-11).
@@ -55,7 +62,13 @@ class Run:
                 f" {steps} steps more would pass max_steps"
             )
             raise FailedError(reason="step-limit", message=message, step=step)
-        self._omega.run(steps, wait=True)
+        end = step + steps
+        while step < end:
+            stop = min(end, self._snapshots.due)
+            self._omega.run(stop - step, wait=True)
+            step = stop
+            if step == self._snapshots.due:
+                self._snapshots.take()
 
     def record(self, **measures: float) -> None:
         """Record a row: the step, the time, and each measure by its name.

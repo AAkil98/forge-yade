@@ -4,7 +4,7 @@
   `exhibits/` and the app, which use it
 - **Requirements:** APP-8, APP-9, APP-36, APP-37, APP-38, ARCH-1, ARCH-3,
   ARCH-10, ARCH-11, CAL-2, EXP-2, EXP-6, EXP-7, EXP-11, REPRO-4
-- **Made by:** decisions 0031 and 0032
+- **Made by:** decisions 0031, 0032 and 0033
 - **Version:** `test.toml` names it: `format = "test-plugin/1"`. Readers refuse
   versions they don't know (ARCH-11). Version 1 is a draft until the bending
   plugin has used it: until then it may change without a new version
@@ -104,7 +104,9 @@ script can name them as it likes.
 | `run` | what the test reports to, below |
 
 - **`run.advance(steps)`** makes YADE run that many steps. If they would pass
-  `max_steps`, the run fails as `step-limit` before any of them (EXP-11).
+  `max_steps`, the run fails as `step-limit` before any of them (EXP-11). It
+  also saves the snapshots of the specimen (decision 0033), so a plugin does
+  nothing for them, whatever steps it asks for.
 - **`run.record(axial_strain=..., axial_stress=...)`** writes a row of
   `series.csv`: the step, the simulated time, then the measures in `test.toml`'s
   order. Each measure is given once, by its name. A value that isn't finite
@@ -114,8 +116,7 @@ script can name them as it likes.
 What the script has to respect:
 
 - YADE's steps run only through `run.advance`. That's how forge enforces the
-  step limit, and how it will save snapshots of the specimen for every test
-  alike.
+  step limit, and saves snapshots of the specimen for every test alike.
 - It records a row before it loads anything, so the curve starts at the start.
 - Nothing depends on the clock or on unseeded randomness (REPRO-4). In YADE,
   that means `iterPeriod`, never `realPeriod`.

@@ -25,6 +25,7 @@ from yade.wrapper import Box, Omega, Sphere
 from forge_yade.schemas.run_directory import (
     PACKING_FILE,
     SERIES_FILE,
+    SNAPSHOTS,
 )
 from forge_yade.sim import FailedError
 from forge_yade.sim.loading import Run, load
@@ -44,6 +45,7 @@ from tests.simulation.examples import (
     run_directory,
     run_values,
 )
+from tests.snapshots import Untaken
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -101,7 +103,8 @@ def compress(
     omega: Omega, settings: dict[str, Any], write: Callable[[Sequence[float]], None]
 ) -> None:
     """Load a specimen as a run does, giving each row to `write`."""
-    load(LOADING, omega, settings, Run(omega, settings["max_steps"], MEASURES, write))
+    reports = Run(omega, settings["max_steps"], MEASURES, write, Untaken())
+    load(LOADING, omega, settings, reports)
 
 
 def contact_stress(omega: Omega, packing: Path) -> float:
@@ -324,7 +327,9 @@ def test_a_run_writes_only_into_its_run_directory(
     after = files(packing) | files(tmp_path)
     assert before.keys() <= after.keys()
     changed = {path for path, found in after.items() if before.get(path) != found}
-    assert changed == {directory / SERIES_FILE}
+    snapshots = set((directory / SNAPSHOTS).iterdir())
+    assert snapshots
+    assert changed == {directory / SERIES_FILE} | snapshots
 
 
 @pytest.mark.req("REPRO-5", "ARCH-3")
