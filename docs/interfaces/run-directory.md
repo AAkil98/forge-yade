@@ -12,7 +12,9 @@
   earlier one (ARCH-11). Version 1 stopped being a draft on 2026-12-22, when
   M1's pilot wrote the first real runs to a data store. An optional setting
   added since, such as the protocol's `seating_strain`, keeps the version:
-  files without it keep their meaning and their IDs (decision 0016).
+  files without it keep their meaning and their IDs (decision 0016). The
+  settings that `protocol` can hold are its test's to say
+  (`docs/interfaces/test-plugin.md`, decision 0032).
 - **Schemas:** `src/forge_yade/schemas/run_directory.py`, with example files
   in `tests/examples/run-directory/1/`
 

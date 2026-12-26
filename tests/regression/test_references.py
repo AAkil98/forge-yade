@@ -37,7 +37,7 @@ ENVIRONMENT = "sha256:" + "3" * 64
 STUDIES = ["m1-regression"]
 
 
-@pytest.mark.req("QUAL-3", "REPRO-6")
+@pytest.mark.req("QUAL-3", "REPRO-6", "APP-38")
 @pytest.mark.parametrize("name", STUDIES)
 def test_a_reference_study_still_gives_its_reference_values(
     name: str, tmp_path: Path

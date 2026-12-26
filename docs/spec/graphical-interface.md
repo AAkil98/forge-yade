@@ -739,7 +739,7 @@ ARCH-10 asks for each of these before either side is built:
 |---|---|
 | what each command answers in JSON | `schemas/` |
 | the project folder, and the exported file | `docs/interfaces/project-folder.md`, new |
-| a test plugin's three files | `docs/interfaces/test-plugin.md`, and a schema for `test.toml`: written, decision 0031 |
+| a test plugin's three files | `docs/interfaces/test-plugin.md`, and a schema for `test.toml`: written, decisions 0031 and 0032 |
 | the snapshots of a specimen | `docs/interfaces/run-directory.md` |
 | opening and sealing the engine in WSL | `docs/interfaces/host.md` |
 
@@ -891,7 +891,8 @@ that needs it has been approved (decision 0029).
 |---|---|---|
 | Section 12, RISK-6 | the app and test plugins move to M2, which isn't done until the app's version 1 is. Prediction gets a later milestone. The text still says that nothing is built for G6 before M4, which decision 0029 replaced | §1.1, §1.6, decisions 0028 and 0029 |
 | G5, CONCEPT-2 | independence from the kind of test joins independence from the material | APP-8, APP-9 |
-| ARCH-4, ARCH-5, sections 5.3 and 5.5, EXP-6 | tests become plugins, with a contract of their own, and forge's are in `catalog/tests/`. A plugin's `loading.py` and the names of its measures count in a run's fingerprint | APP-9, APP-37, decision 0031 |
+| ARCH-4, ARCH-5, sections 5.3 and 5.5, EXP-6 | tests become plugins, with a contract of their own, and forge's are in `catalog/tests/`. `sim/protocols/` is gone. A plugin's `loading.py` and the names of its measures count in a run's fingerprint | APP-9, APP-37, decisions 0031 and 0032 |
+| REPRO-8, PAPER-8 | an exhibit also depends on the `test.toml` and `results.py` of the tests that it shows | decision 0032 |
 | NG2 | names this document. The app also reads results, to show them | §1.5 |
 | Section 1.4 | a new stakeholder: DEM users from outside the project | §1.2 |
 | Section 1.6, question 2 | answered: on their own machines | APP-2 |
