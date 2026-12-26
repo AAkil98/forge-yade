@@ -677,31 +677,33 @@ A kind of test is one folder with three files (APP-9):
 bending/
 ├── test.toml     # what the test is: its settings, and what it measures
 ├── loading.py    # how YADE carries it out
-└── results.py    # how the curve becomes numbers
+└── results.py    # how the curve becomes numbers, and which settings clash
 ```
 
-For example, shortened:
+The contract, `docs/interfaces/test-plugin.md`, says exactly what each holds
+(decision 0031). For example, shortened:
 
 ```toml
+format = "test-plugin/1"
 name = "Three-point bending"
-specimen = "prism"
+specimen = "box"
 
 [settings.span]
-meaning = "Distance between the two supports"
+label = "Span"
+meaning = "Distance between the two supports."
 unit = "m"
 shown_in = "mm"
 default = 0.150
 min = 0.010
 
-[measures.deflection]
-unit = "m"
-shown_in = "mm"
-
 [measures.force]
+label = "Force"
+meaning = "The force of the load on the prism."
 unit = "N"
 
 [results.bending_strength]
-meaning = "Largest tensile stress in the prism, from the peak force"
+label = "Bending strength"
+meaning = "Largest tensile stress in the prism, from the peak force."
 unit = "Pa"
 shown_in = "MPa"
 ```
@@ -709,14 +711,18 @@ shown_in = "MPa"
 Values are in SI units, as in every config file (EXP-2). `shown_in` names the
 unit that the app shows.
 
+`test.toml` gives limits for one setting at a time. Checks between two, such as
+not stopping before the platens are seated, are a function in `results.py` (the
+project lead, 2026-12-26). It runs in the engine, so the app asks forge for it.
+
 - **APP-36:** forge MUST be able to describe a test from its `test.toml` alone,
   without running its code. So a user can look at a test that someone sent them
   before trusting it.
 - **APP-37:** Both scripts MUST run only in the sealed engine, since either may
   come from someone else. `loading.py` runs inside YADE, and `results.py` MUST
-  NOT import it (ARCH-1). A change to `loading.py` makes the test's simulations
-  stale (EXP-7). A change to `results.py` only means computing the results again
-  (DATA-7).
+  NOT import it (ARCH-1). A change to `loading.py`, or to the names or the order
+  of the measures, makes the test's simulations stale (EXP-7). A change to
+  `results.py` only means computing the results again (DATA-7).
 - **APP-38:** Compression becomes the first plugin. In the same environment, it
   MUST give the same `series.csv` as before, to the byte, for M1's stored runs.
 
@@ -733,7 +739,7 @@ ARCH-10 asks for each of these before either side is built:
 |---|---|
 | what each command answers in JSON | `schemas/` |
 | the project folder, and the exported file | `docs/interfaces/project-folder.md`, new |
-| a test plugin's three files | `docs/interfaces/test-plugin.md`, new, and a schema for `test.toml` |
+| a test plugin's three files | `docs/interfaces/test-plugin.md`, and a schema for `test.toml`: written, decision 0031 |
 | the snapshots of a specimen | `docs/interfaces/run-directory.md` |
 | opening and sealing the engine in WSL | `docs/interfaces/host.md` |
 
@@ -745,10 +751,9 @@ ARCH-10 asks for each of these before either side is built:
    - does *Stop* reach forge through WSL?
    - how fast are simulations, and reading files that Windows and Linux share?
    - how long does checking the engine take (APP-33)?
-2. **Where do checks between two settings go?** In compression, for example, the
-   test must not stop before the platens are seated. `test.toml` gives limits
-   for one setting at a time. I suggest a short function in `results.py`, which
-   runs without YADE.
+2. **How is a plugin from a stranger contained?** The engine has no network, but
+   a script that runs in it can write into the project folder and the data
+   store. It has to be settled before users can bring scripts, in 1.1.
 3. **How does a user free up disk space?** `forge clean` is planned for M3
    (DATA-4). With snapshots, a user may need it sooner. A first idea of their
    size: 50,460 spheres with their radius, damage and stress took 3.4 MB in one
@@ -823,7 +828,7 @@ kinds. The app adds three:
 | APP-34 | T | unit: a project exported, then imported into an empty data store, gives the same files; the project folder never holds a simulation |
 | APP-35 | T | unit: files changed after a study started; its copy still holds the old ones, and can be brought back |
 | APP-36 | T | unit: a test whose two scripts fail as soon as they run can still be described |
-| APP-37 | T | code check: import rules; unit: a run's fingerprint changes with `loading.py`, and not with `results.py`; whole path: neither script can reach the network or the user's other files |
+| APP-37 | T | code check: import rules; unit: a run's fingerprint changes with `loading.py` and with the measures' names, and not with `results.py`; whole path: neither script can reach the network or the user's other files |
 | APP-38 | T, D: M2 | regression: the reference compression study still gives its values; M1's ten runs, made again with the plugin, give the same `series.csv` by checksum |
 
 ### 5.3 The success test
@@ -886,7 +891,7 @@ that needs it has been approved (decision 0029).
 |---|---|---|
 | Section 12, RISK-6 | the app and test plugins move to M2, which isn't done until the app's version 1 is. Prediction gets a later milestone. The text still says that nothing is built for G6 before M4, which decision 0029 replaced | §1.1, §1.6, decisions 0028 and 0029 |
 | G5, CONCEPT-2 | independence from the kind of test joins independence from the material | APP-8, APP-9 |
-| ARCH-4, section 5.5, EXP-6 | tests become plugins, with a contract of their own. A plugin's `loading.py` counts in a run's fingerprint | APP-9, APP-37 |
+| ARCH-4, ARCH-5, sections 5.3 and 5.5, EXP-6 | tests become plugins, with a contract of their own, and forge's are in `catalog/tests/`. A plugin's `loading.py` and the names of its measures count in a run's fingerprint | APP-9, APP-37, decision 0031 |
 | NG2 | names this document. The app also reads results, to show them | §1.5 |
 | Section 1.4 | a new stakeholder: DEM users from outside the project | §1.2 |
 | Section 1.6, question 2 | answered: on their own machines | APP-2 |
@@ -911,4 +916,4 @@ that needs it has been approved (decision 0029).
 | CAL-7 | other packing settings are marked. Today planning fails without a reason | APP-20 |
 | Section 8 | a report is written for each study | §2.6 |
 | QUAL-4, QUAL-5, section 10.3 | the app's tests run outside the dev image, in the app's own virtual environment, on the three systems. Whole-path tests and trials join the integration tier | §5.1 |
-| QUAL-11, `tools/check_spec.py` | tests will cite this document's requirements too. The checker reads one spec, and calls any other ID an error | §5.2 |
+| QUAL-11 | tests cite this document's requirements too, and `tools/check_spec.py` checks both | §5.2, decision 0031 |

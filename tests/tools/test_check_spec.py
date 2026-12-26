@@ -52,7 +52,7 @@ def run(tmp_path: Path, spec_text: str, tests: dict[str, str] | None = None) -> 
     test_dir.mkdir()
     for name, text in (tests or {}).items():
         (test_dir / name).write_text(text, encoding="utf-8")
-    return check_spec.check(spec, 80, {"RISK"}, [test_dir], show_report=False)
+    return check_spec.check([spec], 80, {"RISK"}, [test_dir], show_report=False)
 
 
 @pytest.mark.req("QUAL-11")
@@ -100,3 +100,61 @@ def test_untested_requirements_are_listed(
     out = capsys.readouterr().out
     assert status == 0
     assert "1 requirements verified by test are cited by no test: EXP-1" in out
+
+
+OTHER_SPEC = """\
+# Another spec
+
+## 2. Screens
+
+- **APP-1:** It MUST follow EXP-1, as §2 says.
+
+| Requirement | Method | How |
+|---|---|---|
+| APP-1 | T | screen |
+"""
+
+
+def run_both(tmp_path: Path, other: str, *cited: str) -> int:
+    """Check the good spec and another together; return the exit status.
+
+    `cited` is what a test cites. It's put together here, since the checker
+    would read a citation written out in this file as a real one.
+    """
+    paths = [tmp_path / "spec.md", tmp_path / "other.md"]
+    for path, text in zip(paths, [GOOD_SPEC, other], strict=True):
+        path.write_text(text, encoding="utf-8")
+    test = tmp_path / "test_it.py"
+    test.write_text(f"@req{cited}\n", encoding="utf-8")
+    return check_spec.check(paths, 80, {"RISK"}, [test], show_report=False)
+
+
+@pytest.mark.req("QUAL-11")
+def test_specs_checked_together_share_their_requirements(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One may refer to another's, and tests may cite them all."""
+    status = run_both(tmp_path, OTHER_SPEC, "EXP-1", "APP-1")
+    out = capsys.readouterr().out
+    assert status == 0
+    assert "3 requirements, 0 exempt IDs; 0 errors, 0 warnings; 3 with" in out
+
+
+@pytest.mark.req("QUAL-11")
+def test_errors_between_specs_are_found(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Each in the spec that has it; a section is still looked up in its own."""
+    other = OTHER_SPEC.replace("EXP-1, as §2", "EXP-7, as §1")
+    other = other.replace("| Req", "- **EXP-2:** It MUST be new.\n\n| Req")
+    status = run_both(tmp_path, other, "APP-1", "APP-2")
+    out = capsys.readouterr().out
+    assert status == 1
+    for expected in [
+        "other.md:5: EXP-7 is referenced but never defined",
+        "other.md:5: §1 has no matching heading",
+        f"other.md:7: EXP-2 is already defined on line 6 of {tmp_path / 'spec.md'}",
+        "test_it.py:1: cites APP-2, which isn't a requirement",
+        "cited by no test: EXP-1",
+    ]:
+        assert expected in out

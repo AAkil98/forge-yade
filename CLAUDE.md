@@ -81,7 +81,7 @@ need none: call them editorial in the commit message (a test looks for it).
 Check the spec after every edit:
 
     python3 -I tools/check_spec.py docs/spec/project.md \
-        --tests tests .github/workflows
+        docs/spec/graphical-interface.md --tests tests .github/workflows
 
 ## Code
 
