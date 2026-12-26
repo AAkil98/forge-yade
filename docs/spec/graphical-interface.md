@@ -740,7 +740,7 @@ ARCH-10 asks for each of these before either side is built:
 | what each command answers in JSON | `schemas/` |
 | the project folder, and the exported file | `docs/interfaces/project-folder.md`, new |
 | a test plugin's three files | `docs/interfaces/test-plugin.md`, and a schema for `test.toml`: written, decisions 0031 and 0032 |
-| the snapshots of a specimen | `docs/interfaces/run-directory.md` |
+| the snapshots of a specimen | `docs/interfaces/run-directory.md`: written, decision 0033 |
 | opening and sealing the engine in WSL | `docs/interfaces/host.md` |
 
 ### 4.5 Open questions
@@ -909,7 +909,8 @@ that needs it has been approved (decision 0029).
 | ENV-9, REPRO-7 | containers see only the repo and the data store today, and runs record the repo's commit. Both need the project folder and the app's copy of forge, with its version | APP-6, APP-21, APP-23 |
 | Section 4.2 | Windows goes from "best effort, untested" to supported | APP-7 |
 | Section 5.3, `CLAUDE.md` | `app/` joins the repo, and is developed outside the containers, in a virtual environment | §3.3 |
-| Run-directory contract, DATA-5, simulation code | runs record snapshots of the spheres and their bonds, in VTK's formats instead of `.npz`. M1's stored runs become stale | §2.6, APP-26 |
+| Run-directory contract, DATA-5, simulation code | runs record snapshots of the spheres and their bonds, in VTK's formats instead of `.npz`. M1's stored runs become stale | §2.6, APP-26, decision 0033 |
+| QUAL-4 | the dev image has VTK, for the tests only | decision 0033 |
 | Decision 0011, compression's measurements | the strain is also measured inside the specimen, and gives a second stiffness | APP-18 |
 | CAL-1, CAL-4 | one free value for each lab number. A target is met when the 90% interval is within the tolerance, not only the mean. "Can't tell yet" is a third verdict | APP-16, APP-19 |
 | CAL-4, CAL-5 | calibration can go by a contact model's rule or, from version 2, learn from simulations that a project already holds, not only from rounds of its own | APP-10, APP-17 |

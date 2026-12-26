@@ -111,6 +111,18 @@ def test_the_dev_image_starts_from_the_environments_digest() -> None:
     )
 
 
+@pytest.mark.req("QUAL-4", "ENV-5")
+def test_an_unchanged_environment_is_the_pinned_one() -> None:
+    """A rebuild would get another digest than the one studies run on (0033)."""
+    workflow = text_of(".github/workflows/images.yml")
+    pinned = workflow.index("- id: pinned")
+    rebuilt = workflow.index("- id: rebuilt")
+    assert "-- env/environment; then" in workflow[pinned:rebuilt]
+    assert "env/images.lock" in workflow[pinned:rebuilt]
+    build = workflow[rebuilt : workflow.index("- id: environment")]
+    assert "if: steps.pinned.outputs.digest == ''" in build
+
+
 @pytest.mark.req("REPRO-2")
 @pytest.mark.parametrize(
     "line",

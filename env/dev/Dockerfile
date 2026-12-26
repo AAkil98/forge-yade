@@ -9,11 +9,13 @@ FROM ${ENVIRONMENT}
 
 ARG TARGETARCH
 
-# ShellCheck for the forge entry script (QUAL-6), from the environment's
-# snapshot: its apt settings are inherited.
+# ShellCheck for the forge entry script (QUAL-6), and VTK's Python package,
+# with which the tests read snapshots back (APP-26, decision 0033). Both come
+# from the environment's snapshot: its apt settings are inherited. So this VTK
+# is the one that YADE loads.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update \
- && apt-get install -y --no-install-recommends shellcheck \
+ && apt-get install -y --no-install-recommends python3-vtk9 shellcheck \
  && rm -rf /var/lib/apt/lists/*
 
 # gitleaks for the secrets check (QUAL-7). Ubuntu's is from 2023, so this is

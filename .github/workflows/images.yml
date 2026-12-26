@@ -59,9 +59,22 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The environment is built again only if its definition isn't main's
+      # (decision 0033). A rebuild gets another digest even from the same
+      # files, and tests must run on the environment that studies use (QUAL-4).
+      - id: pinned
+        run: |
+          set -eu
+          git fetch --quiet --depth=1 origin main
+          if git diff --quiet FETCH_HEAD HEAD -- env/environment; then
+            awk -v arch="$ARCH" '$1 == "environment" && $2 == arch {
+              sub(/.*@/, "", $3); print "digest=" $3 }' env/images.lock >> "$GITHUB_OUTPUT"
+          fi
+
       # Provenance and SBOM attestations are off, so each push is a single
       # image manifest whose digest is the environment ID (ENV-9).
-      - id: environment
+      - id: rebuilt
+        if: steps.pinned.outputs.digest == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: env/environment
@@ -72,6 +85,16 @@ jobs:
           tags: ${{ env.ENVIRONMENT_REPO }}:${{ env.TAG }}
           cache-from: type=gha,scope=environment-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=environment-${{ matrix.arch }}
+
+      # The environment that everything below uses, by its digest.
+      - id: environment
+        env:
+          DIGEST: ${{ steps.pinned.outputs.digest || steps.rebuilt.outputs.digest }}
+        run: |
+          case "$DIGEST" in
+            sha256:*) echo "digest=$DIGEST" >> "$GITHUB_OUTPUT" ;;
+            *) echo "no digest for the environment: '$DIGEST'" >&2; exit 1 ;;
+          esac
 
       - id: dev
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -110,6 +133,8 @@ jobs:
 
           # req: QUAL-4 (the overlap check itself runs in the build)
           run "$DEV_IMAGE" 'shellcheck --version && gitleaks version && pytest --version && ruff --version && mypy --version && lint-imports --help > /dev/null'
+          # The tests read snapshots back with it (decision 0033).
+          run "$DEV_IMAGE" 'python3 -c "import vtkmodules.vtkIOXML"'
 
       - name: Digests
         env:
