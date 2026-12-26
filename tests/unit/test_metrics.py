@@ -1,30 +1,38 @@
 # SPDX-License-Identifier: MIT
-"""Unit tests of the metrics, src/forge_yade/analysis/metrics.py.
+"""Unit tests of compression's results, catalog/tests/uniaxial-compression/results.py.
 
-They compute metrics from made-up curves whose answers are known, given
+They compute them from made-up curves whose answers are known, given
 with the signs `series.csv` records, negative in compression.
 """
 
 from __future__ import annotations
 
+import runpy
+
 import pytest
 
-from forge_yade.analysis.metrics import (
-    COMPUTE,
-    CURVES,
-    MODULUS_HIGH,
-    MODULUS_LOW,
-    MetricError,
-    uniaxial_compression,
-)
-from forge_yade.schemas.results import METRICS
-from forge_yade.schemas.run_directory import SERIES
+from tests.unit.kinds import COMPRESSION
+
+SCRIPT = runpy.run_path(str(COMPRESSION.folder / "results.py"))
+MODULUS_LOW: float = SCRIPT["MODULUS_LOW"]
+MODULUS_HIGH: float = SCRIPT["MODULUS_HIGH"]
 
 MODULUS = 2.0e9
 """The made-up curves' rising slope, in Pa."""
 
 STEP = 1e-5
 """The strain between two rows of the made-up curves."""
+
+
+def uniaxial_compression(
+    strains: list[float], stresses: list[float]
+) -> dict[str, float]:
+    """Return the results of a curve as `series.csv` has it.
+
+    They depend on nothing else, so no settings or shape are given.
+    """
+    curve = {"axial_strain": strains, "axial_stress": stresses}
+    return COMPRESSION.results(curve, {}, {})
 
 
 def compressed(strains: list[float], stresses: list[float]) -> dict[str, float]:
@@ -143,16 +151,5 @@ def test_a_curve_without_its_metrics_is_refused(
     strains: list[float], stresses: list[float], message: str
 ) -> None:
     """Rather than given a modulus fitted through fewer than three strains."""
-    with pytest.raises(MetricError, match=message):
+    with pytest.raises(ValueError, match=message):
         compressed(strains, stresses)
-
-
-@pytest.mark.req("DATA-5", "CAL-2")
-def test_each_loading_type_has_one_function_for_its_metrics() -> None:
-    """It returns the metrics the results schema names, from series columns."""
-    assert COMPUTE.keys() == METRICS.keys() == CURVES.keys()
-    for loading, compute in COMPUTE.items():
-        series = {column.name for column in SERIES[loading]}
-        assert set(CURVES[loading]) <= series
-        found = compute(*LINE)
-        assert list(found) == [metric.name for metric in METRICS[loading]]

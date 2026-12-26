@@ -4,7 +4,7 @@
   `exhibits/` and the app, which use it
 - **Requirements:** APP-8, APP-9, APP-36, APP-37, APP-38, ARCH-1, ARCH-3,
   ARCH-10, ARCH-11, CAL-2, EXP-2, EXP-6, EXP-7, EXP-11, REPRO-4
-- **Made by:** decision 0031
+- **Made by:** decisions 0031 and 0032
 - **Version:** `test.toml` names it: `format = "test-plugin/1"`. Readers refuse
   versions they don't know (ARCH-11). Version 1 is a draft until the bending
   plugin has used it: until then it may change without a new version
@@ -27,8 +27,9 @@ uniaxial-compression/
 
 - **The folder's name is the test's name in files:** lowercase letters, digits
   and dashes. Studies and runs say `loading = "uniaxial-compression"`.
-- **forge's own plugins** are in `catalog/tests/`. Where a user's go is the
-  project-folder contract's to say.
+- **Where forge looks:** first in `catalog/tests/` of the folder that holds the
+  studies, then in its own `catalog/tests/`. So a project's plugin takes the
+  place of forge's own of the same name (decision 0032).
 - All three files are needed. forge ignores any other file, and the two scripts
   can't import one, or each other (§5).
 
@@ -93,6 +94,9 @@ def load(omega, settings, run):
     """Load the specimen until the test is over, then return."""
 ```
 
+forge gives the arguments of every function in this contract by position, so the
+script can name them as it likes.
+
 | Argument | What it is |
 |---|---|
 | `omega` | YADE's scene. The specimen is built, bonded and at rest |
@@ -156,12 +160,20 @@ def problems(settings):
   | `loading.py` | Python's standard library, NumPy, YADE, and `forge_yade.sim.scene` |
   | `results.py` | Python's standard library and NumPy |
 
+  An import under `if TYPE_CHECKING:` can be of anything, since it never runs.
+  The check finds mistakes. It doesn't contain a script that wants to get around
+  it (§8).
+- **YADE is given the path of `loading.py` and the measures' names,** and
+  nothing else of the plugin (decision 0032).
 - **A run's fingerprint covers `loading.py`, and the measures' names in their
   order** (EXP-6), because both change what's in `series.csv`. Anything else in
   `test.toml` can change without making a run stale. A setting's value is in the
   run's inputs, so a new default changes only the studies that use it.
 - **A change to `results.py`** never makes a run stale. The results are computed
   again (DATA-7).
+- **An exhibit depends on `test.toml` and `results.py`** of the tests that it
+  shows: its labels and units come from one, its numbers from the other
+  (PAPER-8).
 
 ## 6. How settings are written in studies and runs
 
@@ -178,14 +190,16 @@ setting that its test has gained since, as those from before decision 0016 lack
 ## 7. How it's tested
 
 - **Unit tests** (quick tier):
-  - `test.toml` holds what the code says of compression today: its settings,
-    with their units and limits, and its columns and axes
-    (`tests/unit/test_plugins.py`);
-  - a file that isn't right is refused, with a message that says why;
-  - once plugins are loaded: forge's own and one from another folder load
-    through the same code; a plugin whose scripts fail as soon as they run can
-    still be described; an import that isn't allowed is refused; the fingerprint
-    changes with `loading.py`, and not with `results.py`.
+  - `tests/unit/test_plugins.py`: a `test.toml` that isn't right is refused,
+    with a message that says why. Compression's keeps the limits, defaults and
+    columns that M1's runs had;
+  - `tests/unit/test_plugin_folders.py`: forge's own and one from another folder
+    load through the same code; a plugin whose scripts fail as soon as they run
+    can still be described; an import that isn't allowed is refused; no Python
+    file of forge's names a kind of test;
+  - `tests/unit/test_loading.py`: `run.advance` and `run.record`, without YADE;
+  - `tests/unit/test_fingerprint.py`: what a change to each file makes stale;
+  - `tests/unit/test_metrics.py`: compression's results.
 - **Simulation tests:** `run.advance` and `run.record`, the step limit, and each
   of forge's own plugins.
 - **Regression:** M1's ten runs, made again with the plugin, give the same
@@ -200,3 +214,7 @@ setting that its test has gained since, as those from before decision 0016 lack
    script that runs in it can write wherever forge can: in the project folder
    and in the data store. That has to be closed before users can bring scripts,
    in 1.1. A first idea is to give each run its own folder and nothing else.
+3. **How to keep the plugin that a run was made with.** A run records its
+   fingerprint, which shows that a plugin has changed but can't bring the old
+   one back. For forge's own, the commit that the run records can. A user's
+   isn't in forge's git (REPRO-7), so this too is for 1.1.

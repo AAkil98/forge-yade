@@ -1,23 +1,18 @@
 # SPDX-License-Identifier: MIT
-"""Metrics: numbers computed from a test's curve (CAL-2, decision 0013).
+"""Uniaxial compression's results, and which of its settings clash.
 
-Each loading type has one function, which simulated and lab curves both go
-through (CAL-2). It takes the curve's columns with the signs `series.csv`
-records them with, negative in compression (decision 0011), and returns the
-loading type's metrics, named as `schemas.results.METRICS` names them, with
-compressive quantities as positive magnitudes (decision 0013).
-
-Changing how a metric is computed changes the analysis code's fingerprint,
-so results computed before get a new ID rather than being misread.
+Simulated and lab curves both go through `results` (CAL-2). The curve has the
+signs that `series.csv` records, negative in compression (decision 0011), and
+the results are positive magnitudes (decision 0013).
 """
 
 from __future__ import annotations
 
 import statistics
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Mapping, Sequence
 
 MODULUS_LOW = 0.15
 """The lowest stress the modulus is fitted over, as a fraction of the peak.
@@ -41,14 +36,12 @@ on 2026-12-24. The runs stored by then that reach a real peak have 10 or more.
 """
 
 
-class MetricError(Exception):
-    """A curve a metric can't be computed from; the message says why."""
-
-
-def uniaxial_compression(
-    axial_strain: Sequence[float], axial_stress: Sequence[float]
+def results(
+    curve: Mapping[str, Sequence[float]],
+    _settings: Mapping[str, Any],
+    _specimen: Mapping[str, Any],
 ) -> dict[str, float]:
-    """Return a uniaxial compression test's metrics.
+    """Return the test's results, computed from its curve alone.
 
     - `peak_stress`: the largest compressive stress.
     - `strain_at_peak`: the compressive strain where the curve first
@@ -57,14 +50,15 @@ def uniaxial_compression(
       over the rows before the peak whose stress lies between
       `MODULUS_LOW` and `MODULUS_HIGH` times the peak.
     """
+    axial_strain, axial_stress = curve["axial_strain"], curve["axial_stress"]
     if len(axial_strain) != len(axial_stress):
         message = "the curve's strain and stress have different numbers of rows"
-        raise MetricError(message)
+        raise ValueError(message)
     strain = [-value for value in axial_strain]
     stress = [-value for value in axial_stress]
     if not stress or max(stress) <= 0:
         message = "the curve has no compressive stress"
-        raise MetricError(message)
+        raise ValueError(message)
     peak = max(stress)
     at = stress.index(peak)
     low, high = MODULUS_LOW * peak, MODULUS_HIGH * peak
@@ -75,7 +69,7 @@ def uniaxial_compression(
             f" {MODULUS_LOW:g} and {MODULUS_HIGH:.3g} times the peak's: fitting"
             f" the modulus needs {_POINTS} at different strains"
         )
-        raise MetricError(message)
+        raise ValueError(message)
     fit = statistics.linear_regression(
         [strain[row] for row in fitted], [stress[row] for row in fitted]
     )
@@ -86,12 +80,9 @@ def uniaxial_compression(
     }
 
 
-CURVES: dict[str, tuple[str, ...]] = {
-    "uniaxial-compression": ("axial_strain", "axial_stress"),
-}
-"""The columns of `series.csv` each loading type's metrics are computed from."""
-
-COMPUTE: dict[str, Callable[..., dict[str, float]]] = {
-    "uniaxial-compression": uniaxial_compression,
-}
-"""The function that computes each loading type's metrics."""
+def problems(settings: Mapping[str, Any]) -> list[str]:
+    """Return what's wrong between settings: one that could never apply."""
+    if settings["seating_strain"] <= settings["stop_strain"]:
+        # `stop_after_peak` would never apply (decision 0016).
+        return ["the test would reach stop_strain before seating_strain"]
+    return []

@@ -23,17 +23,13 @@ from forge_yade.provenance.fingerprint import (
     analysis_fingerprint,
     exhibits_files,
     exhibits_fingerprint,
+    shown_files,
 )
 from forge_yade.provenance.records import ProvenanceError, changed_since
 from forge_yade.publishing.numbers import is_typed, typed_numbers
 from forge_yade.schemas.ids import identity_id
 from forge_yade.schemas.paper import EXHIBITS, PAPER_FILE, PROVENANCE_FILE, read
-from forge_yade.schemas.results import (
-    Loading,
-    ResultsIdentity,
-    ResultsRun,
-    ResultsVariation,
-)
+from forge_yade.schemas.results import ResultsIdentity, ResultsRun, ResultsVariation
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -41,6 +37,7 @@ if TYPE_CHECKING:
 
     from forge_yade.exhibits.build import Paper
     from forge_yade.schemas.paper import Exhibit, ExhibitsProvenance
+    from forge_yade.schemas.plugins import KindOfTest
 
 SHORT_COMMIT = 7
 """How many hex digits of a commit messages show."""
@@ -56,8 +53,8 @@ class CurrentStudy:
     name: str
     """The study's name: its folder in `studies/`."""
 
-    loading: Loading
-    """Its protocol's loading type."""
+    kind: KindOfTest
+    """Its protocol's kind of test."""
 
     variations: tuple[tuple[str, tuple[tuple[int, str], ...]], ...]
     """Each variation's name, and its runs: replicate and ID."""
@@ -86,7 +83,8 @@ def check_exhibits(
     problems = _edited(paper, record)
     if record.paper != paper.name:
         problems.append(f"its exhibits were built for the paper {record.paper!r}")
-    problems += _code_changed(paper, record, repo, package)
+    kinds = {study.kind.name: study.kind for study in studies}
+    problems += _code_changed(paper, record, list(kinds.values()), repo, package)
     results = {
         study.name: _results_id(study, record.environment, package) for study in studies
     }
@@ -137,14 +135,19 @@ def _edited(paper: Paper, record: ExhibitsProvenance) -> list[str]:
 
 
 def _code_changed(
-    paper: Paper, record: ExhibitsProvenance, repo: Path, package: Path
+    paper: Paper,
+    record: ExhibitsProvenance,
+    kinds: Sequence[KindOfTest],
+    repo: Path,
+    package: Path,
 ) -> list[str]:
     """Return whether the code that builds exhibits changed, and which files did."""
     script = paper.folder / SCRIPT
     journal = paper.config.journal
-    if exhibits_fingerprint(script, journal, package) == record.fingerprint:
+    if exhibits_fingerprint(script, journal, kinds, package) == record.fingerprint:
         return []
     files = [script, *(package / name for name in exhibits_files(journal, package))]
+    files += [path for kind in kinds for path in shown_files(kind)]
     try:
         changed = changed_since(repo, record.commit, files)
     except ProvenanceError:
@@ -192,7 +195,7 @@ def _results_id(study: CurrentStudy, environment: str, package: Path) -> str:
     return identity_id(
         ResultsIdentity(
             study=study.name,
-            loading=study.loading,
+            loading=study.kind.name,
             variations=[
                 ResultsVariation(
                     name=name,
@@ -200,7 +203,7 @@ def _results_id(study: CurrentStudy, environment: str, package: Path) -> str:
                 )
                 for name, runs in study.variations
             ],
-            analysis=analysis_fingerprint(package),
+            analysis=analysis_fingerprint(study.kind, package),
             environment=environment,
         )
     )

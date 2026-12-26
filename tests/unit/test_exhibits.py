@@ -25,7 +25,7 @@ from forge_yade.analysis.results import build_results
 from forge_yade.cli import planned_study
 from forge_yade.config.study import load_study
 from forge_yade.exhibits.build import STYLES, Paper, build_exhibits
-from forge_yade.exhibits.builders import DAGGER, NOTE, ExhibitError, Exhibits
+from forge_yade.exhibits.builders import DAGGER, NOTE, Cited, ExhibitError, Exhibits
 from forge_yade.orchestration.plan import make_plan
 from forge_yade.provenance.fingerprint import exhibits_fingerprint
 from forge_yade.schemas.paper import PROVENANCE_FILE, PaperConfig, read
@@ -33,6 +33,7 @@ from forge_yade.schemas.results import STATISTICS_FILE
 from forge_yade.store.directories import DirectoryError
 from forge_yade.store.layout import init_store
 from forge_yade.store.readers import ResultsReader
+from tests.unit.kinds import COMPRESSION
 from tests.unit.repos import commit_all, git, make_repo
 from tests.unit.stores import complete_run, series
 
@@ -75,9 +76,13 @@ class Made:
         """The paper's folder."""
         return self.repo / "papers" / "demo"
 
+    def cited(self) -> dict[str, Cited]:
+        """Return the study that the paper cites, with its results."""
+        return {STUDY: Cited(self.results_id, COMPRESSION)}
+
     def exhibits(self) -> Exhibits:
         """Return exhibits to build one by one, without writing them."""
-        return Exhibits(self.store, {STUDY: self.results_id}, JOURNAL)
+        return Exhibits(self.store, self.cited(), JOURNAL)
 
     def write(self, script: str) -> None:
         """Commit another `exhibits.py`."""
@@ -89,8 +94,7 @@ class Made:
         text = (self.folder / "paper.toml").read_text(encoding="utf-8")
         config = PaperConfig.model_validate(tomllib.loads(text))
         paper = Paper("demo", self.folder, config)
-        results = {STUDY: self.results_id}
-        return build_exhibits(paper, self.store, results, ENVIRONMENT, self.repo)
+        return build_exhibits(paper, self.store, self.cited(), ENVIRONMENT, self.repo)
 
     def built(self) -> dict[str, bytes]:
         """Return the files in the paper's `exhibits/`, by name."""
@@ -98,10 +102,9 @@ class Made:
 
     def compute(self) -> None:
         """Compute the study's results from the runs that are complete."""
-        study = planned_study(
-            make_plan(load_study(EXAMPLES, STUDY), self.store, ENVIRONMENT)
-        )
-        built = build_results(self.store, study, ENVIRONMENT, self.repo)
+        study = load_study(EXAMPLES, STUDY)
+        planned = planned_study(study, make_plan(study, self.store, ENVIRONMENT))
+        built = build_results(self.store, planned, ENVIRONMENT, self.repo)
         self.results_id = built.results_id
 
 
@@ -163,7 +166,7 @@ def test_a_build_writes_each_exhibit_and_what_it_was_built_from(made: Made) -> N
     assert record.commit == git(made.repo, "rev-parse", "HEAD").strip()
     assert record.environment == ENVIRONMENT
     assert record.fingerprint == exhibits_fingerprint(
-        made.folder / "exhibits.py", "elsevier"
+        made.folder / "exhibits.py", "elsevier", [COMPRESSION]
     )
     figure, value = record.exhibits
     assert figure.read.results == {}
@@ -287,7 +290,7 @@ def test_the_figure_follows_the_journals_style(made: Made, tmp_path: Path) -> No
         "axes.prop_cycle: cycler('color', ['ff0000', '0000ff'])\n"
         "pdf.compression: 0\n"
     )
-    exhibits = Exhibits(made.store, {STUDY: made.results_id}, other)
+    exhibits = Exhibits(made.store, made.cited(), other)
     exhibits.curves("stress-strain", STUDY, {FIRST: "fast", SECOND: "slow"})
     pdf = exhibits.files["stress-strain.pdf"]
     assert b"/MediaBox [ 0 0 360 216 ]" in pdf
@@ -327,7 +330,7 @@ def test_more_variations_than_colors_are_refused(made: Made, tmp_path: Path) -> 
     """Rather than giving two of them the same color."""
     one = tmp_path / "one.mplstyle"
     one.write_text("axes.prop_cycle: cycler('color', ['ff0000'])\n")
-    exhibits = Exhibits(made.store, {STUDY: made.results_id}, one)
+    exhibits = Exhibits(made.store, made.cited(), one)
     with pytest.raises(ExhibitError, match=r"2 variations to draw.* has 1 colors"):
         exhibits.curves("stress-strain", STUDY, {FIRST: "fast", SECOND: "slow"})
     assert exhibits.files == {}

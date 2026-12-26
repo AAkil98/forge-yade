@@ -23,7 +23,7 @@ from forge_yade.schemas.ids import canonical_json, identity_id
 from forge_yade.schemas.run_directory import (
     PACKING_ARRAYS,
     READS,
-    SERIES,
+    SERIES_COLUMNS,
     Claim,
     Failure,
     Outcome,
@@ -34,6 +34,7 @@ from forge_yade.schemas.run_directory import (
     RunProvenance,
     read,
 )
+from tests.unit.kinds import COMPRESSION
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "run-directory"
 V1 = EXAMPLES / "1"
@@ -270,7 +271,7 @@ def test_a_run_from_before_the_seating_strain_keeps_its_id() -> None:
     """The example has none; a run that sets it is another run (decision 0016)."""
     record = read(V1 / RUN_PROVENANCE, RunProvenance)
     assert "seating_strain" not in identity()["protocol"]
-    assert record.inputs.identity.protocol.seating_strain is None
+    assert "seating_strain" not in record.inputs.identity.protocol.settings
     assert identity_id(record.inputs.identity) == record.run_id
     seated = changed(identity(), "protocol.seating_strain", -1e-3)
     assert run_id(seated) != record.run_id
@@ -403,12 +404,10 @@ def test_an_outcome_without_a_failure_ran_to_its_end() -> None:
 
 
 @pytest.mark.req("EXP-2")
-@pytest.mark.parametrize("loading", sorted(SERIES))
-def test_series_columns_are_named_once_each_with_a_unit(loading: str) -> None:
+def test_every_series_starts_with_the_step_and_the_time() -> None:
     """Each column is defined once, with its unit and meaning (DATA-5)."""
-    names = [column.name for column in SERIES[loading]]
-    assert len(set(names)) == len(names)
-    assert all(column.unit and column.meaning for column in SERIES[loading])
+    assert [(c.name, c.unit) for c in SERIES_COLUMNS] == [("step", "1"), ("time", "s")]
+    assert all(column.meaning for column in SERIES_COLUMNS)
 
 
 @pytest.mark.req("EXP-2")
@@ -420,11 +419,11 @@ def test_packing_arrays_are_named_once_each_with_a_unit() -> None:
 
 
 @pytest.mark.req("ARCH-10")
-def test_the_example_series_reads_as_its_protocols_columns() -> None:
+def test_the_example_series_reads_as_its_tests_columns() -> None:
     """With Python's csv module alone, every value reads as a number."""
-    loading = load(RUN_INPUTS)["identity"]["protocol"]["loading"]
+    assert load(RUN_INPUTS)["identity"]["protocol"]["loading"] == COMPRESSION.name
     with (V1 / "complete-run/series.csv").open(encoding="utf-8", newline="") as file:
         rows = list(csv.reader(file))
-    assert rows[0] == [column.name for column in SERIES[loading]]
+    assert rows[0] == [c.name for c in COMPRESSION.about.series_columns()]
     values = [float(value) for row in rows[1:] for value in row]
     assert len(values) == (len(rows) - 1) * len(rows[0])

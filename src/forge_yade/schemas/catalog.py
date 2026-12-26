@@ -4,15 +4,15 @@
 People write them as TOML files in `catalog/<kind>/<name>.toml`, and studies
 refer to them by name. Each schema covers what M1 needs; the others come
 with the code that uses them: pores (§2.1), another contact model (ARCH-4),
-calibrated materials (CAL-4), other packing methods and other protocols.
+calibrated materials (CAL-4) and other packing methods.
 """
 
 from __future__ import annotations
 
 import math
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from forge_yade.schemas.base import (
     CatalogName,
@@ -22,7 +22,6 @@ from forge_yade.schemas.base import (
     Metre,
     Model,
     Pascal,
-    PerSecond,
     Radian,
     Text,
 )
@@ -208,68 +207,34 @@ class Specimen(Model):
     """The material, by catalog name: exactly one for now (CONCEPT-3)."""
 
 
-class Platens(Model):
-    """Rigid platens, and their contacts with the spheres (decision 0011).
+SettingValue = Annotated[
+    int | float, Field(json_schema_extra={"unit": "the setting's own unit"})
+]
+"""A setting's value. The test's plugin says what it means, and its unit."""
 
-    YADE: `FrictMat`. Each contact's normal stiffness is the harmonic mean of
-    the platen's and the material's Young's moduli times the radius, and its
-    friction angle the smaller of the two.
+MAX_STEPS = "max_steps"
+"""The setting that every test has: its step limit (EXP-11)."""
+
+
+class Protocol(Model):
+    """How a specimen is tested: the kind of test, and its settings' values (§2.1).
+
+    The kind of test is a plugin, which says what settings there are and what
+    each may be (decision 0031). Loading a study checks them against it; this
+    schema holds those of any test, so a run made before its test gained a
+    setting still reads (ARCH-11).
     """
 
-    young: Annotated[Pascal, Field(gt=0)]
-    """Young's modulus of the platens' contacts (YADE: `FrictMat.young`)."""
+    model_config = ConfigDict(extra="allow")
 
-    poisson: Annotated[Dimensionless, Field(ge=0)]
-    """Ratio of shear to normal contact stiffness (YADE: `FrictMat.poisson`)."""
+    __pydantic_extra__: dict[str, SettingValue | dict[str, SettingValue]] = Field(
+        init=False
+    )
 
-    friction_angle: Annotated[Radian, Field(ge=0, lt=math.pi / 2)]
-    """Friction angle of the platens; 0 makes them frictionless (YADE:
-    `FrictMat.frictionAngle`)."""
+    loading: CatalogName
+    """The kind of test: the name of its plugin's folder."""
 
-
-class UniaxialCompression(Model):
-    """A test protocol: uniaxial compression along z between platens (§2.1).
-
-    The platens start touching the outermost spheres, then move toward each
-    other, each at half the strain rate times the initial height; the sides
-    are free (decision 0011). The test stops at a strain limit, or once the
-    stress has fallen past its peak, whichever comes first. While the platens
-    are still reaching the first spheres, a falling stress isn't a peak, so
-    `seating_strain` says when the second stop starts (decision 0016).
-    """
-
-    loading: Literal["uniaxial-compression"]
-    """The loading type: `uniaxial-compression`."""
-
-    platens: Platens
-    """The platens that load the specimen."""
-
-    strain_rate: Annotated[PerSecond, Field(lt=0)]
-    """Axial strain rate: negative, since the specimen shortens."""
-
-    stop_strain: Annotated[Dimensionless, Field(lt=0)]
-    """The test stops when the axial strain reaches this value."""
-
-    stop_after_peak: Annotated[Dimensionless, Field(gt=0, lt=1)]
-    """After the peak, the test stops once the axial stress falls strictly
-    below this fraction of the largest stress so far."""
-
-    seating_strain: Annotated[Dimensionless, Field(lt=0)] | None = None
-    """`stop_after_peak` applies once the axial strain has reached this value,
-    when the platens are seated on the specimen. Runs from before decision
-    0016 don't have it: unset, `stop_after_peak` applies from the start.
-    Studies must set it."""
-
-    max_steps: Annotated[Integer, Field(gt=0)]
-    """Step limit: a run that reaches it fails (EXP-11)."""
-
-    record_every: Annotated[Integer, Field(gt=0)]
-    """Measurements are recorded every this many steps, never by clock time
-    (YADE: `iterPeriod`, REPRO-4)."""
-
-    @model_validator(mode="after")
-    def _seated_before_the_stop(self) -> Self:
-        if self.seating_strain is not None and self.seating_strain <= self.stop_strain:
-            message = "the test would reach stop_strain before seating_strain"
-            raise ValueError(message)
-        return self
+    @property
+    def settings(self) -> dict[str, Any]:
+        """Each setting's value by its name, with a table for each group."""
+        return dict(self.__pydantic_extra__)

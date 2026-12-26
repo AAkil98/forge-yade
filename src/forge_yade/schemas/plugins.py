@@ -13,16 +13,32 @@ so the file names its format version, unlike the configs in git (ARCH-11).
 from __future__ import annotations
 
 import math
-from typing import Annotated, Any, Literal, Self
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 
 from pydantic import Discriminator, Field, Tag, model_validator
 
-from forge_yade.schemas.base import Model, Text
+from forge_yade.schemas import results, run_directory
+from forge_yade.schemas.base import Column, Model, Text
+from forge_yade.schemas.catalog import MAX_STEPS, SettingValue
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 Format = Literal["test-plugin/1"]
 
 FORMAT: Format = "test-plugin/1"
 """The format version this forge writes."""
+
+TEST_FILE = "test.toml"
+"""What the test is: this module's `Plugin`."""
+
+LOADING_FILE = "loading.py"
+"""How YADE carries it out: `load(omega, settings, run)`."""
+
+RESULTS_FILE = "results.py"
+"""How its curve becomes numbers, and which settings clash."""
 
 UNITS: dict[str, dict[str, float]] = {
     "1": {"%": 0.01},
@@ -40,21 +56,30 @@ LOADING = "loading"
 """The key that names the kind of test beside its settings, so no setting can be
 called that: `loading = "uniaxial-compression"` in a study or a run's inputs."""
 
-MAX_STEPS = "max_steps"
-"""The setting that every test has: its step limit (EXP-11)."""
-
-SERIES_COLUMNS = ("step", "time")
+SERIES_COLUMNS = tuple(column.name for column in run_directory.SERIES_COLUMNS)
 """The columns that forge writes in every `series.csv`, before the measures."""
 
-RUN_COLUMNS = ("run_id", "variation", "replicate")
+RUN_COLUMNS = tuple(column.name for column in results.RUN_COLUMNS)
 """The columns that forge writes in every `metrics.csv`, before the results."""
 
 Name = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$")]
 """The name of a setting, group, measure or result, in files and in paths."""
 
-Number = Annotated[
-    int | float, Field(json_schema_extra={"unit": "the setting's own unit"})
-]
+Problem = tuple[tuple[str, ...], str]
+"""What's wrong with a setting: where it is, name by name, then what."""
+
+
+class SettingsError(Exception):
+    """Settings that a test can't have, with each problem found."""
+
+    def __init__(self, problems: Sequence[Problem]) -> None:
+        """Keep the problems, so that messages can say where each value is set."""
+        super().__init__("; ".join(f"{'.'.join(at)}: {what}" for at, what in problems))
+        self.problems = list(problems)
+
+
+class ScriptError(ValueError):
+    """A plugin's script that did something else than its contract says."""
 
 
 class Quantity(Model):
@@ -83,6 +108,16 @@ class Quantity(Model):
             raise ValueError(message)
         return self
 
+    @property
+    def shown(self) -> str:
+        """The unit it's shown in."""
+        return self.shown_in or self.unit
+
+    @property
+    def size(self) -> float:
+        """What one of the unit it's shown in is worth, in its SI unit."""
+        return UNITS[self.unit].get(self.shown, 1.0)
+
 
 class Setting(Quantity):
     """A setting: a number that the user can change, within its limits."""
@@ -90,20 +125,20 @@ class Setting(Quantity):
     whole: bool = False
     """Whether it takes whole numbers only, such as a number of steps."""
 
-    default: Number
+    default: SettingValue
     """The value it has until the user sets another. It's always shown, and
     recorded with each run like any other value (ARCH-3)."""
 
-    min: Number | None = None
+    min: SettingValue | None = None
     """The smallest value it takes."""
 
-    above: Number | None = None
+    above: SettingValue | None = None
     """It takes only values greater than this. Given instead of `min`."""
 
-    max: Number | None = None
+    max: SettingValue | None = None
     """The largest value it takes."""
 
-    below: Number | None = None
+    below: SettingValue | None = None
     """It takes only values less than this. Given instead of `max`."""
 
     def accept(self, value: object) -> int | float:
@@ -267,3 +302,90 @@ class Plugin(Model):
                 message = f"curve.{name}: {axis.measure!r} isn't one of the measures"
                 raise ValueError(message)
         return self
+
+    def series_columns(self) -> tuple[Column, ...]:
+        """Return the columns of the test's `series.csv`."""
+        return (*run_directory.SERIES_COLUMNS, *_columns(self.measures))
+
+    def result_columns(self) -> tuple[Column, ...]:
+        """Return a column for each of the test's results."""
+        return _columns(self.results)
+
+    def complete(self, given: Mapping[str, object]) -> dict[str, Any]:
+        """Return every setting's value: the one given, or else its default.
+
+        Raises `SettingsError` with every problem: a name that isn't a
+        setting's, or a value that one doesn't take.
+        """
+        problems: list[Problem] = []
+        found = _complete(self.settings, given, (), problems)
+        if problems:
+            raise SettingsError(problems)
+        return found
+
+
+def _columns(quantities: Mapping[str, Quantity]) -> tuple[Column, ...]:
+    return tuple(
+        Column(name=name, unit=quantity.unit, meaning=quantity.meaning)
+        for name, quantity in quantities.items()
+    )
+
+
+def _complete(
+    settings: Mapping[str, Setting | Group],
+    given: Mapping[str, object],
+    where: tuple[str, ...],
+    problems: list[Problem],
+) -> dict[str, Any]:
+    """Return a table of settings' values, adding what's wrong to `problems`."""
+    problems += [
+        ((*where, name), "no such setting") for name in given if name not in settings
+    ]
+    found: dict[str, Any] = {}
+    for name, setting in settings.items():
+        here = (*where, name)
+        if isinstance(setting, Group):
+            table = given.get(name, {})
+            if isinstance(table, Mapping):
+                found[name] = _complete(setting.settings, table, here, problems)
+            else:
+                problems.append((here, f"{table!r} isn't a table of settings"))
+            continue
+        try:
+            found[name] = setting.accept(given.get(name, setting.default))
+        except ValueError as error:
+            problems.append((here, str(error)))
+    return found
+
+
+@dataclass(frozen=True)
+class KindOfTest:
+    """A kind of test, read from its plugin's folder.
+
+    `config/` reads it, and the components that need it are given it, so none
+    of them has to know where plugins are, or what kinds there are (APP-8).
+
+    Two are equal if they're of the same folder and say the same. The functions
+    don't count, since each reading makes new ones: whether a script changed is
+    the fingerprints' to say.
+    """
+
+    name: str
+    """Its name in files: its folder's."""
+
+    folder: Path
+    """Its plugin's folder."""
+
+    about: Plugin
+    """Its `test.toml`."""
+
+    results: Callable[
+        [Mapping[str, Sequence[float]], Mapping[str, Any], Mapping[str, Any]],
+        dict[str, float],
+    ] = field(compare=False)
+    """Runs its `results.py` on a curve, the settings and the specimen's shape, and
+    returns each result, in `test.toml`'s order. Raises a `ValueError` that says
+    why if the curve can't give one."""
+
+    problems: Callable[[Mapping[str, Any]], list[str]] = field(compare=False)
+    """Runs its `results.py` to find what's wrong between settings."""

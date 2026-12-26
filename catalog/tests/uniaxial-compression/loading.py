@@ -14,29 +14,25 @@ check here could see it, so a blow-up is the launcher's to record (EXP-11).
 from __future__ import annotations
 
 import dataclasses
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from yade import Vector3, utils
 from yade.wrapper import FrictMat
 
-from forge_yade.sim import FailedError
 from forge_yade.sim.scene import spheres
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Mapping
 
     from yade.wrapper import Omega
 
-    from forge_yade.schemas.catalog import Platens, UniaxialCompression
+    from forge_yade.sim.loading import Run
 
 SPAN = 3.0
 """Each platen's width and depth, as multiples of the specimen's.
 
 Not a setting: it changes nothing while every sphere stays on the platens
 (decision 0011)."""
-
-Row = tuple[int, float, float, float]
-"""One row of `series.csv`: step, time, axial strain and axial stress."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -62,7 +58,26 @@ class Placed:
     measured from the spheres."""
 
 
-def place(omega: Omega, settings: Platens) -> Placed:
+def load(omega: Omega, settings: Mapping[str, Any], run: Run) -> None:
+    """Load the specimen until the test stops, recording a row as it goes.
+
+    The first row is recorded before any loading, then one every
+    `record_every` steps, until `ended` says the test has.
+    """
+    placed = place(omega, settings["platens"])
+    move(omega, placed, settings["strain_rate"])
+    run.record(axial_strain=strain(omega, placed), axial_stress=stress(omega, placed))
+    peak = 0.0
+    while True:
+        run.advance(settings["record_every"])
+        axial_strain, axial_stress = strain(omega, placed), stress(omega, placed)
+        run.record(axial_strain=axial_strain, axial_stress=axial_stress)
+        peak = max(peak, -axial_stress)
+        if ended(settings, axial_strain, axial_stress, peak):
+            return
+
+
+def place(omega: Omega, settings: Mapping[str, float]) -> Placed:
     """Add the platens, touching the lowest and the highest sphere, at rest.
 
     Centred on the specimen, they span `SPAN` times its width and depth.
@@ -75,9 +90,9 @@ def place(omega: Omega, settings: Platens) -> Placed:
     half = float(radii.max())
     material = omega.materials.append(
         FrictMat(
-            young=settings.young,
-            poisson=settings.poisson,
-            frictionAngle=settings.friction_angle,
+            young=settings["young"],
+            poisson=settings["poisson"],
+            frictionAngle=settings["friction_angle"],
         )
     )
     extents = (SPAN * width / 2, SPAN * depth / 2, half)
@@ -123,37 +138,8 @@ def stress(omega: Omega, placed: Placed) -> float:
     return float(bottom - top) / (2 * placed.area)
 
 
-def compress(
-    omega: Omega, protocol: UniaxialCompression, record: Callable[[Row], None]
-) -> None:
-    """Load the specimen until the test stops, recording a row as it goes.
-
-    The first row is recorded before any loading, then one every
-    `record_every` steps, until `ended` says the test has. Raises
-    `FailedError` if it would otherwise pass `max_steps` (EXP-11).
-    """
-    placed = place(omega, protocol.platens)
-    move(omega, placed, protocol.strain_rate)
-    record(_row(omega, placed))
-    peak = 0.0
-    while True:
-        if omega.iter + protocol.record_every > protocol.max_steps:
-            message = (
-                f"the test hadn't stopped at step {omega.iter}, and"
-                f" {protocol.record_every} steps more would pass max_steps"
-            )
-            raise FailedError(reason="step-limit", message=message, step=omega.iter)
-        omega.run(protocol.record_every, wait=True)
-        row = _row(omega, placed)
-        record(row)
-        _, _, axial_strain, axial_stress = row
-        peak = max(peak, -axial_stress)
-        if ended(protocol, axial_strain, axial_stress, peak):
-            return
-
-
 def ended(
-    protocol: UniaxialCompression, axial_strain: float, axial_stress: float, peak: float
+    settings: Mapping[str, Any], axial_strain: float, axial_stress: float, peak: float
 ) -> bool:
     """Return whether the test stops at a row with this strain and stress.
 
@@ -164,14 +150,8 @@ def ended(
     peak. So the second stop waits until the strain reaches `seating_strain`
     (decision 0016).
     """
-    if axial_strain <= protocol.stop_strain:
+    if axial_strain <= settings["stop_strain"]:
         return True
-    seating = protocol.seating_strain
-    if seating is not None and axial_strain > seating:
+    if axial_strain > settings["seating_strain"]:
         return False
-    return -axial_stress < protocol.stop_after_peak * peak
-
-
-def _row(omega: Omega, placed: Placed) -> Row:
-    """Return the measurements of the scene as it is now."""
-    return (omega.iter, omega.time, strain(omega, placed), stress(omega, placed))
+    return bool(-axial_stress < settings["stop_after_peak"] * peak)

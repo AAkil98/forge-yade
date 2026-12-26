@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""Checks of the simulation code's text, src/forge_yade/sim/, and of its tests.
+"""Checks of the simulation code's text, and of its tests.
+
+The code is src/forge_yade/sim/, and each test plugin's loading.py.
 
 Like the other rules of this folder, each finds nothing in the repo, and finds
 the fault in a made-up case.
@@ -14,6 +16,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 SIM = REPO / "src" / "forge_yade" / "sim"
+TESTS = REPO / "catalog" / "tests"
 SIMULATION_TESTS = REPO / "tests" / "simulation"
 
 
@@ -57,10 +60,10 @@ def hidden_state(source: str) -> list[str]:
 @pytest.mark.req("REPRO-4")
 def test_the_simulation_depends_on_its_inputs_alone() -> None:
     """Not on the clock, nor on packings that YADE kept from earlier runs."""
-    files = sorted(SIM.rglob("*.py"))
-    assert files
+    files = [*SIM.rglob("*.py"), *TESTS.glob("*/loading.py")]
+    assert {path.name for path in files} >= {"run.py", "loading.py"}
     found = {
-        str(path.relative_to(SIM)): hidden_state(path.read_text()) for path in files
+        str(path.relative_to(REPO)): hidden_state(path.read_text()) for path in files
     }
     assert {name: what for name, what in found.items() if what} == {}
 
@@ -84,17 +87,17 @@ def test_hidden_state_is_found(source: str, found: list[str]) -> None:
     assert hidden_state(source) == found
 
 
-# Every contact model, protocol and recorder has a simulation test, for QUAL-2.
+# Every contact model, kind of test and recorder has a simulation test, for QUAL-2.
 
 
-def parts(sim: Path) -> set[str]:
-    """Return each contact model, protocol and recorder, as it's imported."""
+def parts(sim: Path, plugins: Path) -> set[str]:
+    """Return each contact model and recorder as it's imported, and kind of test."""
     modules = {
-        f"forge_yade.sim.{folder}.{path.stem}"
-        for folder in ("contact_models", "protocols")
-        for path in (sim / folder).glob("*.py")
+        f"forge_yade.sim.contact_models.{path.stem}"
+        for path in (sim / "contact_models").glob("*.py")
         if path.stem != "__init__"
     }
+    modules |= {path.parent.name for path in plugins.glob("*/loading.py")}
     recorders = ast.parse((sim / "recorders.py").read_text(encoding="utf-8"))
     return modules | {
         f"forge_yade.sim.recorders.{node.name}"
@@ -103,38 +106,56 @@ def parts(sim: Path) -> set[str]:
     }
 
 
-def untested(sim: Path, tests: Path) -> set[str]:
-    """Return the parts that no simulation test file for QUAL-2 imports."""
+def texts(tree: ast.AST) -> set[str]:
+    """Return every string a file holds, among them the kinds of test it names."""
+    return {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+
+
+def untested(sim: Path, plugins: Path, tests: Path) -> set[str]:
+    """Return the parts that no simulation test file for QUAL-2 imports or names."""
     used: set[str] = set()
     for path in tests.glob("test_*.py"):
         source = path.read_text(encoding="utf-8")
         if '"QUAL-2"' in source:
-            used |= imports(ast.parse(source))
-    return parts(sim) - used
+            tree = ast.parse(source)
+            used |= imports(tree) | texts(tree)
+    return parts(sim, plugins) - used
 
 
 @pytest.mark.req("QUAL-2")
 def test_every_part_of_the_simulation_has_a_simulation_test() -> None:
-    """Every contact model, protocol and recorder."""
-    assert len(parts(SIM)) >= len(("cpm", "uniaxial_compression", "series"))
-    assert untested(SIM, SIMULATION_TESTS) == set()
+    """Every contact model, kind of test and recorder."""
+    assert parts(SIM, TESTS) >= {
+        "forge_yade.sim.contact_models.cpm",
+        "uniaxial-compression",
+        "forge_yade.sim.recorders.series",
+    }
+    assert untested(SIM, TESTS, SIMULATION_TESTS) == set()
 
 
 @pytest.mark.req("QUAL-2")
 def test_a_part_without_a_simulation_test_is_found(tmp_path: Path) -> None:
     """One of each kind, and a test that doesn't count since it cites nothing."""
-    sim, tests = tmp_path / "sim", tmp_path / "tests"
-    for name in ("contact_models/a.py", "contact_models/b.py", "protocols/c.py"):
-        (sim / name).parent.mkdir(parents=True, exist_ok=True)
-        (sim / name).touch()
+    sim, plugins, tests = (tmp_path / name for name in ("sim", "plugins", "tests"))
+    for path in (
+        *(sim / "contact_models/a.py", sim / "contact_models/b.py"),
+        *(plugins / "bending/loading.py", plugins / "shear/loading.py"),
+    ):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
     (sim / "recorders.py").write_text("def d(): ...\ndef _e(): ...\n")
     tests.mkdir()
     (tests / "test_a.py").write_text(
-        'import forge_yade.sim.contact_models.a\nCITED = "QUAL-2"\n', encoding="utf-8"
+        'import forge_yade.sim.contact_models.a\nCITED = "QUAL-2"\nKIND = "shear"\n',
+        encoding="utf-8",
     )
     (tests / "test_b.py").write_text("import forge_yade.sim.contact_models.b\n")
-    assert untested(sim, tests) == {
+    assert untested(sim, plugins, tests) == {
         "forge_yade.sim.contact_models.b",
-        "forge_yade.sim.protocols.c",
+        "bending",
         "forge_yade.sim.recorders.d",
     }

@@ -42,7 +42,7 @@ from forge_yade.config.files import ConfigError
 from forge_yade.config.paper import PAPERS, check_paper_name, load_paper
 from forge_yade.config.study import check_name, load_study
 from forge_yade.exhibits.build import Paper, build_exhibits
-from forge_yade.exhibits.builders import ExhibitError
+from forge_yade.exhibits.builders import Cited, ExhibitError
 from forge_yade.orchestration import launch
 from forge_yade.orchestration.claims import Heartbeat
 from forge_yade.orchestration.launch import Launcher, Options, run_study
@@ -436,8 +436,8 @@ def too_few_runs(store: Path, study: Study, plan: Plan) -> list[str]:
     A plan is still a plan when this can't be told: the warning says why.
     """
     try:
-        planned = planned_study(plan)
-        margin = margins(study.config.study, planned.loading)
+        planned = planned_study(study, plan)
+        margin = margins(study.config.study, planned.kind)
         count = study.config.study.replicates
         short = shortages(run_metrics(store, planned), margin, count)
     except (ResultsError, DirectoryError) as error:
@@ -457,8 +457,8 @@ def run_compare(args: argparse.Namespace) -> int:
     try:
         store = opened_store()
         study = load_study(REPO, args.study)
-        planned = planned_study(make_plan(study, store, environment))
-        margin = margins(study.config.study, planned.loading)
+        planned = planned_study(study, make_plan(study, store, environment))
+        margin = margins(study.config.study, planned.kind)
         identity, theirs = results_metrics(AGAINST, args.against)
         check_comparable(planned, identity, args.against)
         ours = run_metrics(store, planned)
@@ -471,7 +471,7 @@ def run_compare(args: argparse.Namespace) -> int:
     print(
         f"against {_count(replicates(theirs), 'replicate')} in {identity.environment}"
     )
-    if identity.analysis != analysis_fingerprint():
+    if identity.analysis != analysis_fingerprint(planned.kind):
         print("their metrics were computed by another version of the analysis code")
     print()
     print(comparison_table(compared))
@@ -489,7 +489,7 @@ def check_comparable(
     planned: PlannedStudy, identity: ResultsIdentity, shown: str
 ) -> None:
     """Refuse results of another study, or that share runs with this one's."""
-    if (planned.name, planned.loading) != (identity.study, identity.loading):
+    if (planned.name, planned.kind.name) != (identity.study, identity.loading):
         message = f"{shown} holds results of {identity.study}, not {planned.name}"
         raise ResultsError(message)
     ours = {variation.name for variation in planned.variations}
@@ -611,8 +611,9 @@ def run_results(args: argparse.Namespace) -> int:
     environment = os.environ["FORGE_ENVIRONMENT_ID"]
     try:
         store = opened_store()
-        plan = make_plan(load_study(REPO, args.study), store, environment)
-        built = build_results(store, planned_study(plan), environment, REPO)
+        study = load_study(REPO, args.study)
+        plan = make_plan(study, store, environment)
+        built = build_results(store, planned_study(study, plan), environment, REPO)
     except RESULTS_ERRORS as error:
         for problem in str(error).splitlines():
             print(f"forge: {problem}", file=sys.stderr)
@@ -627,31 +628,34 @@ def run_results(args: argparse.Namespace) -> int:
     return 0
 
 
-def planned_study(plan: Plan) -> PlannedStudy:
+def planned_study(study: Study, plan: Plan) -> PlannedStudy:
     """Return what a study's results are computed from, as its plan has it."""
     return _grouped(
-        plan.study, [(run.variation, run.replicate, run.inputs) for run in plan.runs]
+        study, [(run.variation, run.replicate, run.inputs) for run in plan.runs]
     )
 
 
-def _grouped(study: str, runs: Sequence[tuple[str, int, RunInputs]]) -> PlannedStudy:
+def _grouped(study: Study, runs: Sequence[tuple[str, int, RunInputs]]) -> PlannedStudy:
     """Group a study's runs by variation, in the study's order."""
-    loadings = {inputs.identity.protocol.loading for _, _, inputs in runs}
-    if len(loadings) != 1:
-        message = f"{study}'s variations must share one loading type"
+    kinds = {variation.kind.name: variation.kind for variation in study.variations}
+    if len(kinds) != 1:
+        message = f"{study.name}'s variations must share one kind of test"
         raise ResultsError(message)
     variations = tuple(
         PlannedVariation(
-            name=name,
+            name=variation.name,
             runs=tuple(
                 (replicate, inputs.run_id)
-                for variation, replicate, inputs in runs
-                if variation == name
+                for name, replicate, inputs in runs
+                if name == variation.name
             ),
+            settings=variation.protocol.settings,
+            specimen=variation.packing.shape.model_dump(),
         )
-        for name in dict.fromkeys(variation for variation, _, _ in runs)
+        for variation in study.variations
     )
-    return PlannedStudy(study, loadings.pop(), variations)
+    (kind,) = kinds.values()
+    return PlannedStudy(study.name, kind, variations)
 
 
 def run_paper_build(args: argparse.Namespace) -> int:
@@ -670,10 +674,8 @@ def run_paper_build(args: argparse.Namespace) -> int:
     try:
         config = load_paper(REPO, args.paper)
         store = opened_store()
-        plans = [
-            make_plan(load_study(REPO, study), store, environment)
-            for study in config.studies
-        ]
+        studies = [load_study(REPO, name) for name in config.studies]
+        plans = [make_plan(study, store, environment) for study in studies]
         # Before anything is written: results of uncommitted code would stay.
         problems = [problem for plan in plans for problem in _unready(plan)]
         if code(REPO).uncommitted:
@@ -682,14 +684,18 @@ def run_paper_build(args: argparse.Namespace) -> int:
             )
         if problems:
             raise ExhibitError("\n".join(f"{args.paper}: {p}" for p in problems))
-        results = {
-            plan.study: build_results(
-                store, planned_study(plan), environment, REPO
-            ).results_id
-            for plan in plans
+        planned = [
+            planned_study(study, plan)
+            for study, plan in zip(studies, plans, strict=True)
+        ]
+        cited = {
+            study.name: Cited(
+                build_results(store, study, environment, REPO).results_id, study.kind
+            )
+            for study in planned
         }
         paper = Paper(args.paper, REPO / PAPERS / args.paper, config)
-        record = build_exhibits(paper, store, results, environment, REPO)
+        record = build_exhibits(paper, store, cited, environment, REPO)
     except PAPER_ERRORS as error:
         for problem in str(error).splitlines():
             print(f"forge: {problem}", file=sys.stderr)
@@ -730,10 +736,11 @@ def run_paper_check(args: argparse.Namespace) -> int:
 
 def current_study(name: str, environment: str, package: Path = PACKAGE) -> CurrentStudy:
     """Return a study's runs as its configs and the code define them now."""
-    _, runs = defined_runs(load_study(REPO, name), environment, package)
-    planned = _grouped(name, runs)
+    study = load_study(REPO, name)
+    _, runs = defined_runs(study, environment, package)
+    planned = _grouped(study, runs)
     variations = tuple((v.name, v.runs) for v in planned.variations)
-    return CurrentStudy(planned.name, planned.loading, variations)
+    return CurrentStudy(planned.name, planned.kind, variations)
 
 
 def _unready(plan: Plan) -> list[str]:

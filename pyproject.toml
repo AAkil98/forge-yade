@@ -4,9 +4,9 @@
 [tool.ruff]
 target-version = "py314"
 line-length = 88
-# Each paper's exhibits.py is a script that forge runs by its path, so a
-# paper's folder is no package (PAPER-6).
-namespace-packages = ["papers"]
+# forge runs each paper's exhibits.py and each test plugin's scripts by their
+# path, so their folders are no packages (PAPER-6, decision 0031).
+namespace-packages = ["papers", "catalog"]
 # The spec checker runs on the host's Python, not in the image (CLAUDE.md).
 # prune_images.py runs on the CI runner's Python 3.12.
 per-file-target-version = { "tools/check_spec.py" = "py39", "tools/prune_images.py" = "py312" }
@@ -43,6 +43,7 @@ python_version = "3.14"
 mypy_path = "src:tools"
 files = [
   "src",
+  "catalog/tests/uniaxial-compression",
   "tools/check_spec.py",
   "tools/prune_images.py",
   "env/environment/check_no_overlap.py",
@@ -246,7 +247,7 @@ name = "ARCH-4: packing generation, protocols and recorders import no contact mo
 type = "forbidden"
 source_modules = [
   "forge_yade.sim.packing",
-  "forge_yade.sim.protocols",
+  "forge_yade.sim.loading",
   "forge_yade.sim.recorders",
 ]
 forbidden_modules = ["forge_yade.sim.contact_models"]

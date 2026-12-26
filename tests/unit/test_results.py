@@ -21,7 +21,6 @@ import pytest
 from forge_yade.schemas.base import FormatError
 from forge_yade.schemas.ids import identity_id
 from forge_yade.schemas.results import (
-    METRICS,
     OUTPUTS,
     PROVENANCE_FILE,
     READS,
@@ -30,6 +29,7 @@ from forge_yade.schemas.results import (
     read,
     statistics_columns,
 )
+from tests.unit.kinds import COMPRESSION
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "results"
 V1 = EXAMPLES / "1"
-LOADING = "uniaxial-compression"
+RESULTS = COMPRESSION.about.result_columns()
 
 
 def provenance() -> dict[str, Any]:
@@ -228,10 +228,9 @@ def test_a_record_that_doesnt_hold_together_is_refused(
 
 
 @pytest.mark.req("EXP-2")
-@pytest.mark.parametrize("loading", sorted(METRICS))
-def test_columns_are_named_once_each_with_a_unit(loading: str) -> None:
+def test_columns_are_named_once_each_with_a_unit() -> None:
     """Each column is defined once, with its unit and meaning (DATA-5)."""
-    for columns in (metrics_columns(loading), statistics_columns(loading)):
+    for columns in (metrics_columns(RESULTS), statistics_columns(RESULTS)):
         names = [column.name for column in columns]
         assert len(set(names)) == len(names)
         assert all(column.unit and column.meaning for column in columns)
@@ -240,8 +239,8 @@ def test_columns_are_named_once_each_with_a_unit(loading: str) -> None:
 @pytest.mark.req("EXP-2")
 def test_each_metric_has_its_mean_and_deviation_in_its_unit() -> None:
     """So each statistics column has one unit, whatever the metric (decision 0013)."""
-    units = {column.name: column.unit for column in statistics_columns(LOADING)}
-    for metric in METRICS[LOADING]:
+    units = {column.name: column.unit for column in statistics_columns(RESULTS)}
+    for metric in RESULTS:
         assert units[f"{metric.name}_mean"] == metric.unit
         assert units[f"{metric.name}_std"] == metric.unit
 
@@ -250,10 +249,10 @@ def test_each_metric_has_its_mean_and_deviation_in_its_unit() -> None:
 def test_the_example_tables_read_with_csv_alone() -> None:
     """Headers are the columns, and each value is a number, or empty where allowed."""
     metrics = rows("metrics.csv")
-    assert metrics[0] == [column.name for column in metrics_columns(LOADING)]
+    assert metrics[0] == [column.name for column in metrics_columns(RESULTS)]
     assert all(float(value) >= 0 for row in metrics[1:] for value in row[3:])
     statistics = rows("statistics.csv")
-    assert statistics[0] == [column.name for column in statistics_columns(LOADING)]
+    assert statistics[0] == [column.name for column in statistics_columns(RESULTS)]
     for row in statistics[1:]:
         runs = int(row[1])
         for name, value in zip(statistics[0][2:], row[2:], strict=True):

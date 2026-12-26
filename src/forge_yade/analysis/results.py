@@ -2,11 +2,12 @@
 """A study's results, computed from its complete runs (DATA-7, decision 0013).
 
 Results live in `results/<study>/<results-id>/` and never change. Their ID
-is the hash of what they're computed from: the study, its loading type,
+is the hash of what they're computed from: the study, its kind of test,
 each variation's complete runs, the analysis code's fingerprint and the
 environment. So whether a study's results are current is known from its
 plan, before anything is read, and computing them again where they exist
-does nothing (EXP-7).
+does nothing (EXP-7). The test's plugin computes them from each run's curve
+(CAL-2, decision 0031).
 
 A new results folder is written hidden, as `.<results-id>.tmp-<random>`
 beside its place, with `provenance.json` last, then renamed into place in
@@ -25,21 +26,18 @@ import secrets
 import shutil
 import statistics
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from forge_yade.analysis.metrics import COMPUTE, CURVES, MetricError
 from forge_yade.provenance.fingerprint import PACKAGE, analysis_fingerprint
 from forge_yade.provenance.records import code, write_record
 from forge_yade.schemas.base import FormatError
 from forge_yade.schemas.ids import identity_id
 from forge_yade.schemas.results import (
     FORMAT,
-    METRICS,
     METRICS_FILE,
     PROVENANCE_FILE,
     RUN_COLUMNS,
     STATISTICS_FILE,
-    Loading,
     ResultsIdentity,
     ResultsProvenance,
     ResultsRun,
@@ -48,19 +46,20 @@ from forge_yade.schemas.results import (
     read,
     statistics_columns,
 )
-from forge_yade.schemas.run_directory import SERIES, SERIES_FILE
+from forge_yade.schemas.run_directory import SERIES_FILE
 from forge_yade.store.directories import RESULTS, run_state
 from forge_yade.store.readers import RunReader, results_record, results_table
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     from forge_yade.analysis.agreement import Values
     from forge_yade.schemas.base import Column
+    from forge_yade.schemas.plugins import KindOfTest
 
     Metrics = dict[str, Values]
-    """Each metric's values, by name, in the order of `METRICS`."""
+    """Each result's values, by name, in the order of the test's `test.toml`."""
 
 
 class ResultsError(Exception):
@@ -77,6 +76,12 @@ class PlannedVariation:
     runs: tuple[tuple[int, str], ...]
     """Each planned run's replicate and ID, by replicate."""
 
+    settings: Mapping[str, Any]
+    """Its test's settings, each with its value."""
+
+    specimen: Mapping[str, Any]
+    """Its specimen's shape: the kind, and the dimensions in metres."""
+
 
 @dataclass(frozen=True)
 class PlannedStudy:
@@ -85,8 +90,8 @@ class PlannedStudy:
     name: str
     """The study's name: its folder in `studies/`."""
 
-    loading: Loading
-    """Its protocol's loading type, which names its metrics."""
+    kind: KindOfTest
+    """Its kind of test, which computes its results."""
 
     variations: tuple[PlannedVariation, ...]
     """Its variations, in its order."""
@@ -129,7 +134,6 @@ def build_results(
         message = f"{study.name} has no complete runs to compute results from"
         raise ResultsError(message)
     results_id = identity_id(identity)
-    loading = study.loading
     parent = store / RESULTS / study.name
     folder = parent / results_id
     if folder.exists():
@@ -137,13 +141,16 @@ def build_results(
         return Built(results_id, folder, made=False, runs=runs)
     reader = RunReader(store)
     rows = [
-        (variation.name, run, _metrics(reader, run.run_id, loading))
-        for variation in identity.variations
+        (planned.name, run, _metrics(reader, run.run_id, study.kind, planned))
+        for planned, variation in zip(
+            study.variations, identity.variations, strict=True
+        )
         for run in variation.runs
     ]
+    columns = study.kind.about.result_columns()
     tables = {
-        METRICS_FILE: _metrics_table(loading, rows),
-        STATISTICS_FILE: _statistics_table(loading, identity, rows),
+        METRICS_FILE: _metrics_table(columns, rows),
+        STATISTICS_FILE: _statistics_table(columns, identity, rows),
     }
     record = ResultsProvenance(
         format=FORMAT,
@@ -164,13 +171,13 @@ def run_metrics(store: Path, study: PlannedStudy) -> Metrics:
     """Return the metrics of a study's complete runs, without writing anything."""
     reader = RunReader(store)
     found: Metrics = {
-        metric.name: {variation.name: {} for variation in study.variations}
-        for metric in METRICS[study.loading]
+        name: {variation.name: {} for variation in study.variations}
+        for name in study.kind.about.results
     }
     for variation in study.variations:
         for replicate, run_id in variation.runs:
             if run_state(store, run_id) == "complete":
-                metrics = _metrics(reader, run_id, study.loading)
+                metrics = _metrics(reader, run_id, study.kind, variation)
                 for name, value in metrics.items():
                     found[name][variation.name][replicate] = value
     return found
@@ -185,9 +192,9 @@ def results_metrics(folder: Path, shown: str) -> tuple[ResultsIdentity, Metrics]
     record = results_record(folder, shown)
     identity = record.identity
     data = results_table(folder, record, METRICS_FILE, shown)
-    table = csv.reader(io.StringIO(data.decode("utf-8")))
-    names = [column.name for column in metrics_columns(identity.loading)]
-    rows = {(row[1], int(row[2]), row[0]): row for row in list(table)[1:]}
+    # The names are the file's own: the test's plugin may have changed since.
+    names, *lines = csv.reader(io.StringIO(data.decode("utf-8")))
+    rows = {(row[1], int(row[2]), row[0]): row for row in lines}
     listed = [
         (variation.name, run.replicate, run.run_id)
         for variation in identity.variations
@@ -217,7 +224,7 @@ def _identity(
     """Return what the results are computed from: the complete runs, among others."""
     return ResultsIdentity(
         study=study.name,
-        loading=study.loading,
+        loading=study.kind.name,
         variations=[
             ResultsVariation(
                 name=variation.name,
@@ -229,7 +236,7 @@ def _identity(
             )
             for variation in study.variations
         ],
-        analysis=analysis_fingerprint(package),
+        analysis=analysis_fingerprint(study.kind, package),
         environment=environment,
     )
 
@@ -249,21 +256,25 @@ def _check(folder: Path) -> None:
         raise ResultsError(str(error)) from error
 
 
-def _metrics(reader: RunReader, run_id: str, loading: Loading) -> dict[str, float]:
-    """Return a complete run's metrics, computed from its `series.csv`."""
+def _metrics(
+    reader: RunReader, run_id: str, kind: KindOfTest, variation: PlannedVariation
+) -> dict[str, float]:
+    """Return a complete run's results, computed from its `series.csv`."""
     shown = f"runs/{run_id}/{SERIES_FILE}"
-    columns = _curve(reader.output(run_id, SERIES_FILE), loading, shown)
+    columns = _curve(reader.output(run_id, SERIES_FILE), kind, shown)
+    # The plugin gets what a lab's curve has too, so no steps or times (CAL-2).
+    curve = {name: columns[name] for name in kind.about.measures}
     try:
-        return COMPUTE[loading](*(columns[name] for name in CURVES[loading]))
-    except MetricError as error:
+        return kind.results(curve, variation.settings, variation.specimen)
+    except ValueError as error:
         message = f"{shown}: {error}"
         raise ResultsError(message) from error
 
 
-def _curve(data: bytes, loading: Loading, shown: str) -> dict[str, list[float]]:
+def _curve(data: bytes, kind: KindOfTest, shown: str) -> dict[str, list[float]]:
     """Return a `series.csv`'s columns, by name, checked to be finite numbers."""
     rows = csv.reader(io.StringIO(data.decode("utf-8")))
-    names = [column.name for column in SERIES[loading]]
+    names = [column.name for column in kind.about.series_columns()]
     header = next(rows, [])
     if header != names:
         message = f"{shown}: its columns are {header}, not {names}"
@@ -287,18 +298,18 @@ Row = tuple[str, ResultsRun, dict[str, float]]
 """A row of `metrics.csv`: the variation, the run, and its metrics."""
 
 
-def _metrics_table(loading: Loading, rows: list[Row]) -> bytes:
+def _metrics_table(results: Sequence[Column], rows: list[Row]) -> bytes:
     """Return `metrics.csv`: a row per complete run, by variation, then replicate."""
-    names = [metric.name for metric in METRICS[loading]]
+    names = [result.name for result in results]
     body = [
         [run.run_id, variation, str(run.replicate), *(repr(found[n]) for n in names)]
         for variation, run, found in rows
     ]
-    return _table(metrics_columns(loading), body)
+    return _table(metrics_columns(results), body)
 
 
 def _statistics_table(
-    loading: Loading, identity: ResultsIdentity, rows: list[Row]
+    results: Sequence[Column], identity: ResultsIdentity, rows: list[Row]
 ) -> bytes:
     """Return `statistics.csv`: each variation's mean and deviation per metric.
 
@@ -309,12 +320,12 @@ def _statistics_table(
     for variation in identity.variations:
         found = [metrics for name, _, metrics in rows if name == variation.name]
         line = [variation.name, str(len(found))]
-        for metric in METRICS[loading]:
-            values = [metrics[metric.name] for metrics in found]
+        for result in results:
+            values = [metrics[result.name] for metrics in found]
             line.append(repr(statistics.fmean(values)) if values else "")
             line.append(repr(statistics.stdev(values)) if len(values) > 1 else "")
         body.append(line)
-    return _table(statistics_columns(loading), body)
+    return _table(statistics_columns(results), body)
 
 
 def _table(columns: Sequence[Column], body: list[list[str]]) -> bytes:

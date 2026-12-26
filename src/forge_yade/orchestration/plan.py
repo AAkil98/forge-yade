@@ -63,6 +63,7 @@ if TYPE_CHECKING:
     from pydantic import JsonValue
 
     from forge_yade.config.study import Study, Variation
+    from forge_yade.schemas.plugins import KindOfTest
     from forge_yade.store.directories import State as Found
 
 State = Literal["new", "done", "stale", "failed"]
@@ -101,6 +102,9 @@ class PlannedRun:
 
     inputs: RunInputs
     """Its inputs, as the launcher will write them."""
+
+    kind: KindOfTest
+    """Its kind of test, whose `loading.py` carries it out."""
 
     state: State
     """What it needs."""
@@ -145,6 +149,7 @@ def make_plan(
     """
     packings, runs = defined_runs(study, environment_id, package)
     packing_keys, run_keys = _stored_keys(store)
+    kinds = {variation.name: variation.kind for variation in study.variations}
     return Plan(
         study=study.name,
         packings=[
@@ -162,6 +167,7 @@ def make_plan(
                 variation=name,
                 replicate=replicate,
                 inputs=inputs,
+                kind=kinds[name],
                 state=_state(
                     run_state(store, inputs.run_id),
                     stale=_run_key(
@@ -194,7 +200,7 @@ def defined_runs(
     defined: dict[str, str] = {}
     for variation in study.variations:
         run_code = run_fingerprint(
-            variation.material.contact_model, variation.protocol.loading, package
+            variation.material.contact_model, variation.kind, package
         )
         for replicate in range(1, settings.replicates + 1):
             packing_seed = seed(settings.seed, replicate, "packing")

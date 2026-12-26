@@ -5,6 +5,10 @@ The launcher starts it on the threads the inputs ask for (REPRO-5)::
 
     yade -j<threads> -n -x <package>/sim/__main__.py packing <packing-dir>
     yade -j<threads> -n -x <package>/sim/__main__.py run <run-dir> <packing-dir>
+        <loading.py> <measures>
+
+`<loading.py>` is the script of the run's kind of test, and `<measures>` names
+what it records, in order, separated by commas (decision 0032).
 
 It makes the packing or carries out the run. Then, last, it writes
 `outcome.json` into the packing or run directory: the YADE version, the
@@ -36,7 +40,10 @@ from forge_yade.sim.run import run
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-USAGE = "usage: sim/__main__.py packing <packing-dir> | run <run-dir> <packing-dir>"
+USAGE = (
+    "usage: sim/__main__.py packing <packing-dir>"
+    " | run <run-dir> <packing-dir> <loading.py> <measures>"
+)
 
 USAGE_ERROR = 2
 """The exit status for arguments the entry can't use."""
@@ -49,9 +56,10 @@ def main(arguments: Sequence[str]) -> int:
         case ["packing", packing]:
             directory = Path(packing)
             work = partial(generate, directory)
-        case ["run", run_directory, packing]:
+        case ["run", run_directory, packing, loading, measures]:
             directory = Path(run_directory)
-            work = partial(run, directory, Path(packing))
+            names = measures.split(",")
+            work = partial(run, directory, Path(packing), Path(loading), names)
         case _:
             print(USAGE, file=sys.stderr)
             return USAGE_ERROR

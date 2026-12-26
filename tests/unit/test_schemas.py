@@ -25,9 +25,8 @@ from forge_yade.schemas.catalog import (
     Growth,
     Material,
     PackingRecipe,
-    Platens,
+    Protocol,
     Specimen,
-    UniaxialCompression,
 )
 from forge_yade.schemas.run_directory import Failure, RunProvenance
 from forge_yade.schemas.study import StudyConfig
@@ -42,7 +41,7 @@ CATALOG: dict[str, type[Model]] = {
     "materials": Material,
     "packings": PackingRecipe,
     "specimens": Specimen,
-    "protocols": UniaxialCompression,
+    "protocols": Protocol,
 }
 SCHEMAS = [*CATALOG.values(), StudyConfig]
 
@@ -126,8 +125,6 @@ def test_every_schema_has_an_example() -> None:
         (PackingRecipe, PACKING, "method.numerics.colour"),
         (PackingRecipe, PACKING, "method.contacts.colour"),
         (Specimen, SPECIMEN, "colour"),
-        (UniaxialCompression, PROTOCOL, "colour"),
-        (UniaxialCompression, PROTOCOL, "platens.colour"),
         (StudyConfig, SWEEP, "colour"),
         (StudyConfig, SWEEP, "study.colour"),
         (StudyConfig, SWEEP, "study.computing.colour"),
@@ -155,7 +152,12 @@ def test_an_unknown_key_is_an_error(
         (PackingRecipe, PACKING, "method.kind", "random-dense-pack"),
         (PackingRecipe, PACKING, "method.growth_steps", 60.0),
         (Specimen, SPECIMEN, "packing", "../cube-50mm"),
-        (UniaxialCompression, PROTOCOL, "max_steps", 2.0e6),
+        (Protocol, PROTOCOL, "loading", "Uniaxial compression"),
+        (Protocol, PROTOCOL, "strain_rate", "fast"),
+        (Protocol, PROTOCOL, "strain_rate", True),
+        (Protocol, PROTOCOL, "strain_rate", math.nan),
+        (Protocol, PROTOCOL, "platens.young", "stiff"),
+        (Protocol, PROTOCOL, "platens.young", {"deeper": 1.0}),
         (StudyConfig, SWEEP, "study.replicates", 14.0),
         (StudyConfig, SWEEP, "study.replicates", True),
         (StudyConfig, SWEEP, "study.key_metrics", "peak_stress"),
@@ -183,12 +185,6 @@ def test_a_wrong_type_or_form_is_an_error(
         (PackingRecipe, PACKING, "method.numerics.damping", 1.0),
         (PackingRecipe, PACKING, "method.contacts.young", 0.0),
         (PackingRecipe, PACKING, "method.contacts.friction_angle", math.pi / 2),
-        (UniaxialCompression, PROTOCOL, "strain_rate", 0.05),
-        (UniaxialCompression, PROTOCOL, "stop_after_peak", 1.0),
-        (UniaxialCompression, PROTOCOL, "seating_strain", 0.0),
-        (UniaxialCompression, PROTOCOL, "platens.young", 0.0),
-        (UniaxialCompression, PROTOCOL, "platens.poisson", -0.1),
-        (UniaxialCompression, PROTOCOL, "platens.friction_angle", math.pi / 2),
         (StudyConfig, SWEEP, "study.replicates", 0),
         (StudyConfig, SWEEP, "base.numerics.threads", 0),
     ],
@@ -296,31 +292,15 @@ def test_every_setting_of_the_packing_method_is_required(dotted: str) -> None:
     assert errors(PackingRecipe, changed(PACKING, dotted, DELETE)) == ["missing"]
 
 
-@pytest.mark.req("ARCH-3")
-@pytest.mark.parametrize(
-    "dotted",
-    [
-        *(n for n in UniaxialCompression.model_fields if n != "seating_strain"),
-        *(f"platens.{name}" for name in Platens.model_fields),
-    ],
-)
-def test_every_setting_of_the_protocol_is_required(dotted: str) -> None:
-    """So no default in our code can change a run (decision 0011).
-
-    Runs made before decision 0016 have no `seating_strain`, so the schema
-    can't require it. Loading a study does (test_config.py).
-    """
-    deleted = changed(PROTOCOL, dotted, DELETE)
-    assert errors(UniaxialCompression, deleted) == ["missing"]
-
-
-@pytest.mark.req("EXP-1")
-def test_the_specimen_is_seated_before_the_test_stops() -> None:
-    """Otherwise `stop_after_peak` could never apply (decision 0016)."""
-    stop = read(PROTOCOL)["stop_strain"]
-    with pytest.raises(ValidationError, match="stop_strain before seating_strain"):
-        UniaxialCompression.model_validate(changed(PROTOCOL, "seating_strain", stop))
-    UniaxialCompression.model_validate(changed(PROTOCOL, "seating_strain", stop / 2))
+@pytest.mark.req("ARCH-11", "APP-9")
+def test_a_protocol_holds_the_settings_of_any_test() -> None:
+    """By name, whole numbers and others as written; its plugin checks them."""
+    found = Protocol.model_validate(
+        {"loading": "three-point-bending", "steps": 3, "span": 0.1, "load": {"r": 1.0}}
+    )
+    assert found.settings == {"steps": 3, "span": 0.1, "load": {"r": 1.0}}
+    assert [type(value) for value in found.settings.values()] == [int, float, dict]
+    assert errors(Protocol, changed(PROTOCOL, "loading", DELETE)) == ["missing"]
 
 
 @pytest.mark.req("EXP-11")

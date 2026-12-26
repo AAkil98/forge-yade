@@ -20,9 +20,12 @@ from pydantic import TypeAdapter
 from forge_yade.config import files
 from forge_yade.config.catalog import Catalog
 from forge_yade.config.files import ConfigError
+from forge_yade.config.plugins import TESTS
 from forge_yade.config.study import load_study, resolve, variation_name
+from forge_yade.schemas.ids import canonical_json
 from forge_yade.schemas.paper import PAPER_FILE, PaperConfig, PaperName
 from forge_yade.schemas.study import StudyConfig
+from tests.unit.kinds import COMPRESSION, copy_compression
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -74,6 +77,8 @@ def load_every_config(root: Path) -> list[str]:
     studies = sorted((root / "studies").glob("*/study.toml"))
     for path in studies:
         load_study(root, path.parent.name, catalog)
+    for path in sorted((root / TESTS).glob("*/")):
+        catalog.kind_of_test(path.name)
     papers = sorted((root / "papers").glob(f"*/{PAPER_FILE}"))
     for path in papers:
         shown = path.relative_to(root).as_posix()
@@ -121,7 +126,9 @@ def test_a_sweep_varies_its_last_axis_fastest() -> None:
         "specimen.material": ["cc-400-cpm", "cc-600-cpm"],
         "protocol.strain_rate": [-0.05, -0.005],
     }
-    assert [(v.names.material, v.protocol.strain_rate) for v in resolved(data)] == [
+    assert [
+        (v.names.material, v.protocol.settings["strain_rate"]) for v in resolved(data)
+    ] == [
         ("cc-400-cpm", -0.05),
         ("cc-400-cpm", -0.005),
         ("cc-600-cpm", -0.05),
@@ -133,11 +140,11 @@ def test_a_sweep_varies_its_last_axis_fastest() -> None:
 def test_listed_variations_set_their_own_values() -> None:
     """What a variation doesn't set keeps the catalog's value."""
     first, second = load_study(EXAMPLES, "rate-check").variations
-    assert (first.protocol.strain_rate, first.protocol.max_steps) == (-0.05, 2_000_000)
-    assert (second.protocol.strain_rate, second.protocol.max_steps) == (
-        -0.005,
-        20_000_000,
-    )
+    found = [
+        (v.protocol.settings["strain_rate"], v.protocol.settings["max_steps"])
+        for v in (first, second)
+    ]
+    assert found == [(-0.05, 2_000_000), (-0.005, 20_000_000)]
     assert (first.numerics.threads, second.numerics.threads) == (2, 2)
 
 
@@ -158,7 +165,7 @@ def test_listed_variations_set_their_own_values() -> None:
             ["doi:10.0000/other"],
             lambda v: v.material.origin.references,
         ),
-        ("protocol.strain_rate", -0.01, lambda v: v.protocol.strain_rate),
+        ("protocol.strain_rate", -0.01, lambda v: v.protocol.settings["strain_rate"]),
         ("numerics.damping", 0.1, lambda v: v.numerics.damping),
         ("numerics.threads", 4, lambda v: v.numerics.threads),
     ],
@@ -269,10 +276,10 @@ def test_a_variation_defined_twice_is_an_error(
         ("protocol.strain_rat", -0.05, "no such parameter"),
         ("packing.particles.radius.mean", 1.0e-3, "no such parameter"),
         ("structure.pores", 0.3, "a path starts with specimen, packing, material"),
-        ("protocol.max_steps", 2.0e7, "Input should be a valid integer"),
-        ("protocol.strain_rate", "fast", "Input should be a valid number"),
-        ("protocol.strain_rate", True, "Input should be a valid number"),
-        ("protocol.strain_rate", 0.05, "Input should be less than 0"),
+        ("protocol.max_steps", 2.0e7, "20000000.0 isn't a whole number"),
+        ("protocol.strain_rate", "fast", "'fast' isn't a number"),
+        ("protocol.strain_rate", True, "True isn't a number"),
+        ("protocol.strain_rate", 0.05, "0.05 isn't below 0"),
         ("material.origin.references", [], "List should have at least 1 item"),
         ("specimen.material", "../cc-400-cpm", "String should match pattern"),
         (
@@ -312,7 +319,7 @@ def test_a_bad_sweep_value_is_reported_once() -> None:
         "protocol.strain_rate": [-0.05, 0.05],
     }
     assert problems(data) == [
-        f"{SHOWN}: [sweep] protocol.strain_rate = 0.05: Input should be less than 0"
+        f"{SHOWN}: [sweep] protocol.strain_rate = 0.05: 0.05 isn't below 0"
     ]
 
 
@@ -433,32 +440,133 @@ def test_a_bad_study_file_is_an_error(copied: Path, start: str, message: str) ->
         load_study(copied, "density-sweep")
 
 
-@pytest.mark.req("ARCH-3")
-def test_a_protocol_without_a_seating_strain_is_an_error(copied: Path) -> None:
-    """The schema allows it, for older runs, but no new run may lack it (0016)."""
-    path = copied / "catalog/protocols/uniaxial-compression.toml"
+# Tests of a protocol's settings, which its plugin checks (decision 0031).
+
+PROTOCOL = "catalog/protocols/uniaxial-compression.toml"
+FROM_PROTOCOL = (
+    "studies/density-sweep/study.toml: [base] protocol = 'uniaxial-compression':"
+    f" {PROTOCOL}: "
+)
+
+
+def without(copied: Path, setting: str) -> None:
+    """Leave a setting out of the copied protocol."""
+    path = copied / PROTOCOL
     lines = path.read_text().splitlines(keepends=True)
-    kept = [line for line in lines if not line.startswith("seating_strain")]
+    kept = [line for line in lines if not line.startswith(setting)]
     assert len(kept) == len(lines) - 1
     path.write_text("".join(kept))
+
+
+def protocol_problems(copied: Path) -> list[str]:
+    """Return the problems of the study that uses the copied protocol."""
     with pytest.raises(ConfigError) as raised:
         load_study(copied, "density-sweep")
-    (problem,) = str(raised.value).splitlines()
-    assert problem.startswith(
-        "studies/density-sweep/study.toml: [base] protocol = 'uniaxial-compression':"
-        " catalog/protocols/uniaxial-compression.toml: seating_strain: missing"
-    )
+    lines = str(raised.value).splitlines()
+    assert all(line.startswith(FROM_PROTOCOL) for line in lines)
+    return [line.removeprefix(FROM_PROTOCOL) for line in lines]
+
+
+@pytest.mark.req("ARCH-3", "APP-9")
+@pytest.mark.parametrize("setting", ["seating_strain", "max_steps", "young"])
+def test_a_setting_left_out_takes_its_default_and_is_recorded(
+    copied: Path, setting: str
+) -> None:
+    """Every value that a run had is in its inputs, wherever it came from."""
+    without(copied, setting)
+    values = load_study(copied, "density-sweep").variations[0].protocol.settings
+    about = COMPRESSION.about.complete({})
+    if setting == "young":
+        values, about = values["platens"], about["platens"]
+    assert values[setting] == about[setting]
 
 
 @pytest.mark.req("ARCH-3")
-def test_a_study_can_set_the_seating_strain_itself(copied: Path) -> None:
-    """As any other parameter, by its dotted path, where the entry has none."""
-    path = copied / "catalog/protocols/uniaxial-compression.toml"
-    path.write_text(path.read_text().replace("seating_strain", "# seating_strain"))
+def test_a_study_can_set_a_setting_that_its_protocol_leaves_out(copied: Path) -> None:
+    """As any other parameter, by its dotted path."""
+    without(copied, "seating_strain")
     seating = -5e-4
     data = base_only({"protocol.seating_strain": seating})
     (variation,) = resolve(StudyConfig.model_validate(data), Catalog(copied), SHOWN)
-    assert variation.protocol.seating_strain == seating
+    assert variation.protocol.settings["seating_strain"] == seating
+
+
+@pytest.mark.req("EXP-1", "APP-9")
+def test_every_problem_of_a_protocol_is_listed(copied: Path) -> None:
+    """Unknown names and bad values, at both levels, each with its file."""
+    path = copied / PROTOCOL
+    text = path.read_text().replace("stop_after_peak = 0.7", "stop_after_peak = 1.0")
+    text = text.replace("poisson = 0.3", "poisson = -0.1\ncolour = 'red'")
+    path.write_text(f"weight = 1.0\n{text}")
+    assert protocol_problems(copied) == [
+        "weight: no such setting",
+        "platens.colour: no such setting",
+        "platens.poisson: -0.1 isn't at least 0",
+        "stop_after_peak: 1.0 isn't below 1",
+    ]
+
+
+@pytest.mark.req("EXP-1", "APP-9")
+@pytest.mark.parametrize(
+    ("line", "problem"),
+    [
+        ("", "loading: it must name a kind of test"),
+        ("loading = 3\n", "loading: it must name a kind of test"),
+        ('loading = "torsion"\n', "loading: catalog/tests/torsion/ doesn't exist, so"),
+    ],
+    ids=["missing", "not a name", "unknown"],
+)
+def test_a_protocol_names_a_kind_of_test_that_exists(
+    copied: Path, line: str, problem: str
+) -> None:
+    """Without it, no setting means anything."""
+    path = copied / PROTOCOL
+    path.write_text(
+        path.read_text().replace('loading = "uniaxial-compression"\n', line)
+    )
+    (found,) = protocol_problems(copied)
+    assert found.startswith(problem)
+
+
+@pytest.mark.req("EXP-1", "APP-9")
+def test_settings_that_clash_are_an_error_wherever_they_were_set(copied: Path) -> None:
+    """The plugin's `problems` says that a specimen is seated before the test stops.
+
+    Otherwise the stress after its peak could never stop it (decision 0016).
+    """
+    clash = "the test would reach stop_strain before seating_strain"
+    stop = read(copied / PROTOCOL)["stop_strain"]
+    assert problems(base_only({"protocol.seating_strain": stop})) == [
+        f"{SHOWN}: protocol, once set: {clash}"
+    ]
+    resolved(base_only({"protocol.seating_strain": stop / 2}))
+    path = copied / PROTOCOL
+    path.write_text(
+        path.read_text().replace("seating_strain = -1.0e-3", f"seating_strain = {stop}")
+    )
+    assert protocol_problems(copied) == [clash]
+
+
+@pytest.mark.req("EXP-1", "APP-9")
+def test_a_plugin_whose_check_fails_is_named(copied: Path) -> None:
+    """Rather than ending forge with a traceback."""
+    script = copy_compression(copied) / "results.py"
+    script.write_text(script.read_text() + "\ndef problems(settings):\n    1 / 0\n")
+    (found,) = protocol_problems(copied)
+    assert found == (
+        "catalog/tests/uniaxial-compression/results.py: problems failed:"
+        " ZeroDivisionError: division by zero"
+    )
+
+
+@pytest.mark.req("DATA-6")
+def test_a_whole_number_in_an_ordinary_setting_gives_the_same_protocol() -> None:
+    """`-1` and `-1.0` give a run the same ID."""
+    one, other = (
+        resolved(base_only({"protocol.strain_rate": rate}))[0].protocol
+        for rate in (-1, -1.0)
+    )
+    assert canonical_json(one) == canonical_json(other)
 
 
 # Tests of loading every config, for ARCH-11.

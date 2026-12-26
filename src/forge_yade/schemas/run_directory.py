@@ -30,7 +30,7 @@ from forge_yade.schemas.catalog import (
     CpmValues,
     Literature,
     PackingRecipe,
-    UniaxialCompression,
+    Protocol,
 )
 from forge_yade.schemas.ids import identity_id
 from forge_yade.schemas.study import Numerics
@@ -50,7 +50,8 @@ PACKING_FILE = "packing.npz"
 """A packing directory's output: its arrays are `PACKING_ARRAYS`."""
 
 SERIES_FILE = "series.csv"
-"""A run's measurements over time: its columns are `SERIES`'s."""
+"""A run's measurements over time: its columns are
+`SERIES_COLUMNS`, then what the test measures."""
 
 OUTCOME_FILE = "outcome.json"
 """How the simulation says it ended: written last, by YADE (decision 0012)."""
@@ -135,7 +136,7 @@ class RunIdentity(Model):
     material: CpmValues
     """The material's values (ARCH-3)."""
 
-    protocol: UniaxialCompression
+    protocol: Protocol
     """The test protocol."""
 
     numerics: Numerics
@@ -466,30 +467,12 @@ PACKING_ARRAYS: tuple[Array, ...] = (
 """The arrays of a packing directory's `packing.npz`, which holds no others
 (decision 0009)."""
 
-SERIES: dict[str, tuple[Column, ...]] = {
-    "uniaxial-compression": (
-        Column(name="step", unit="1", meaning="The step the row was recorded at."),
-        Column(name="time", unit="s", meaning="Simulated time."),
-        Column(
-            name="axial_strain",
-            unit="1",
-            meaning=(
-                "Strain along z: the change in the platens' gap over their"
-                " initial gap, negative in compression (decision 0011)."
-            ),
-        ),
-        Column(
-            name="axial_stress",
-            unit="Pa",
-            meaning=(
-                "Nominal stress along z: the mean force of the spheres on the"
-                " two platens over the specimen's initial cross-section,"
-                " negative in compression (decision 0011)."
-            ),
-        ),
-    ),
-}
-"""The columns of `series.csv`, by the protocol's loading type."""
+SERIES_COLUMNS: tuple[Column, ...] = (
+    Column(name="step", unit="1", meaning="The step the row was recorded at."),
+    Column(name="time", unit="s", meaning="Simulated time."),
+)
+"""The first columns of every `series.csv`. The test's measures come after them,
+in the order of its plugin's `test.toml` (decision 0031)."""
 
 
 def read[T: Model](path: Path, schema: type[T]) -> T:

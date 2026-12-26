@@ -9,23 +9,22 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
-from forge_yade.schemas.run_directory import SERIES
-
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
     from pathlib import Path
 
 
 @contextmanager
-def series(path: Path, loading: str) -> Iterator[Callable[[Sequence[float]], None]]:
+def series(
+    path: Path, columns: Sequence[str]
+) -> Iterator[Callable[[Sequence[float]], None]]:
     """Write `series.csv`: a header, then each row given to the yielded writer.
 
-    The header is the loading type's columns (`SERIES`). Integers are written
-    as they are, and floats in the shortest form that reads back to the same
-    float, so the file holds what was measured, to the bit. A file that
-    already exists is refused: a run only writes new files.
+    The header is `columns`, the columns' names. Integers are written as they
+    are, and floats in the shortest form that reads back to the same float, so
+    the file holds what was measured, to the bit. A file that already exists is
+    refused: a run only writes new files.
     """
-    columns = [column.name for column in SERIES[loading]]
     with path.open("x", encoding="utf-8", newline="") as file:
         file.write(",".join(columns) + "\n")
 
