@@ -56,11 +56,16 @@ glossary's terms with its meanings (CONCEPT-1).
 - Stage explicit paths. Never `git add -A` or `git add .`: untracked scratch
   files must stay out of commits.
 - Open a pull request whose title is a conventional commit message. The
-  project lead squash-merges it after CI passes.
+  project lead squash-merges it after CI passes, or approves it earlier and lets
+  GitHub merge it then (auto-merge). Never turn that on without their approval
+  of that pull request.
 - GitHub enforces this on `main` (ruleset `main`, no bypass, set
   2026-12-21): changes only through pull requests, squash merges only, both
   CI checks passing, and the branch up to date with `main`. Merged branches
   delete themselves.
+- CI leaves out the tests that run YADE for a branch that changes only
+  documents: `docs/`, and the Markdown files at the top of the repo (decision
+  0030).
 - Squash merges leave a merged branch's commits out of `main`, so
   `git branch -d` calls it unmerged. Before deleting one with `-D`, check
   that its tip is the head of its merged pull request.

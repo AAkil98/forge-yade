@@ -3,14 +3,15 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-26, by Claude, as `m2/specs` goes up for merging
-- **main:** 1411129 (#76), before that merge · **spec:** spec-v1 (ed0c732),
+- **Updated:** 2026-12-26, by Claude, as `m2/faster-ci` goes up for merging
+- **main:** e4c3660 (#77), before that merge · **spec:** spec-v1 (ed0c732),
   amended since by decisions 0003 to 0006, 0008, 0010, 0012 to 0015 and 0021 to
-  0024. 0029 overrides its §12 until it's updated. The host contract is amended
+  0024. Until it's updated, 0029 overrides its §12, and 0030 what it says about
+  CI (QUAL-5, QUAL-8, QUAL-12, §10.5). The host contract is amended
   by 0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009,
   0011, 0012, 0016, 0022, 0026 and 0027; the data store contract (0010) by 0013
-- **Active branch:** `m2/specs`, with its pull request open. Once it's merged,
-  each unit of code gets a branch of its own from `main`
+- **Active branch:** `m2/faster-ci`, with its pull request open. The next is
+  `m2/plugin-contract`, from `main`
 - **Milestone:** M1 is built, and all five of its criteria pass. Only the spec
   update keeps it open. M2 has its specification, and no code yet.
 
@@ -35,12 +36,21 @@ history is the session log.
 
 **The next step is the first of 0029's five:** compression becomes a plugin.
 Contracts come before code (ARCH-10), so its first unit is the plugin's
-contract: `docs/interfaces/test-plugin.md`, and the schema for `test.toml`. Two
-things to settle along with it:
+contract: `docs/interfaces/test-plugin.md`, and the schema for `test.toml`. To
+settle along with it:
 
 - tests will cite `APP-` requirements, and `tools/check_spec.py` reads one spec
   and calls any other ID an error (the last row of section 6);
-- §4.5's question 2: where checks between two settings go.
+- §4.5's question 2 is answered: checks between two settings go in a function
+  in the plugin's `results.py` (the lead, 2026-12-26). Write it into the
+  interface's spec.
+
+What the code showed, for the contract:
+
+- compression's settings come in groups (`protocol.platens.young`), and the
+  spec's example has only single ones. The contract needs groups;
+- M1's stored runs hold compression's settings in today's form, which forge has
+  to keep reading (ARCH-11). The contract says how the old form maps to the new.
 
 **Alongside, the Windows trials** (§4.5's question 1). The lead has to be at
 that computer. Claude offered to prepare a short list of commands to run there,
@@ -138,6 +148,12 @@ closing M1 needs:
 
 ## CI and the quick tier
 
+- **Since decision 0030,** a branch that changes only documents gets the quick
+  tier in CI. Expected: 1 to 2 min. Measure it on the first such push, and check
+  that its log says which tests were left out.
+- **Auto-merge is on** (the lead, 2026-12-26). The lead's approval of a pull
+  request is still needed before turning it on for that one:
+  `gh pr merge <number> --auto --squash`.
 - **The quick tier takes 28 s on the Mac,** down from 58: its tests run in six
   processes (#73). About half of the tests' time goes to reading the repo
   through Docker's file sharing: on a copy inside the container they took 9.6 s
@@ -360,8 +376,8 @@ committed exhibits, so look twice before deleting anything there.
     attempt, before decision 0016;
   - the session's scratchpad holds a copy of YADE's source and trial scripts.
     It's gone at the next reboot, and nothing depends on it;
-  - branches: `main`, the parked `m1/studies-spec`, and `m2/specs` until it's
-    merged;
+  - branches: `main`, the parked `m1/studies-spec`, and `m2/faster-ci` until
+    it's merged;
   - the M1 status report, `~/code/drafts/forge-yade-state-of-M1-latest.md`, is
     from 2026-12-23, so it's out of date.
 - **Still true from before:**

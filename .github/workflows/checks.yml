@@ -41,8 +41,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The full tier (QUAL-5), through the forge script as on any machine:
+      # The full tier (QUAL-5), or the quick one for a branch that changes only
+      # documents (decision 0030), through the forge script as on any machine:
       # Docker pulls the pinned dev image by its digest, and runs it as the
       # host user, without the network (docs/interfaces/host.md).
       - name: Code checks and tests
-        run: ./forge test
+        run: tools/ci-tests.sh
