@@ -3,9 +3,9 @@
 
 Covers catalog/tests/uniaxial-compression/loading.py, sim/loading.py,
 sim/recorders.py and sim/run.py. One packing, grown once for the module in a
-40 mm cube (about 540 spheres), is loaded with the example run's material values, which are
-made up. The platens move at a strain rate of -1/s, faster than a real
-test's, so each test takes seconds.
+40 mm cube (about 540 spheres), is loaded with the example run's material
+values, which are made up. The platens move at a strain rate of -1/s, faster
+than a real test's, so each test takes seconds.
 """
 
 from __future__ import annotations

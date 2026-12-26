@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 
 from pydantic import Discriminator, Field, Tag, model_validator
@@ -364,6 +364,10 @@ class KindOfTest:
 
     `config/` reads it, and the components that need it are given it, so none
     of them has to know where plugins are, or what kinds there are (APP-8).
+
+    Two are equal if they're of the same folder and say the same. The functions
+    don't count, since each reading makes new ones: whether a script changed is
+    the fingerprints' to say.
     """
 
     name: str
@@ -378,10 +382,10 @@ class KindOfTest:
     results: Callable[
         [Mapping[str, Sequence[float]], Mapping[str, Any], Mapping[str, Any]],
         dict[str, float],
-    ]
+    ] = field(compare=False)
     """Runs its `results.py` on a curve, the settings and the specimen's shape, and
     returns each result, in `test.toml`'s order. Raises a `ValueError` that says
     why if the curve can't give one."""
 
-    problems: Callable[[Mapping[str, Any]], list[str]]
+    problems: Callable[[Mapping[str, Any]], list[str]] = field(compare=False)
     """Runs its `results.py` to find what's wrong between settings."""

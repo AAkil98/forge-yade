@@ -157,10 +157,12 @@ class Script:
         except ValueError:
             raise
         except Exception as error:
-            message = (
-                f"{self.shown}: {function} failed: {type(error).__name__}: {error}"
-            )
-            raise ScriptError(message) from error
+            raise self.failed(function, error) from error
+
+    def failed(self, function: str, error: Exception) -> ScriptError:
+        """Return the error that says a function of the script failed, and how."""
+        kind = type(error).__name__
+        return ScriptError(f"{self.shown}: {function} failed: {kind}: {error}")
 
 
 def _results(
@@ -185,7 +187,13 @@ def _results(
 
 def _problems(script: Script, settings: Mapping[str, Any]) -> list[str]:
     """Run a plugin's `problems`, if it has one."""
-    found = script.call(PROBLEMS, settings)
+    try:
+        found = script.call(PROBLEMS, settings)
+    except ScriptError:
+        raise
+    except ValueError as error:
+        # It returns what's wrong with the settings, so this is a fault of its own.
+        raise script.failed(PROBLEMS, error) from error
     if found is None:
         return []
     if not isinstance(found, list) or not all(isinstance(p, str) for p in found):

@@ -270,6 +270,28 @@ def test_problems_are_the_scripts_or_none_without_the_function(tmp_path: Path) -
         kind.problems({})
 
 
+@pytest.mark.req("APP-9", "EXP-1")
+def test_problems_that_fails_is_told_as_the_scripts_fault(tmp_path: Path) -> None:
+    """Even with a `ValueError`, which `results` would raise about a curve."""
+    source = "import math\ndef problems(settings):\n    return [math.sqrt(-1)]\n"
+    kind = read_kind(write_bending(tmp_path, results=RESULTS + source), "a-test")
+    with pytest.raises(ScriptError, match=r"^a-test/results.py: problems failed: Val"):
+        kind.problems({})
+
+
+@pytest.mark.req("APP-9", "EXP-6")
+def test_two_readings_of_a_plugin_are_equal_until_it_says_something_else(
+    tmp_path: Path,
+) -> None:
+    """So two plans of the same study are."""
+    folder = write_bending(tmp_path)
+    first = read_kind(folder, "a-test")
+    assert read_kind(folder, "a-test") == first
+    about = folder / "test.toml"
+    about.write_text(about.read_text().replace("Three-point bending", "Bending"))
+    assert read_kind(folder, "a-test") != first
+
+
 @pytest.mark.req("APP-9")
 def test_reading_and_running_a_plugin_writes_nothing_beside_it(tmp_path: Path) -> None:
     """No `__pycache__`, in a folder that may be the user's or read-only."""

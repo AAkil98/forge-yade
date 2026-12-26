@@ -284,9 +284,7 @@ def test_adding_a_kind_of_test_changes_no_id(store: Path, tmp_path: Path) -> Non
     root = Path(shutil.copytree(EXAMPLES, tmp_path / "examples"))
     before = planned(store, root=root)
     write_bending(root)
-    after = planned(store, root=root)
-    assert after.packings == before.packings
-    assert [r.inputs for r in after.runs] == [r.inputs for r in before.runs]
+    assert planned(store, root=root) == before
 
 
 @pytest.mark.req("EXP-6")
