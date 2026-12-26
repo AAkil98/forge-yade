@@ -4,8 +4,8 @@
   Nothing is built from this document until the project spec allows it: decision
   0023 lets it be written early, but not built
 - **Companions:** the project specification, `docs/spec/project.md`, called "the
-  project spec" here; the machine learning specification (not started); and the
-  studies specification for cellular concrete (parked draft)
+  project spec" here; the prediction specification, for version 2 (not started);
+  and the studies specification for cellular concrete (parked draft)
 
 This document specifies forge-yade's graphical interface: a desktop app, called
 "the app" here, since "interface" already means a contract between components.
@@ -19,6 +19,9 @@ This document specifies forge-yade's graphical interface: a desktop app, called
 - This document's own requirements are numbered `APP-1`, `APP-2` and so on.
   Every other ID is the project spec's.
 - A section number alone (§1.2) is this document's.
+- **Version 1** is the app that M2 delivers, and this document describes it.
+  **Version 2** adds *prediction*, machine learning above all (decision 0028).
+  Whatever waits for version 2 says so.
 - Each section ends with its open questions, if it has any.
 
 ## 1. Purpose & the user's path
@@ -69,10 +72,10 @@ test is built into it. Cellular concrete and compression are only the first.
 - **Calibration is a study** whose aim is to match lab data. A material is
   *calibrated* when it matches the lab's numbers, and *trusted* once it also
   predicts one that it wasn't fitted to. §2.5 says how.
-- **Machine learning is offered once there's enough to learn from.** When a
-  project holds enough simulations, with varied enough values, the app offers to
-  learn from them and to propose values that match the lab data (APP-10).
-  Calibration doesn't wait for it.
+- **From version 2, machine learning is offered once there's enough to learn
+  from.** When a project holds enough simulations, with varied enough values,
+  the app offers to learn from them and to propose values that match the lab
+  data (APP-10). Calibration doesn't wait for it.
 - **A failure is an answer.** If nothing matches the lab's numbers, the app says
   so, and shows the closest it came.
 - **Nothing is lost.** Every simulation is kept. A user can always go back,
@@ -110,10 +113,11 @@ test is built into it. Cellular concrete and compression are only the first.
   under the same contract that a user's will follow (§4). The first version has
   two, compression and bending, because a contract that has served only one test
   is unproven.
-- **APP-10:** Machine learning MUST be optional. It learns only from the
-  project's own simulations, and lab data is only the target. The app MUST show
-  how well it predicts simulations it hasn't learned from, before the user
-  relies on it. Whether that's good enough is the user's decision.
+- **APP-10:** Machine learning comes with version 2, and MUST be optional. It
+  learns only from the project's own simulations, and lab data is only the
+  target. The app MUST show how well it predicts simulations it hasn't learned
+  from, before the user relies on it. Whether that's good enough is the user's
+  decision.
 
 **Success:** someone who knows DEM but has never seen forge-yade installs the
 app on their own machine, runs a material of their own through a test,
@@ -123,25 +127,27 @@ scatter and a report, the same day, using only the documentation.
 - The day includes the downloads and the simulations.
 - It's shown with at least one person who had no part in building forge-yade.
 - Their material has to suit CPM, the only contact model so far.
-- Machine learning has its own test, in the machine learning spec.
+- Prediction will have its own test, in its specification.
 
 ### 1.6 What it leaves out
 
-From the first version, but the design allows for them:
+From 1.0, but the design allows for them:
 
-- **The user's own YADE scripts.** They come next, once the plugin contract has
-  served forge's two tests (APP-9). They'd let people keep what they have, and
-  gain repeats, traceability and figures.
-- **Machine learning.** It comes second, still within M2. The first version
-  calibrates by rule and by hand (§2.5).
+- **The user's own YADE scripts.** They come next, in 1.1, once the plugin
+  contract has served forge's two tests (APP-9). They'd let people keep what
+  they have, and gain repeats, traceability and figures.
 - **Other contact models.** CPM only, so "any material" means any that CPM can
   represent. Another joins when a material needs it (ARCH-4).
+- **Clusters.** The app uses the machine it runs on.
+
+Until version 2, which adds prediction (decision 0028):
+
+- **Machine learning.** Version 1 calibrates by rule and by hand (§2.5).
 - **Learning from lab results directly,** such as a producer's hundreds of
-  tested mixes. That's another feature, for later.
+  tested mixes.
 - **Design briefs** (G6's second part). They need predictions at other
   densities, which the model doesn't get right yet. That belongs to the studies
   spec.
-- **Clusters.** The app uses the machine it runs on.
 
 For good:
 
@@ -267,11 +273,11 @@ Then:
 4. **Check.** If a lab number was kept back, the app plans the test that
    predicts it, and gives the same kind of verdict.
 
-To propose by machine learning, the app first says whether there's enough to
-learn from. If there isn't, it says what's missing, for example "all 40
-simulations use the same stiffness", and offers to plan the study that would
-fill the gap. If there is, *Learn* trains the model and shows how well it
-predicts simulations that were set aside.
+From version 2, to propose by machine learning, the app first says whether
+there's enough to learn from. If there isn't, it says what's missing, for
+example "all 40 simulations use the same stiffness", and offers to plan the
+study that would fill the gap. If there is, *Learn* trains the model and shows
+how well it predicts simulations that were set aside.
 
 The choices are then *Accept*, *Reject* and *Export*. *Accept* is there only
 when every number that set a value was met. *Export* always is (APP-5).
@@ -287,7 +293,7 @@ A material has one of these:
 | Mark | Meaning |
 |---|---|
 | Given | typed in or imported, with its source. Nothing was checked here |
-| Proposed | comes from a rule or from machine learning. No simulation has checked it |
+| Proposed | comes from a rule or, from version 2, machine learning. No simulation has checked it |
 | Calibrated | simulated, and every lab number it was fitted to is met |
 | Can't tell yet | simulated, but with too few specimens to say. Says how many more would settle it |
 | Short of its targets | simulated, and at least one lab number was missed. Says which, and by how much |
@@ -304,8 +310,8 @@ Others can appear beside a material or a result:
   (APP-16);
 - **Made with an earlier version:** the simulation code has changed since. The
   result isn't wrong, and it's rerun only if the user asks (APP-23);
-- **Outside what was learned:** the lab's numbers lie where the project's
-  simulations say little;
+- **Outside what was learned,** from version 2: the lab's numbers lie where the
+  project's simulations say little;
 - **The user's own test:** forge ran a script that isn't one of its own, and
   can't vouch for what it measures. For when users can bring scripts (§1.6).
 
@@ -363,7 +369,8 @@ from 1.5 to 1.8 it raised the strength 2.6 times.
 - **APP-17:** The app MUST offer every way that applies, in this order:
   1. **by rule,** when the contact model has one that leads from the simulated
      numbers to the lab's;
-  2. **by machine learning,** when there's enough to learn from (APP-10);
+  2. **by machine learning,** from version 2, when there's enough to learn from
+     (APP-10);
   3. **by hand,** always: the user varies values, and the app lists the
      variations that come closest.
 
@@ -432,7 +439,7 @@ Checked in the code on 2026-12-25. §4 decides how.
 | metrics and statistics | there: CSV files, in the data store |
 | calibrating by rule | **missing** |
 | the three verdicts | partly: `forge compare` makes the same kind of test, between two sets of results |
-| learning, and proposing values | **missing:** `forge calibrate` is planned (CAL-5), but works in rounds of its own, not from a project's simulations |
+| learning, and proposing values | for version 2, and **missing:** `forge calibrate` is planned (CAL-5), but works in rounds of its own, not from a project's simulations |
 | a report | **missing,** and not planned anywhere |
 | papers | there: `forge paper build` and `forge paper check` |
 
@@ -554,7 +561,7 @@ What the app shows is described in §2.2. For anything more, there's ParaView.
   chips, and Ubuntu's two latest long-term releases.
 - **One file for each system:** `.exe` for Windows, `.dmg` for Mac, AppImage for
   Linux. GitHub's machines make all three, and they're published with the
-  project's releases.
+  project's releases, which decision 0028 says how to number.
 - **APP-27:** The app MAY say that a new version exists, and MUST NOT install it
   unless the user says so. Every released version stays available, so that an
   old result can be made again as it was.
@@ -606,7 +613,7 @@ that they write. There's no server and no hidden connection between the two.
 | `forge plan` | a study's simulations, and the state of each | there, in JSON too |
 | `forge run` | starting the simulations. It reports each one's start, end or failure, one line for each event | there, but reports only the ends, as text |
 | `forge results` | metrics, statistics and the report | there, without the report |
-| `forge calibrate` | new values by rule or by learning, and the verdicts (§2.5) | **missing** |
+| `forge calibrate` | new values by rule, or by learning from version 2, and the verdicts (§2.5) | **missing** |
 | `forge paper build`, `forge paper check` | papers | there, as text |
 
 **The live view doesn't come through a command.** The app reads the curve and
@@ -713,8 +720,8 @@ unit that the app shows.
 - **APP-38:** Compression becomes the first plugin. In the same environment, it
   MUST give the same `series.csv` as before, to the byte, for M1's stored runs.
 
-**Users' own scripts,** in the next version, use the same folder. Many YADE
-scripts build their own specimen and material. For those, `test.toml` says
+**Users' own scripts,** in 1.1 (§1.6), use the same folder. Many YADE scripts
+build their own specimen and material. For those, `test.toml` says
 `specimen = "own"`, and forge leaves that part to the script. forge can't vouch
 for what such a test measures, and the app says so (§2.3).
 
@@ -789,7 +796,7 @@ kinds. The app adds three:
 | APP-7 | T, D: release | the screen tests, on the three systems; a trial on each |
 | APP-8 | T | code check: no name that `forge list` gives is written in `app/`; screen: a made-up material and a made-up test in the stand-in's answers get their forms, axes and results |
 | APP-9 | T | unit: forge's own tests and a user's load through the same code; simulation: compression and bending, each as a plugin |
-| APP-10 | T | screen: every step works without machine learning, and no learned value shows before its check on simulations it hasn't learned from; unit: learning reads only the project's simulations. The machine learning spec adds its own |
+| APP-10 | T | screen, in version 1: every step works, and nothing offers machine learning; screen, from version 2: every step works without it, and no learned value shows before its check on simulations it hasn't learned from; unit, from version 2: learning reads only the project's simulations. The prediction spec adds its own |
 | APP-11 | T | screen: every mark shows its words |
 | APP-12 | T | screen: the app is killed on each screen and opened again, and nothing entered is lost; closing it during simulations asks; whole path: killed during simulations, it loses none that finished |
 | APP-13 | T, I | unit: each kind of failure has its three answers, and an unknown one leads to the log; review: the messages, by someone who didn't write them |
@@ -871,7 +878,7 @@ replaces point 6 of 0023, and the project lead's approval (ROAD-3).
 
 | Where | What changes | From |
 |---|---|---|
-| Section 12, RISK-6 | the app, test plugins and machine learning move to M2. Today nothing is built for G6 before M4 | §1.1 |
+| Section 12, RISK-6 | the app and test plugins move to M2, which isn't done until the app's version 1 is. Prediction gets a later milestone. Today nothing is built for G6 before M4 | §1.1, §1.6, decision 0028 |
 | G5, CONCEPT-2 | independence from the kind of test joins independence from the material | APP-8, APP-9 |
 | ARCH-4, section 5.5, EXP-6 | tests become plugins, with a contract of their own. A plugin's `loading.py` counts in a run's fingerprint | APP-9, APP-37 |
 | NG2 | names this document. The app also reads results, to show them | §1.5 |
@@ -879,7 +886,7 @@ replaces point 6 of 0023, and the project lead's approval (ROAD-3).
 | Section 1.6, question 2 | answered: on their own machines | APP-2 |
 | Section 1.6, question 3 | answered: the user, whoever they are | APP-5 |
 | G6, and point 3 of 0023 | say that forge gives no answer outside the validated range. APP-5 marks instead of refusing. To settle when design briefs come | APP-5 |
-| Glossary | gains *app*, *project folder*, *plugin*, *mark*, *trusted* and *engine* | the introduction, APP-6, APP-9, §2.3, §2.5 |
+| Glossary | gains *app*, *project folder*, *plugin*, *mark*, *trusted*, *engine* and *prediction* | the introduction, APP-6, APP-9, §2.3, §2.5, decision 0028 |
 | ENV-6, sections 5.1 to 5.5 | the app is a new component on the host, where only the `forge` script runs today, and a new interface. A user's computer needs no git, and on Windows no container runtime | APP-1, APP-6, §3.2 |
 | ENV-9, the host contract | on Windows, the engine runs in WSL. The app starts it and seals it | APP-24 |
 | REPRO-9 | in a user's project, figures come from files saved with the results, not from files committed to git | APP-35 |
@@ -893,7 +900,7 @@ replaces point 6 of 0023, and the project lead's approval (ROAD-3).
 | Run-directory contract, DATA-5, simulation code | runs record snapshots of the spheres and their bonds, in VTK's formats instead of `.npz`. M1's stored runs become stale | §2.6, APP-26 |
 | Decision 0011, compression's measurements | the strain is also measured inside the specimen, and gives a second stiffness | APP-18 |
 | CAL-1, CAL-4 | one free value for each lab number. A target is met when the 90% interval is within the tolerance, not only the mean. "Can't tell yet" is a third verdict | APP-16, APP-19 |
-| CAL-4, CAL-5 | calibration can go by a contact model's rule, or learn from simulations that a project already holds, not only from rounds of its own | APP-10, APP-17 |
+| CAL-4, CAL-5 | calibration can go by a contact model's rule or, from version 2, learn from simulations that a project already holds, not only from rounds of its own | APP-10, APP-17 |
 | CAL-3, DATA-9 | a lab dataset says where the strain was measured | APP-18 |
 | CAL-7 | other packing settings are marked. Today planning fails without a reason | APP-20 |
 | Section 8 | a report is written for each study | §2.6 |
