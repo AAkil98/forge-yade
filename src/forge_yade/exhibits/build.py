@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from forge_yade.exhibits.builders import ExhibitError, Exhibits
+from forge_yade.exhibits.builders import Cited, ExhibitError, Exhibits
 from forge_yade.provenance.fingerprint import exhibits_fingerprint
 from forge_yade.provenance.records import code
 from forge_yade.schemas.base import FormatError
@@ -65,13 +65,13 @@ class Paper:
 
 
 def build_exhibits(
-    paper: Paper, store: Path, results: Mapping[str, str], environment: str, repo: Path
+    paper: Paper, store: Path, cited: Mapping[str, Cited], environment: str, repo: Path
 ) -> ExhibitsProvenance:
     """Build a paper's exhibits, write them, and return their record.
 
-    `store` is a folder already checked to be a data store, `results` the
-    results ID to use for each study the paper cites, `environment` the
-    image building them, and `repo` the checkout with the paper.
+    `store` is a folder already checked to be a data store, `cited` the
+    studies the paper cites, by name, `environment` the image building them,
+    and `repo` the checkout with the paper.
     """
     checkout = code(repo)
     if checkout.uncommitted:
@@ -81,8 +81,9 @@ def build_exhibits(
         )
         raise ExhibitError(message)
     journal = _style(paper.config.journal)
-    cited = {study: results[study] for study in paper.config.studies}
-    exhibits = Exhibits(store, cited, journal)
+    exhibits = Exhibits(
+        store, {study: cited[study] for study in paper.config.studies}, journal
+    )
     script = paper.folder / SCRIPT
     _run(script, exhibits)
     files = dict(exhibits.files)
@@ -92,7 +93,11 @@ def build_exhibits(
         format=FORMAT,
         paper=paper.name,
         commit=checkout.commit,
-        fingerprint=exhibits_fingerprint(script, paper.config.journal),
+        fingerprint=exhibits_fingerprint(
+            script,
+            paper.config.journal,
+            {study.kind.name: study.kind for study in cited.values()}.values(),
+        ),
         environment=environment,
         files={
             name: hashlib.sha256(data).hexdigest()

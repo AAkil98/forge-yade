@@ -54,6 +54,7 @@ from forge_yade.orchestration.claims import (
 from forge_yade.provenance.fingerprint import PACKAGE
 from forge_yade.provenance.records import code, write_record
 from forge_yade.schemas.base import FormatError
+from forge_yade.schemas.plugins import LOADING_FILE
 from forge_yade.schemas.run_directory import (
     FAILURE_FILE,
     FORMAT,
@@ -81,6 +82,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from forge_yade.orchestration.plan import Plan
+    from forge_yade.schemas.plugins import KindOfTest
     from forge_yade.schemas.run_directory import Code, Machine
 
 ENTRY = PACKAGE / "sim" / "__main__.py"
@@ -336,8 +338,10 @@ class Launcher:
 
         return self._launch(launch, provenance, retry=retry)
 
-    def run(self, inputs: RunInputs, *, retry: bool = False) -> Launched:
-        """Carry out a run; `retry`, as for packings.
+    def run(
+        self, inputs: RunInputs, kind: KindOfTest, *, retry: bool = False
+    ) -> Launched:
+        """Carry out a run of this kind of test; `retry`, as for packings.
 
         A run whose packing isn't complete waits. The run's provenance records
         the packing it read, by ID and by the checksum in the packing's own
@@ -357,7 +361,10 @@ class Launcher:
             directory=directory,
             inputs=inputs,
             threads=identity.numerics.threads,
-            arguments=("run", str(directory), str(packing)),
+            arguments=(
+                *("run", str(directory), str(packing)),
+                *(str(kind.folder / LOADING_FILE), ",".join(kind.about.measures)),
+            ),
             output=SERIES_FILE,
         )
 
@@ -583,7 +590,7 @@ def run_study(
         return launched
     return launched + _all(
         options.jobs,
-        [partial(launcher.run, r.inputs, retry=retry) for r in runs],
+        [partial(launcher.run, r.inputs, r.kind, retry=retry) for r in runs],
         report,
     )
 

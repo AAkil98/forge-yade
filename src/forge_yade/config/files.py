@@ -8,10 +8,16 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
+from forge_yade.schemas.plugins import SettingsError
+
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from forge_yade.schemas.base import Model
+
+Table = dict[str, object]
+"""A TOML file's contents, or a table of it."""
 
 
 class ConfigError(Exception):
@@ -23,6 +29,11 @@ def read[T: Model](path: Path, schema: type[T], shown: str) -> T:
 
     `shown` is the file's name in messages, such as its path in the repo.
     """
+    return read_as(path, schema.model_validate, shown)
+
+
+def read_as[T: Model](path: Path, check: Callable[[Table], T], shown: str) -> T:
+    """Read a TOML config as `check` makes it, which says what's wrong with it."""
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError as error:
@@ -34,19 +45,26 @@ def read[T: Model](path: Path, schema: type[T], shown: str) -> T:
         message = f"{shown}: not TOML: {error}"
         raise ConfigError(message) from error
     try:
-        return schema.model_validate(data)
-    except ValidationError as error:
+        return check(data)
+    except (ValidationError, SettingsError) as error:
         message = "\n".join(f"{shown}: {p}" for p in problems(error))
         raise ConfigError(message) from error
 
 
-def problems(error: ValidationError) -> list[str]:
-    """Return each of a validation error's problems: where it is, then what it is."""
-    found = []
-    for item in error.errors(include_url=False):
-        where = dotted(item["loc"])
-        found.append(f"{where}: {item['msg']}" if where else item["msg"])
-    return found
+def problems(error: ValidationError | SettingsError) -> list[str]:
+    """Return each of an error's problems: where it is, then what it is."""
+    return [
+        f"{dotted(where)}: {what}" if where else what for where, what in located(error)
+    ]
+
+
+def located(
+    error: ValidationError | SettingsError,
+) -> list[tuple[tuple[int | str, ...], str]]:
+    """Return where each of an error's problems is, and what it is."""
+    if isinstance(error, SettingsError):
+        return [(where, what) for where, what in error.problems]
+    return [(item["loc"], item["msg"]) for item in error.errors(include_url=False)]
 
 
 def dotted(loc: tuple[int | str, ...]) -> str:

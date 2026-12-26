@@ -20,11 +20,10 @@ from forge_yade.analysis.agreement import (
     whole,
 )
 from forge_yade.analysis.results import ResultsError
-from forge_yade.schemas.results import METRICS
 
 if TYPE_CHECKING:
     from forge_yade.analysis.agreement import Agreement, Interval, Values
-    from forge_yade.schemas.results import Loading
+    from forge_yade.schemas.plugins import KindOfTest
     from forge_yade.schemas.study import StudySettings
 
 DEFAULT_MARGIN = 0.02
@@ -90,7 +89,7 @@ def verdict(interval: Interval, margin: float) -> Verdict:
     return "undecided" if abs(interval.difference) < margin else "differs"
 
 
-def margins(settings: StudySettings, loading: Loading) -> dict[str, float]:
+def margins(settings: StudySettings, kind: KindOfTest) -> dict[str, float]:
     """Return each key metric's margin, in the study's order."""
     found = {
         key if isinstance(key, str) else key.name: (
@@ -98,11 +97,11 @@ def margins(settings: StudySettings, loading: Loading) -> dict[str, float]:
         )
         for key in settings.key_metrics
     }
-    known = [metric.name for metric in METRICS[loading]]
+    known = list(kind.about.results)
     if unknown := [name for name in found if name not in known]:
         message = (
             f"no metric {', '.join(map(repr, unknown))} to compare:"
-            f" {loading} has {', '.join(known)}"
+            f" {kind.name} has {', '.join(known)}"
         )
         raise ResultsError(message)
     return found
@@ -112,6 +111,12 @@ def compare_metrics(
     new: dict[str, Values], original: dict[str, Values], margin: dict[str, float]
 ) -> list[Compared]:
     """Compare every metric: the key metrics first, then the others."""
+    if set(new) != set(original):
+        message = (
+            f"the study's results are {', '.join(new)}, and the other set's"
+            f" {', '.join(original)}: the test changed in between"
+        )
+        raise ResultsError(message)
     for values, whose in ((new, "the study"), (original, "the other set")):
         count = replicates(values)
         if count < FEWEST:

@@ -1,6 +1,6 @@
-# Compression between platens, as the code has it today (decisions 0011, 0013
-# and 0016). test_plugins.py compares the two, to show that the format can hold
-# a real test. The defaults are catalog/protocols/uniaxial-compression.toml's.
+# Compression between two platens (decisions 0011, 0013 and 0016). The contract
+# is docs/interfaces/test-plugin.md. The defaults are those of the protocol
+# catalog/protocols/uniaxial-compression.toml, which says where they come from.
 format = "test-plugin/1"
 name = "Uniaxial compression"
 meaning = """The specimen is crushed along z between two rigid platens, its sides \
@@ -129,6 +129,6 @@ shown_in = "%"
 label = "Stiffness"
 meaning = """The least-squares slope of compressive stress against strain over the \
 rows before the peak whose stress lies between 15 % and a third of the peak's, within \
-EN 12390-13's bounds (analysis/metrics.py)."""
+EN 12390-13's bounds (results.py)."""
 unit = "Pa"
 shown_in = "GPa"

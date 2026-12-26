@@ -15,14 +15,13 @@ A dotted path starts with the part of the configuration it sets:
 2. `specimen` paths come first, since they choose the packing recipe and
    the material, by catalog name;
 3. each part is its catalog entry, or `[base.numerics]`, with the values
-   set, then checked again against its schema;
-4. the protocol must set `seating_strain`, which its schema leaves optional
-   only for runs made before decision 0016.
+   set, then checked again: by its schema, or by its plugin for a protocol
+   (decision 0031).
 
 Each variation is named from its values (EXP-3), and two variations with
 the same name are refused, since they would be the same variation.
 
-A key metric must be one that results have for the variations' loading type.
+A key metric must be one of the results of the variations' kind of test.
 Otherwise a misspelled one would be found only once the study's results are
 compared, after all its runs (REPRO-6).
 """
@@ -38,21 +37,19 @@ from typing import TYPE_CHECKING, Any
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from forge_yade.config.catalog import Catalog
-from forge_yade.config.files import ConfigError, dotted, read
+from forge_yade.config.files import ConfigError, dotted, located, read
 from forge_yade.schemas.base import StudyName
-from forge_yade.schemas.results import METRICS
+from forge_yade.schemas.plugins import SettingsError
 from forge_yade.schemas.study import Numerics, StudyConfig
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+    from forge_yade.config.files import Table
     from forge_yade.schemas.base import Model
-    from forge_yade.schemas.catalog import (
-        Material,
-        PackingRecipe,
-        UniaxialCompression,
-    )
+    from forge_yade.schemas.catalog import Material, PackingRecipe, Protocol
+    from forge_yade.schemas.plugins import KindOfTest
     from forge_yade.schemas.study import Base, StudySettings
 
 PARTS = ("specimen", "packing", "material", "protocol", "numerics")
@@ -104,8 +101,11 @@ class Variation:
     material: Material
     """The material."""
 
-    protocol: UniaxialCompression
-    """The test protocol."""
+    protocol: Protocol
+    """The test protocol, with every setting's value."""
+
+    kind: KindOfTest
+    """The protocol's kind of test."""
 
     numerics: Numerics
     """The numerical settings."""
@@ -173,23 +173,23 @@ def resolve(config: StudyConfig, catalog: Catalog, shown: str) -> list[Variation
         except ConfigError as error:
             # A sweep repeats a bad value in each combination: report it once.
             problems += [p for p in str(error).splitlines() if p not in problems]
-    # If no variation resolved, the loading type isn't known: the next check
+    # If no variation resolved, the kind of test isn't known: the next check
     # finds any unknown metric.
-    loadings = dict.fromkeys(variation.protocol.loading for variation in resolved)
-    for loading in loadings:
-        problems += _unknown_metrics(config.study, loading)
+    kinds = {variation.kind.name: variation.kind for variation in resolved}
+    for kind in kinds.values():
+        problems += _unknown_metrics(config.study, kind)
     if problems:
         raise ConfigError("\n".join(f"{shown}: {p}" for p in problems))
     return resolved
 
 
-def _unknown_metrics(settings: StudySettings, loading: str) -> list[str]:
-    """Return a problem for each key metric that a loading type doesn't have."""
-    known = [metric.name for metric in METRICS[loading]]
+def _unknown_metrics(settings: StudySettings, kind: KindOfTest) -> list[str]:
+    """Return a problem for each key metric that a kind of test doesn't have."""
+    known = list(kind.about.results)
     names = [key if isinstance(key, str) else key.name for key in settings.key_metrics]
     return [
         f"study.key_metrics.{position}: no metric {name!r};"
-        f" {loading} has {', '.join(known)}"
+        f" {kind.name} has {', '.join(known)}"
         for position, name in enumerate(names, start=1)
         if name not in known
     ]
@@ -267,21 +267,14 @@ def _resolve(
             part["material"],
             problems,
         )
-    protocol = _part(
+    protocol = _entry(
         catalog.protocol,
         base.protocol,
         f"[base] protocol = {base.protocol!r}",
-        part["protocol"],
         problems,
     )
-    if protocol is not None and protocol.seating_strain is None:
-        problems.append(
-            f"[base] protocol = {base.protocol!r}:"
-            f" catalog/protocols/{base.protocol}.toml: seating_strain: missing;"
-            " without it, a test can end while the platens are still seating"
-            " (decision 0016)"
-        )
-        protocol = None
+    if protocol is not None:
+        protocol = _set(protocol, part["protocol"], problems, catalog.settled)
     numerics = _set(base.numerics, part["numerics"], problems)
     # Each part is None exactly when a problem was found in it.
     if (
@@ -304,6 +297,7 @@ def _resolve(
         packing=packing,
         material=material,
         protocol=protocol,
+        kind=catalog.kind_of_test(protocol.loading),
         numerics=numerics,
     )
 
@@ -344,18 +338,31 @@ def _part[T: Model](
 
     `origin` says what named the entry, for messages.
     """
+    entry = _entry(get, name, origin, problems)
+    return None if entry is None else _set(entry, settings, problems)
+
+
+def _entry[T: Model](
+    get: Callable[[str], T], name: str, origin: str, problems: list[str]
+) -> T | None:
+    """Look up a catalog entry; None if a problem was found, added to `problems`."""
     try:
-        entry = get(name)
+        return get(name)
     except ConfigError as error:
         problems.extend(f"{origin}: {p}" for p in str(error).splitlines())
         return None
-    return _set(entry, settings, problems)
 
 
-def _set[T: Model](entry: T, settings: list[Setting], problems: list[str]) -> T | None:
-    """Return the entry with the settings' values, checked again by its schema.
+def _set[T: Model](
+    entry: T,
+    settings: list[Setting],
+    problems: list[str],
+    check: Callable[[Table], T] | None = None,
+) -> T | None:
+    """Return the entry with the settings' values, checked again.
 
-    Problems go into `problems`, and the entry is then None.
+    `check` checks them, or else the entry's own schema. Problems go into
+    `problems`, and the entry is then None.
     """
     if not settings:
         return entry
@@ -373,18 +380,18 @@ def _set[T: Model](entry: T, settings: list[Setting], problems: list[str]) -> T 
     if len(problems) > found:
         return None
     try:
-        return type(entry).model_validate(data)
-    except ValidationError as error:
+        return (check or type(entry).model_validate)(data)
+    except (ValidationError, SettingsError) as error:
         part = settings[0].path.split(".")[0]
-        for item in error.errors(include_url=False):
-            where = ".".join(filter(None, (part, dotted(item["loc"]))))
+        for location, what in located(error):
+            where = ".".join(filter(None, (part, dotted(location))))
             cause = next(
                 (s for s in settings if f"{where}.".startswith(f"{s.path}.")), None
             )
             if cause is None:
-                problems.append(f"{where}, once set: {item['msg']}")
+                problems.append(f"{where}, once set: {what}")
             elif cause.path == where:
-                problems.append(f"{cause}: {item['msg']}")
+                problems.append(f"{cause}: {what}")
             else:
-                problems.append(f"{cause}: {where}: {item['msg']}")
+                problems.append(f"{cause}: {where}: {what}")
         return None

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 from pydantic import Field, model_validator
 
 from forge_yade.schemas.base import (
+    CatalogName,
     Column,
     Digest,
     Integer,
@@ -29,6 +30,7 @@ from forge_yade.schemas.ids import identity_id
 from forge_yade.schemas.run_directory import Code, RelativePath
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
 Format = Literal["results/1"]
@@ -51,9 +53,6 @@ PROVENANCE_FILE = "provenance.json"
 OUTPUTS = (METRICS_FILE, STATISTICS_FILE)
 """The files `provenance.json` holds the checksums of."""
 
-Loading = Literal["uniaxial-compression"]
-"""A loading type that results have metrics for."""
-
 RUN_COLUMNS: tuple[Column, ...] = (
     Column(name="run_id", unit="1", meaning="The run's ID (EXP-6)."),
     Column(name="variation", unit="1", meaning="The variation's name (EXP-3)."),
@@ -61,50 +60,16 @@ RUN_COLUMNS: tuple[Column, ...] = (
 )
 """The columns of `metrics.csv` that say which run a row is."""
 
-METRICS: dict[str, tuple[Column, ...]] = {
-    "uniaxial-compression": (
-        Column(
-            name="peak_stress",
-            unit="Pa",
-            meaning=(
-                "The largest compressive axial stress, as a positive magnitude:"
-                " the compressive strength."
-            ),
-        ),
-        Column(
-            name="strain_at_peak",
-            unit="1",
-            meaning=(
-                "The compressive axial strain where the curve first reaches"
-                " its peak, as a positive magnitude, measured from the"
-                " platens' initial gap, seating included (decision 0011)."
-            ),
-        ),
-        Column(
-            name="elastic_modulus",
-            unit="Pa",
-            meaning=(
-                "The least-squares slope of compressive stress against strain"
-                " over the rows before the peak whose stress lies between 15 %"
-                " and a third of the peak's, within EN 12390-13's bounds"
-                " (analysis/metrics.py)."
-            ),
-        ),
-    ),
-}
-"""Each loading type's metrics, in `metrics.csv`'s order. Compressive
-quantities are positive magnitudes, unlike `series.csv` (decision 0013)."""
+
+def metrics_columns(results: Sequence[Column]) -> tuple[Column, ...]:
+    """Return the columns of `metrics.csv` for a test with these results."""
+    return (*RUN_COLUMNS, *results)
 
 
-def metrics_columns(loading: str) -> tuple[Column, ...]:
-    """Return the columns of `metrics.csv` for a loading type."""
-    return RUN_COLUMNS + METRICS[loading]
+def statistics_columns(results: Sequence[Column]) -> tuple[Column, ...]:
+    """Return the columns of `statistics.csv` for a test with these results.
 
-
-def statistics_columns(loading: str) -> tuple[Column, ...]:
-    """Return the columns of `statistics.csv` for a loading type.
-
-    For each metric, its mean and its sample standard deviation (n - 1)
+    For each result, its mean and its sample standard deviation (n - 1)
     across the variation's runs. A value that needs more runs than there
     are is left empty: the mean with no run, the deviation with one.
     """
@@ -112,18 +77,18 @@ def statistics_columns(loading: str) -> tuple[Column, ...]:
         Column(name="variation", unit="1", meaning="The variation's name (EXP-3)."),
         Column(name="runs", unit="1", meaning="How many complete runs it has."),
     ]
-    for metric in METRICS[loading]:
+    for result in results:
         columns += [
             Column(
-                name=f"{metric.name}_mean",
-                unit=metric.unit,
-                meaning=f"The mean of {metric.name} over the variation's runs.",
+                name=f"{result.name}_mean",
+                unit=result.unit,
+                meaning=f"The mean of {result.name} over the variation's runs.",
             ),
             Column(
-                name=f"{metric.name}_std",
-                unit=metric.unit,
+                name=f"{result.name}_std",
+                unit=result.unit,
                 meaning=(
-                    f"The sample standard deviation (n - 1) of {metric.name}"
+                    f"The sample standard deviation (n - 1) of {result.name}"
                     " over the variation's runs."
                 ),
             ),
@@ -165,14 +130,15 @@ class ResultsIdentity(Model):
     study: StudyName
     """The study's name: its folder in `studies/`."""
 
-    loading: Loading
-    """The study's loading type, which names its metrics."""
+    loading: CatalogName
+    """The study's kind of test, whose plugin names the results."""
 
     variations: Annotated[list[ResultsVariation], Field(min_length=1)]
     """Every variation, in the study's order."""
 
     analysis: Sha256
-    """The fingerprint of the analysis code and of this schema."""
+    """The fingerprint of the analysis code, of this schema and of the test's
+    `results.py`."""
 
     environment: Digest
     """The environment ID: the image the results were computed in."""
