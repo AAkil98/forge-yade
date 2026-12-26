@@ -953,6 +953,7 @@ def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
                 "forge",
                 *hooks,
                 "tests/integration/run.sh",
+                "tools/ci-tests.sh",
                 *shell_tests,
             ),
         ),
