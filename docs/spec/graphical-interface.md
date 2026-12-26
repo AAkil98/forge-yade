@@ -758,7 +758,9 @@ ARCH-10 asks for each of these before either side is built:
    (DATA-4). With snapshots, a user may need it sooner. A first idea of their
    size: 50,460 spheres with their radius, damage and stress took 3.4 MB in one
    VTK file, without bonds. A hundred such snapshots would take 340 MB for each
-   simulation.
+   simulation. Measured since, with bonds: 124 kB for 1,051 spheres, so 7 to
+   9 MB for one of M1's runs, and by estimate up to 700 MB with 50,000 spheres
+   (decision 0033).
 
 ## 5. How it's verified
 

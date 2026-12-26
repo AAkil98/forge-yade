@@ -73,6 +73,13 @@ M1** (a strain rate of -1/s), to its end at step 21,401, with a snapshot every
 - **CPM's bonds never disappear.** After the peak all 6,483 were still there,
   and 4,278 were over 90% damaged. So a broken bond shows only by its damage.
 
+**Then with the code as it is,** the ten packings and ten runs of
+`m1-cube-compression` were made again at M1's own rate, into a temporary data
+store. Every `packing.npz` and `series.csv` has the checksum of the stored one.
+The runs took 172,000 to 226,400 steps and kept 55 to 72 snapshots, one every
+3,200 steps, of 124 kB on average: 6.7 to 8.9 MB a run. VTK read all 599. With
+ten at once, a run took 389 s on average, and 360 s without snapshots.
+
 **An early estimate was too low.** The number of snapshots was agreed on with a
 size of about 80 kB each, so 4 to 8 MB a run. That left out each sphere's
 stress, which takes a third of the file. The real cost is below.
@@ -106,12 +113,13 @@ stress, which takes a third of the file. The real cost is below.
 - **Every stored run is stale,** as decision 0029 planned. They already were,
   since 0032. The demo's ten runs are made again once, after the strain inside
   the specimen.
-- **A run takes far more space:** 6 to 15 MB for M1's specimen, against 0.13 MB.
+- **A run takes far more space:** 7 to 9 MB for M1's test, against 0.13 MB, and
+  up to 15 MB for a test that keeps all 100.
   Going by the number of spheres, one of 50,000 would take 6 to 7 MB a snapshot,
   so up to 700 MB a run. That's an estimate, not a measurement. It makes
   freeing up space (`forge clean`, DATA-4) matter sooner.
-- **A run takes a little longer:** by estimate 4% for M1's specimen, counting
-  the snapshots that are deleted on the way.
+- **A run takes about 8% longer,** counting the snapshots that are deleted on
+  the way. The regression study went from 153 to 163 s on the Mac.
 - **While a run goes on, files disappear.** Whoever follows one lists the folder
   again, and never sees a file half written: each is renamed into place.
 - **The dev image grows by 0.15 GB,** and brings some of Qt with it, which VTK's
