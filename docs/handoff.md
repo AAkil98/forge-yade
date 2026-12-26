@@ -3,57 +3,55 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-25, by Claude, at the close of the day's second session
-- **main:** f2a9811 (#75), unchanged since · **spec:** spec-v1 (ed0c732),
+- **Updated:** 2026-12-26, by Claude, as `m2/specs` goes up for merging
+- **main:** 1411129 (#76), before that merge · **spec:** spec-v1 (ed0c732),
   amended since by decisions 0003 to 0006, 0008, 0010, 0012 to 0015 and 0021 to
-  0024. The host contract is amended by 0007, 0018 to 0021 and 0025; the
-  run-directory contract by 0008, 0009, 0011, 0012, 0016, 0022, 0026 and 0027;
-  the data store contract (0010) by 0013
-- **Active branch:** `m2/specs`, pushed, without a pull request. This handoff is
-  on it, so `main`'s copy is older. Its commits aren't named here, because a
-  squash merge removes them
+  0024. 0029 overrides its §12 until it's updated. The host contract is amended
+  by 0007, 0018 to 0021 and 0025; the run-directory contract by 0008, 0009,
+  0011, 0012, 0016, 0022, 0026 and 0027; the data store contract (0010) by 0013
+- **Active branch:** `m2/specs`, with its pull request open. Once it's merged,
+  each unit of code gets a branch of its own from `main`
 - **Milestone:** M1 is built, and all five of its criteria pass. Only the spec
-  update keeps it open. Of M2, only a specification is written: no code.
+  update keeps it open. M2 has its specification, and no code yet.
 
 ## Start here
 
-1. **M2's purpose, from the lead (2026-12-25):** a desktop app (the graphical
-   interface) and machine learning, so that people who use DEM can adopt forge
-   at once for what they already do. The lead hopes for something working by
-   about 2027-01-01: a tool that people can use, not a demo for its own sake.
-   The spec's §12.2 is no longer M2's plan.
-2. **The order, from the lead:** draft the graphical interface's spec, then
-   machine learning's, then the studies'. Only then update the project spec,
-   since the drafts show which edits it needs.
-3. **Don't touch `docs/spec/project.md` until the lead says go.** That includes
-   proposing to lift the hold. Its update then closes M1, tagged `spec-v2`, and
-   anything of M1's that remains moves to M2.
-4. **The graphical interface's spec is drafted and agreed,** all six sections:
-   `docs/spec/graphical-interface.md`. Its section 6 collects the edits that the
-   project spec needs.
+1. **M2 delivers version 1 of a desktop app,** so that people who use DEM can
+   adopt forge at once for what they already do. It isn't done until the
+   graphical interface is complete (the lead, 2026-12-26). The lead hopes for
+   something working by about 2027-01-01: a tool that people can use, not a demo
+   for its own sake. The spec's §12.2 is no longer M2's plan.
+2. **Machine learning waits for version 2,** under the name *prediction*, with
+   design briefs and learning from lab results (decision 0028). Its first
+   question is still open: what does it learn, and what does it predict? Claude
+   suggested that it learn to stand in for the simulation, from a material's
+   values to what the test measures. The lead hasn't answered that.
+3. **Coding starts now** (decision 0029), from
+   `docs/spec/graphical-interface.md`.
+4. **Don't touch `docs/spec/project.md` until the lead says go.** That includes
+   proposing to lift the hold. Until then its §12 is out of step, and section 6
+   of the interface's spec lists the edits it needs. Its update then closes M1,
+   tagged `spec-v2`, and anything of M1's that remains moves to M2.
 
-**The next step is the machine learning spec,** in a file of its own. The first
-question for the lead: what exactly does it learn, and what does it predict?
-Settled already:
+**The next step is the first of 0029's five:** compression becomes a plugin.
+Contracts come before code (ARCH-10), so its first unit is the plugin's
+contract: `docs/interfaces/test-plugin.md`, and the schema for `test.toml`. Two
+things to settle along with it:
 
-- it's optional, and offered once a user has enough varied simulations. It comes
-  after the app's first version, still within M2 (APP-10);
-- it learns only from the simulations in the user's own project. Lab numbers are
-  only the target;
-- in a calibration it's the second way, after the contact model's rule and
-  before doing it by hand (APP-17);
-- a value that it proposes always shows how sure it is (APP-3), and the app
-  shows how well it predicts simulations it hasn't seen. Whether that's good
-  enough is the user's decision;
-- it needs its own success test. The interface's spec leaves that to it.
+- tests will cite `APP-` requirements, and `tools/check_spec.py` reads one spec
+  and calls any other ID an error (the last row of section 6);
+- §4.5's question 2: where checks between two settings go.
+
+**Alongside, the Windows trials** (§4.5's question 1). The lead has to be at
+that computer. Claude offered to prepare a short list of commands to run there,
+and hasn't yet. They have to be answered before the window is built.
 
 **How the lead likes to work on a spec:** one question at a time, in plain
 words, with a recommendation and what it costs. Nothing is drafted until its
 questions are settled.
 
-**The hard read:** nothing of the app exists yet, and an app before M4
-contradicts the project spec's §12 and decision 0023. So building it waits for
-the lead's go and a decision record.
+**The hard read:** nothing of the app exists yet, and there'll be no window
+before 0029's third step.
 
 ## What was decided on the app, beyond its spec
 
@@ -79,7 +77,7 @@ the lead's go and a decision record.
   - stiffness has to be measured inside the specimen. From the platens it came
     out about a third too low, because they settle onto uneven faces;
   - bending isn't tested. By a rough estimate it would come out about 40% too
-    weak. A trial was offered to the lead, who hasn't answered.
+    weak. The bending plugin will measure it, so no throwaway trial is needed.
 - **What building it does to stored runs:** test plugins, snapshots and the
   strain inside all change the simulation code, so M1's runs become stale. The
   plugin comes first, alone, so that its curves can be compared byte for byte.
@@ -163,6 +161,7 @@ closing M1 needs:
 ## Waiting on the lead
 
 - the go for the project spec's update;
+- the trials on their Windows computer, before the window is built;
 - **for the app, not urgent:** someone who knows DEM, had no part in forge-yade
   and can take the success test, ideally on Windows; before the public release,
   applying to the SignPath Foundation and joining Apple's developer programme;
@@ -261,12 +260,22 @@ committed exhibits, so look twice before deleting anything there.
   0`), and nothing else running. This Mac turns it on when on battery, which is
   the likely reason runs drop from 1200 to 750 steps/s.
 
-## For the studies spec (parked; it comes after machine learning's)
+## For the studies spec (parked)
 
-- **Claude's suggestion, not yet discussed:** start it again with one study
-  only, the calibration, since the app needs a real one. The interface spec's
-  §2.7 leaves it two questions: how far CPM's rule holds, and what to do if
-  bending comes out wrong.
+- **When (decision 0029):** its calibration part after the bending plugin,
+  before the Calibrate screen. The rest waits until the interface is complete.
+  The interface spec's §2.7 leaves it two questions: how far CPM's rule holds,
+  and what to do if bending comes out wrong.
+- **Claude's suggestion, which the lead hasn't answered:** one study only, AAC
+  of 506 kg/m³ as a solid without voids. The question about other densities
+  would move to a later section.
+- **Where the draft has fallen behind** (read on 2026-12-26):
+  - it uses all three lab numbers at 506 kg/m³ to set values, so none is left to
+    check with. The interface spec's example of a check is bending. The lead
+    approved bending as a target on 2026-12-23, before that: ask again;
+  - it lets the friction angle set the ratio of compression to tension, and the
+    interface spec's §2.5 lets `sigma_t`. Neither has been tried in bending;
+  - its §1.6 has older numbers on voids and sphere size than those below.
 - **Where it is:** the branch `m1/studies-spec`, at d262169, without a pull
   request. Sections 1 and 2 of 7 are drafted. The lead approved section 2's
   targets, and bending as the test that sets the strength in tension. Next is
@@ -351,7 +360,8 @@ committed exhibits, so look twice before deleting anything there.
     attempt, before decision 0016;
   - the session's scratchpad holds a copy of YADE's source and trial scripts.
     It's gone at the next reboot, and nothing depends on it;
-  - branches: `main`, `m2/specs` and the parked `m1/studies-spec`;
+  - branches: `main`, the parked `m1/studies-spec`, and `m2/specs` until it's
+    merged;
   - the M1 status report, `~/code/drafts/forge-yade-state-of-M1-latest.md`, is
     from 2026-12-23, so it's out of date.
 - **Still true from before:**

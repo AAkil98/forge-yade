@@ -1,8 +1,8 @@
 # Graphical interface — Specification
 
-- **Status:** draft. All six sections are written and agreed.
-  Nothing is built from this document until the project spec allows it: decision
-  0023 lets it be written early, but not built
+- **Status:** agreed, all six sections. Version 1 is being built from it
+  (decision 0029). Until the project spec is updated, section 6 says where the
+  two differ
 - **Companions:** the project specification, `docs/spec/project.md`, called "the
   project spec" here; the prediction specification, for version 2 (not started);
   and the studies specification for cellular concrete (parked draft)
@@ -866,6 +866,11 @@ The parts that could change the design are tried before the rest is built:
 4. **Snapshots and the strain inside,** together. Then the demo paper's ten runs
    are made again.
 
+The Windows trials can run alongside the third, but have to be answered before
+the window is built. After the fourth come the window, bending, the calibration
+part of the studies spec, and the Calibrate screen, in that order (decision
+0029).
+
 ### 5.5 Open question
 
 **Who takes the success test?** Finding them takes time, so it's worth asking
@@ -873,12 +878,13 @@ early.
 
 ## 6. Edits the project spec needs
 
-Collected as the sections are written. Together they need a decision record that
-replaces point 6 of 0023, and the project lead's approval (ROAD-3).
+Collected as the sections were written. Editing the project spec itself waits
+for the project lead's go. Until then each edit counts as made once the unit
+that needs it has been approved (decision 0029).
 
 | Where | What changes | From |
 |---|---|---|
-| Section 12, RISK-6 | the app and test plugins move to M2, which isn't done until the app's version 1 is. Prediction gets a later milestone. Today nothing is built for G6 before M4 | §1.1, §1.6, decision 0028 |
+| Section 12, RISK-6 | the app and test plugins move to M2, which isn't done until the app's version 1 is. Prediction gets a later milestone. The text still says that nothing is built for G6 before M4, which decision 0029 replaced | §1.1, §1.6, decisions 0028 and 0029 |
 | G5, CONCEPT-2 | independence from the kind of test joins independence from the material | APP-8, APP-9 |
 | ARCH-4, section 5.5, EXP-6 | tests become plugins, with a contract of their own. A plugin's `loading.py` counts in a run's fingerprint | APP-9, APP-37 |
 | NG2 | names this document. The app also reads results, to show them | §1.5 |

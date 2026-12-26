@@ -71,6 +71,5 @@ M2.
 - **"Predict" has two uses.** A calibrated material is *trusted* once its
   simulations predict a lab number that it wasn't fitted to. That's version 1,
   and involves no machine learning.
-- This record doesn't allow anything to be built. Decision 0023 still rules
-  that out before M4, until the project spec is updated.
+- This record doesn't allow anything to be built. Decision 0029 does.
 - Where the version number is written is settled with the first test version.
