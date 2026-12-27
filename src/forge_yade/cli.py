@@ -936,7 +936,7 @@ def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
         for path in (repo / "tools" / "hooks").iterdir()
     )
     # The workflows run some of the checks, so they cite requirements too.
-    cited = ("tests", ".github/workflows")
+    cited = ("tests", "app/tests", ".github/workflows")
     specs = ("docs/spec/project.md", "docs/spec/graphical-interface.md")
     spec = ("tools/check_spec.py", *specs, "--tests", *cited)
     yade_tests = [("simulation tests", partial(simulation_tests, repo))]
@@ -961,6 +961,7 @@ def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
                 "forge",
                 *hooks,
                 "tests/integration/run.sh",
+                "tools/app-tests.sh",
                 "tools/ci-tests.sh",
                 *shell_tests,
             ),

@@ -15,8 +15,7 @@ import vtkmodules.vtkRenderingOpenGL2  # noqa: F401 - how VTK finds what draws
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QMouseEvent, QOpenGLContext, QSurfaceFormat, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
-from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
-from vtkmodules.vtkCommonCore import vtkLookupTable, vtkPoints
+from vtkmodules.vtkCommonCore import vtkCommand, vtkLookupTable, vtkPoints
 from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPlane, vtkPolyData
 from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper, vtkRenderer
 from vtkmodules.vtkRenderingOpenGL2 import (
@@ -24,6 +23,7 @@ from vtkmodules.vtkRenderingOpenGL2 import (
     vtkOpenGLSphereMapper,
 )
 
+from forge_app.arrays import ids_to_vtk, to_vtk
 from forge_app.colours import shades
 from forge_app.snapshots import DAMAGE
 
@@ -75,8 +75,9 @@ class SpecimenView(QOpenGLWidget):
         self._window = vtkGenericOpenGLRenderWindow()
         self._window.SetOwnContext(0)
         self._window.SetFrameBlitModeToBlitToCurrent()
-        for event in ("WindowMakeCurrentEvent", "WindowIsCurrentEvent"):
-            self._window.AddObserver(event, self._make_current)
+        # VTK asks for the surface with one, and whether it has it with the other.
+        self._window.AddObserver(vtkCommand.WindowMakeCurrentEvent, self._make_current)
+        self._window.AddObserver(vtkCommand.WindowIsCurrentEvent, self._make_current)
         self._renderer = vtkRenderer()
         self._renderer.UseFXAAOn()
         # Without this it's see-through, and the window's own colour is added.
@@ -95,7 +96,7 @@ class SpecimenView(QOpenGLWidget):
             actor.SetMapper(mapper)
             self._renderer.AddActor(actor)
             self._actors.append(actor)
-        self._actors[1].GetProperty().SetRenderLinesAsTubes(True)
+        self._actors[1].GetProperty().RenderLinesAsTubesOn()
         self._start: Snapshot | None = None
         self._dragged_from = QPointF()
 
@@ -113,7 +114,7 @@ class SpecimenView(QOpenGLWidget):
         rest = self._start.centers
         places = rest + look.movement * (snapshot.centers - rest)
         points = vtkPoints()
-        points.SetData(numpy_to_vtk(places, deep=True))
+        points.SetData(to_vtk(places))
         if look.bonds:
             self._bonds.SetInputData(_bonds(points, snapshot))
         else:
@@ -121,12 +122,13 @@ class SpecimenView(QOpenGLWidget):
             self._spheres.SetInputData(_spheres(points, snapshot.radii, values))
         colouring = DAMAGE if look.bonds else look.colouring
         self._colour(colouring)
-        for mapper, shown in ((self._spheres, not look.bonds), (self._bonds, look.bonds)):
+        self._actors[0].SetVisibility(not look.bonds)
+        self._actors[1].SetVisibility(look.bonds)
+        for mapper in (self._spheres, self._bonds):
             mapper.SetScalarRange(colouring.low, colouring.high)
             mapper.RemoveAllClippingPlanes()
             if look.cut is not None:
                 mapper.AddClippingPlane(self._plane)
-            self._actors[mapper is self._bonds].SetVisibility(shown)
         if look.cut is not None:
             low, high = self._box
             self._plane.SetOrigin(*(low + look.cut * (high - low)))
@@ -199,14 +201,14 @@ class SpecimenView(QOpenGLWidget):
         """Tell VTK that Qt's drawing surface is the current one."""
         if QOpenGLContext.currentContext() is not self.context():
             self.makeCurrent()
-        self._window.SetIsCurrent(True)
+        self._window.SetIsCurrent(True)  # noqa: FBT003 - VTK takes no names
 
     # What Qt calls, by the names that it gives them.
 
     def initializeGL(self) -> None:  # noqa: N802 - Qt's name
         """Get VTK ready, and have it let go before Qt's surface does."""
-        self._window.SetReadyForRendering(True)
-        self._window.SetIsCurrent(True)
+        self._window.SetReadyForRendering(True)  # noqa: FBT003 - VTK takes no names
+        self._make_current()
         self._window.OpenGLInit()
         self.context().aboutToBeDestroyed.connect(self._let_go)
 
@@ -214,7 +216,7 @@ class SpecimenView(QOpenGLWidget):
         """Free what VTK holds on the graphics chip."""
         self.makeCurrent()
         self._window.Finalize()
-        self._window.SetReadyForRendering(False)
+        self._window.SetReadyForRendering(False)  # noqa: FBT003 - VTK takes no names
         self.doneCurrent()
 
     def paintGL(self) -> None:  # noqa: N802 - Qt's name
@@ -254,13 +256,13 @@ def _spheres(points: vtkPoints, radii: Floats, values: Floats) -> vtkPolyData:
     data.SetPoints(points)
     dots = vtkCellArray()
     ids = np.arange(len(radii), dtype=np.int64)
-    dots.SetData(1, numpy_to_vtkIdTypeArray(ids, deep=True))
+    dots.SetData(1, ids_to_vtk(ids))
     data.SetVerts(dots)
     # The mapper takes 32-bit radii only: with 64 bits, VTK 9.7.3 crashes.
-    radius = numpy_to_vtk(radii.astype(np.float32), deep=True)
+    radius = to_vtk(radii.astype(np.float32))
     radius.SetName("radius")
     data.GetPointData().AddArray(radius)
-    data.GetPointData().SetScalars(numpy_to_vtk(values, deep=True))
+    data.GetPointData().SetScalars(to_vtk(values))
     return data
 
 
@@ -269,7 +271,7 @@ def _bonds(points: vtkPoints, snapshot: Snapshot) -> vtkPolyData:
     data = vtkPolyData()
     data.SetPoints(points)
     lines = vtkCellArray()
-    lines.SetData(2, numpy_to_vtkIdTypeArray(snapshot.bonds.ravel(), deep=True))
+    lines.SetData(2, ids_to_vtk(snapshot.bonds.ravel()))
     data.SetLines(lines)
-    data.GetCellData().SetScalars(numpy_to_vtk(snapshot.bond_damage, deep=True))
+    data.GetCellData().SetScalars(to_vtk(snapshot.bond_damage))
     return data

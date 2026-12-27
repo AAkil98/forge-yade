@@ -8,6 +8,7 @@ Every action is in the menus, so all of them can be reached from the keyboard
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -15,19 +16,18 @@ from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
-    QColor,
     QDesktopServices,
     QGuiApplication,
     QKeySequence,
 )
 from PySide6.QtWidgets import (
+    QCheckBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
     QMainWindow,
     QMenu,
     QMessageBox,
-    QCheckBox,
     QPushButton,
     QSlider,
     QSplitter,
@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from forge_app.colours import DARK, LIGHT
+from forge_app.colours import DARK, LIGHT, parts
 from forge_app.curve import CurveView
 from forge_app.errors import CantOpenError
 from forge_app.runs import open_run
@@ -195,7 +195,7 @@ class Window(QMainWindow):
         menu.clear()
         group = QActionGroup(menu)
         for text, key, value in choices:
-            action = self._action(menu, text, key, lambda value=value: act(value))
+            action = self._action(menu, text, key, partial(act, value))
             action.setCheckable(True)
             group.addAction(action)
         group.actions()[0].setChecked(True)
@@ -208,28 +208,10 @@ class Window(QMainWindow):
         large.setBold(True)
         self.title.setFont(large)
 
-        tools = QHBoxLayout()
-        self._buttons = []
-        for name, menu in (
-            ("Show", self.show_menu),
-            ("Colour by", self.colour_menu),
-            ("Movement", self.movement_menu),
-        ):
-            button = QPushButton()
-            button.setMenu(menu)
-            self._buttons.append((button, name, menu))
-            tools.addWidget(button)
-        cut = QCheckBox("Cut open")
-        cut.clicked.connect(self.cut_action.trigger)
-        self.cut_action.toggled.connect(cut.setChecked)
-        tools.addWidget(cut)
-        tools.addWidget(self.cut_slider)
-        tools.addStretch()
-
         left = QWidget()
         column = QVBoxLayout(left)
         column.setContentsMargins(0, 0, 8, 0)
-        column.addLayout(tools)
+        column.addLayout(self._tools())
         column.addWidget(self.specimen, 1)
         column.addWidget(self.scale)
         right = QWidget()
@@ -263,6 +245,27 @@ class Window(QMainWindow):
         self.pages.addWidget(shown)
         self.setCentralWidget(self.pages)
         self._show_playing(playing=False)
+
+    def _tools(self) -> QHBoxLayout:
+        """Return the row of what changes how the specimen looks."""
+        tools = QHBoxLayout()
+        self._buttons = []
+        for name, menu in (
+            ("Show", self.show_menu),
+            ("Colour by", self.colour_menu),
+            ("Movement", self.movement_menu),
+        ):
+            button = QPushButton()
+            button.setMenu(menu)
+            self._buttons.append((button, name, menu))
+            tools.addWidget(button)
+        cut = QCheckBox("Cut open")
+        cut.clicked.connect(self.cut_action.trigger)
+        self.cut_action.toggled.connect(cut.setChecked)
+        tools.addWidget(cut)
+        tools.addWidget(self.cut_slider)
+        tools.addStretch()
+        return tools
 
     def _welcome(self) -> QWidget:
         """Return what's there before a simulation is open."""
@@ -486,4 +489,4 @@ class Window(QMainWindow):
         dark = QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
         theme = DARK if dark else LIGHT
         self.curve.set_theme(theme)
-        self.specimen.set_background(QColor(theme.surface).getRgbF()[:3])
+        self.specimen.set_background(parts(theme.surface))

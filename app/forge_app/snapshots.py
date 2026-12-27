@@ -11,9 +11,9 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
-from vtkmodules.util.numpy_support import vtk_to_numpy
 from vtkmodules.vtkIOXML import vtkXMLPolyDataReader
 
+from forge_app.arrays import from_vtk
 from forge_app.colours import BOTH_WAYS, RISING, Ramp
 from forge_app.errors import CantOpenError
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
     import numpy.typing as npt
 
-    from forge_app.runs import Frame, Floats
+    from forge_app.runs import Floats, Frame
 
 SAMPLED = 9
 """How many snapshots are read to choose the ends of a colour scale."""
@@ -108,23 +108,21 @@ def read_snapshot(path: Path) -> Snapshot:
             stress = spheres.GetArray("stress")
             return Snapshot(
                 time=found.GetFieldData().GetArray("TimeValue").GetValue(0),
-                centers=vtk_to_numpy(found.GetPoints().GetData()),
-                radii=vtk_to_numpy(spheres.GetArray("radius")),
-                damage=vtk_to_numpy(spheres.GetArray("damage")),
-                stress=vtk_to_numpy(stress),
+                centers=from_vtk(found.GetPoints().GetData()),
+                radii=from_vtk(spheres.GetArray("radius")),
+                damage=from_vtk(spheres.GetArray("damage")),
+                stress=from_vtk(stress),
                 components=tuple(
                     stress.GetComponentName(index)
                     for index in range(stress.GetNumberOfComponents())
                 ),
-                bonds=vtk_to_numpy(found.GetLines().GetConnectivityArray()).reshape(
-                    -1, 2
-                ),
-                bond_damage=vtk_to_numpy(found.GetCellData().GetArray("damage")),
+                bonds=from_vtk(found.GetLines().GetConnectivityArray()).reshape(-1, 2),
+                bond_damage=from_vtk(found.GetCellData().GetArray("damage")),
             )
     raise CantOpenError(
-        f"The snapshot {path.name} can't be read.",
-        "The curve and the other snapshots aren't affected.",
-        "Go on to another snapshot. If the folder was copied, copy it again.",
+        what=f"The snapshot {path.name} can't be read.",
+        means="The curve and the other snapshots aren't affected.",
+        then="Go on to another snapshot. If the folder was copied, copy it again.",
     )
 
 
@@ -168,4 +166,3 @@ def _round_up(value: float) -> float:
         return 1.0
     power = 10.0 ** math.floor(math.log10(value))
     return next(step * power for step in (1, 2, 5, 10) if value <= step * power)
-

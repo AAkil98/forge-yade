@@ -93,9 +93,9 @@ def open_run(folder: Path, tests: Path) -> Run:
     """Read a run's folder. `tests` holds a folder for each kind of test."""
     if not (folder / "inputs.json").is_file():
         raise CantOpenError(
-            f"{folder.name} isn't a simulation's folder: it has no inputs.json.",
-            UNHARMED,
-            "Choose a folder inside the data store's runs folder.",
+            what=f"{folder.name} isn't a simulation's folder: it has no inputs.json.",
+            means=UNHARMED,
+            then="Choose a folder inside the data store's runs folder.",
         )
     log = folder / "log.txt"
     try:
@@ -103,11 +103,11 @@ def open_run(folder: Path, tests: Path) -> Run:
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         found = f"{type(error).__name__}: {error}"
         raise CantOpenError(
-            f"This simulation's files can't be read. {found}",
-            UNHARMED,
-            "If they were copied from elsewhere, copy them again. If forge has"
+            what=f"This simulation's files can't be read. {found}",
+            means=UNHARMED,
+            then="If they were copied from elsewhere, copy them again. If forge has"
             " just made them, this app may be older than that forge.",
-            log if log.is_file() else None,
+            log=log if log.is_file() else None,
         ) from error
 
 
@@ -146,7 +146,9 @@ def _mark(origin: Mapping[str, Any]) -> str:
     """Return a material's mark (the interface's spec, §2.3), from its origin."""
     if origin["kind"] == "literature":
         return "Given, from the literature. Nothing was checked here"
-    message = f"the material's origin is {origin['kind']!r}, which this app doesn't know"
+    message = (
+        f"the material's origin is {origin['kind']!r}, which this app doesn't know"
+    )
     raise ValueError(message)
 
 
@@ -156,11 +158,12 @@ def _ending(folder: Path) -> str:
         steps = _json(folder / "provenance.json")["timing"]["steps"]
         return f"Finished after {steps:,} steps"
     if (folder / "failure.json").is_file():
-        return f"Failed: {_json(folder / 'failure.json')['message']}"
+        why: str = _json(folder / "failure.json")["message"]
+        return f"Failed: {why.removesuffix('.')}"
     raise CantOpenError(
-        "This simulation hasn't ended.",
-        "It goes on, if it's running: looking at it changes nothing.",
-        "Open it once it has ended.",
+        what="This simulation hasn't ended.",
+        means="It goes on, if it's running: looking at it changes nothing.",
+        then="Open it once it has ended.",
     )
 
 
@@ -169,10 +172,10 @@ def _frames(folder: Path) -> tuple[Frame, ...]:
     paths = sorted((folder / "snapshots").glob("*.vtp"))
     if not paths:
         raise CantOpenError(
-            "This simulation has no snapshots of its specimen.",
-            "Its curve and its results are fine. forge began to save snapshots"
+            what="This simulation has no snapshots of its specimen.",
+            means="Its curve and its results are fine. forge began to save snapshots"
             " on 2026-12-26, and this simulation may be from before.",
-            "Run its study again to get them, or open a newer simulation.",
+            then="Run its study again to get them, or open a newer simulation.",
         )
     return tuple(Frame(int(path.stem), path) for path in paths)
 

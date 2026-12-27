@@ -81,12 +81,16 @@ need none: call them editorial in the commit message (a test looks for it).
 Check the spec after every edit:
 
     python3 -I tools/check_spec.py docs/spec/project.md \
-        docs/spec/graphical-interface.md --tests tests .github/workflows
+        docs/spec/graphical-interface.md --tests tests app/tests .github/workflows
 
 ## Code
 
 - Everything runs in containers through `./forge` (ARCH-7, ENV-9). Never
-  install packages on the host or run YADE outside the image.
+  install packages on the host or run YADE outside the image. The app is the one
+  exception, since a window needs the computer's own screen: `app/` has a
+  virtual environment of its own, `app/.venv` (`app/README.md`).
+- The app imports none of forge's code, and names nothing of the catalog
+  (APP-29, APP-8). `tools/app-tests.sh` runs its tests.
 - Only `src/forge_yade/sim/` imports YADE (ARCH-1). Components import each
   other only along §5.2's arrows (ARCH-9).
 - Formats are defined in `schemas/` before the code that uses them (ARCH-10).

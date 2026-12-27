@@ -4,9 +4,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 from PySide6.QtGui import QColor
+
+if TYPE_CHECKING:
+    import numpy.typing as npt
 
 
 @dataclass(frozen=True)
@@ -53,9 +57,15 @@ BOTH_WAYS: Ramp = ("#0e3d7e", "#257de0", "#e6e6e6", "#ec4647", "#7d1516")
 """From one sign to the other, through a grey that means neither."""
 
 
-def shades(ramp: Ramp, count: int = 256) -> np.ndarray[tuple[int, int], np.dtype[np.float64]]:
+def parts(colour: str) -> tuple[float, float, float]:
+    """Return a colour's red, green and blue, each from 0 to 1."""
+    found = QColor(colour)
+    return found.redF(), found.greenF(), found.blueF()
+
+
+def shades(ramp: Ramp, count: int = 256) -> npt.NDArray[np.float64]:
     """Return a ramp as `count` colours, each red, green and blue from 0 to 1."""
-    stops = np.array([QColor(colour).getRgbF()[:3] for colour in ramp])
+    stops = np.array([parts(colour) for colour in ramp])
     places = np.linspace(0, len(ramp) - 1, count)
     return np.stack(
         [np.interp(places, np.arange(len(ramp)), stops[:, i]) for i in range(3)], 1

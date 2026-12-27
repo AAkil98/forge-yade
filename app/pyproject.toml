@@ -1,0 +1,19 @@
+# The app's own checks, run in its virtual environment (app/README.md). Ruff
+# follows the pyproject.toml at the top of the repo.
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["forge_app", "tests"]
+
+[[tool.mypy.overrides]]
+# pyqtgraph has no type information. Only curve.py uses it.
+module = ["pyqtgraph.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+qt_api = "pyside6"
+addopts = ["--strict-markers", "-p", "no:cacheprovider"]
+markers = ["req(*ids): the requirements this test checks (QUAL-11)"]
