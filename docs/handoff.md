@@ -3,18 +3,19 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-26, by Claude, at the session's close
+- **Updated:** 2026-12-27, by Claude, with the window's first part
 - **main:** 12b8f6d (#81) · **spec:** spec-v1 (ed0c732),
   amended since by decisions 0003 to 0006, 0008, 0010, 0012 to 0015 and 0021 to
   0024. Until it's updated, 0029 overrides its §12, and 0030 what it says about
   CI (QUAL-5, QUAL-8, QUAL-12, §10.5). The host contract is amended by 0007,
   0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011, 0012,
   0016, 0022, 0026, 0027, 0032 and 0033; the data store contract (0010) by 0013
-- **Active branch:** `m2/strain-inside`, cut from `main`. It holds only this
-  handoff so far: its unit is proposed, and not approved yet
+- **Active branch:** `m2/window`, cut from `main`, with the window's first part
+  and decision 0034. `m2/strain-inside` held only the last handoff, which this
+  branch contains
 - **Milestone:** M1 is built, and all five of its criteria pass. Only the spec
-  update keeps it open. M2 has its specification, its first step, and half of
-  its second: compression is a plugin, and runs save snapshots.
+  update keeps it open. M2 has its specification, compression as a plugin,
+  snapshots, and a window that shows one simulation.
 
 ## Start here
 
@@ -35,13 +36,30 @@ history is the session log.
    of the interface's spec lists the edits it needs. Its update then closes M1,
    tagged `spec-v2`, and anything of M1's that remains moves to M2.
 
-**Of 0029's five steps, the first is done, and half of the second:** compression
-is a plugin (0031, 0032), and runs save snapshots (0033). After each, M1's ten
-runs came out the same to the byte.
+**The window comes first now** (the lead, 2026-12-27, decision 0034). The lead
+expected the interface to be under way already, and found that the work before it
+showed nothing. So keep what can be seen moving. The order is the window,
+bending, the strain inside, calibration.
 
-**The next unit is the strain measured inside the specimen,** as decision 0034.
-Claude proposed it on 2026-12-26. The lead closed the session instead of
-starting it, and **hasn't answered its two questions:**
+**The window's first part is done:** `app/` opens one simulation that has ended,
+and plays its specimen beside its curve. `app/README.md` says how to start it.
+Three runs to open are in `~/code/drafts/forge-yade-window-runs-2026-12-27/`.
+
+**The next unit is its second part: starting a study and watching it live,** on
+the Mac first. Nothing of it is agreed yet. Claude's idea of its pieces, each a
+unit:
+
+1. `forge run` reports each simulation's start, end or failure, one JSON line
+   for each event, and `forge list` says what there is. Their schemas come first
+   (ARCH-10, APP-30);
+2. the window follows a running simulation: the curve grows, and new snapshots
+   appear while every second old one may be deleted (run-directory contract,
+   §1.1);
+3. *Start* and *Stop*, with the time that it should take (APP-14).
+
+**The strain inside the specimen waits until after bending,** as a decision of
+its own. It was proposed on 2026-12-26, and **its two questions have no answer
+yet:**
 
 1. **Measure over the middle half of the height?** Claude recommends it. On M1's
    ten runs, from their snapshots, the place hardly matters:
@@ -97,14 +115,15 @@ exhibits rebuilt: a unit of its own. Until then every stored run is stale and
 
 **Alongside, the Windows trials** (§4.5's question 1). The lead has to be at
 that computer. Claude offered to prepare a short list of commands to run there,
-and hasn't yet. They have to be answered before the window is built.
+and hasn't yet. They have to be answered before the window starts a study on
+Windows (0034).
 
 **How the lead likes to work on a spec:** one question at a time, in plain
 words, with a recommendation and what it costs. Nothing is drafted until its
 questions are settled.
 
-**The hard read:** nothing of the app exists yet, and there'll be no window
-before 0029's third step.
+**Not shown yet:** the app on a real Windows or Linux computer. Its tests pass on
+GitHub's, which draw without a graphics chip.
 
 ## What was decided on the app, beyond its spec
 
@@ -223,10 +242,11 @@ closing M1 needs:
 
 ## Waiting on the lead
 
-- the two questions on the strain inside, above;
+- the two questions on the strain inside, above: not needed before bending;
+- whether `main` should require the app's tests, a workflow of their own (0034);
 - opening one run's snapshots in ParaView, above;
 - the go for the project spec's update;
-- the trials on their Windows computer, before the window is built;
+- the trials on their Windows computer, before the window starts studies there;
 - **for the app, not urgent:** someone who knows DEM, had no part in forge-yade
   and can take the success test, ideally on Windows; before the public release,
   applying to the SignPath Foundation and joining Apple's developer programme;
@@ -417,6 +437,9 @@ committed exhibits, so look twice before deleting anything there.
   - a workflow file GitHub can't read shows only as a failed run of 0 s. Lint
     it first: `docker run --rm --network none -v "$PWD":/repo:ro -w /repo
     rhysd/actionlint .github/workflows/<file>`;
+  - clone with `git clone --no-hardlinks` to run studies from a copy on the same
+    disk. A plain local clone shares git's files through hard links, which
+    Docker can't open: `forge run` made the packings, then stopped;
   - when the hook refuses a commit, the commands after it still run unless they
     are chained to it. #81 was opened without its last commit that way;
   - `gh pr checks --watch` gives up when the connection drops, with checks still
@@ -427,10 +450,8 @@ committed exhibits, so look twice before deleting anything there.
   - the store holds 368 runs and 341 packings, 72 MB, the benchmark's and the
     regression reference's included. All are stale since #80. 18 of the runs are
     from the pilot's first attempt, before decision 0016;
-  - the session's scratchpad holds two temporary stores, with M1's ten runs
-    before and after snapshots. It's gone at the next reboot, and nothing
-    depends on it;
-  - branches: `main`, the parked `m1/studies-spec`, and `m2/strain-inside`;
+  - branches: `main`, the parked `m1/studies-spec`, `m2/window`, and
+    `m2/strain-inside`, whose two commits `m2/window` contains;
   - the M1 status report, `~/code/drafts/forge-yade-state-of-M1-latest.md`, is
     from 2026-12-23, so it's out of date.
 - **Still true from before:**
@@ -502,3 +523,12 @@ Proposed, not copied yet. The nineteen before them are all copied.
 13. VTK's files for points and lines take about 60 lines of NumPy and `zlib` to
     write, exact and the same each time, without VTK (`sim/snapshots.py`). To
     test them in a program that has loaded VTK already, use that same VTK.
+14. VTK's sphere mapper crashes on radii in 64 bits, without a message. Give it
+    32 (`app/forge_app/specimen.py`).
+15. VTK's FXAA filter gives a black picture with Mesa, though it's fine on a Mac.
+    To find such things, run the window's tests in a Linux container under
+    `xvfb-run`, started with `--init`, or it hangs.
+16. VTK crashes if OpenGL is older than it needs. Compare Qt's
+    `context().format().version()` before starting VTK. On a Windows machine
+    without a graphics chip, Qt's `opengl32sw.dll`, copied as `opengl32.dll`
+    beside `python.exe`, draws instead.
