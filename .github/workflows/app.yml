@@ -58,14 +58,21 @@ jobs:
             libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libdbus-1-3
 
       # GitHub's Windows machines have no graphics chip, and only OpenGL 1.1. Qt
-      # comes with an OpenGL that needs none, which Windows takes from the folder
-      # of the program that it runs.
+      # comes with a Mesa from 2016 that needs none. It says that it has OpenGL
+      # 3.0, though it draws all that the app asks for: so it's told to say 3.3.
+      # VTK has to find the same one, in the folder of the program that runs.
       - name: Graphics, on Windows
         if: runner.os == 'Windows'
-        run: >-
-          python -c "import pathlib, shutil, sys, PySide6;
-          shutil.copy(pathlib.Path(PySide6.__file__).with_name('opengl32sw.dll'),
-          pathlib.Path(sys.executable).with_name('opengl32.dll'))"
+        run: |
+          folder() { python -c "import pathlib, sys, PySide6; print(pathlib.Path($1).parent.as_posix())"; }
+          drawer="$(folder sys.executable)/opengl32.dll"
+          cp "$(folder PySide6.__file__)/opengl32sw.dll" "$drawer"
+          {
+            echo "QT_OPENGL=software"
+            echo "QT_OPENGL_DLL=$drawer"
+            echo "MESA_GL_VERSION_OVERRIDE=3.3"
+            echo "MESA_GLSL_VERSION_OVERRIDE=330"
+          } >> "$GITHUB_ENV"
 
       - name: Types
         run: python -m mypy

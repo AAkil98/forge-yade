@@ -8,12 +8,20 @@ replaces it (the interface's spec, §3.3).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from functools import partial
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
+import shiboken6
 import vtkmodules.vtkRenderingOpenGL2  # noqa: F401 - how VTK finds what draws
 from PySide6.QtCore import QPointF, Qt, Signal
-from PySide6.QtGui import QMouseEvent, QOpenGLContext, QSurfaceFormat, QWheelEvent
+from PySide6.QtGui import (
+    QMouseEvent,
+    QOffscreenSurface,
+    QOpenGLContext,
+    QSurfaceFormat,
+    QWheelEvent,
+)
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from vtkmodules.vtkCommonCore import vtkCommand, vtkLookupTable, vtkPoints
 from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPlane, vtkPolyData
@@ -81,9 +89,6 @@ class SpecimenView(QOpenGLWidget):
         self._window = vtkGenericOpenGLRenderWindow()
         self._window.SetOwnContext(0)
         self._window.SetFrameBlitModeToBlitToCurrent()
-        # VTK asks for the surface with one, and whether it has it with the other.
-        self._window.AddObserver(vtkCommand.WindowMakeCurrentEvent, self._make_current)
-        self._window.AddObserver(vtkCommand.WindowIsCurrentEvent, self._make_current)
         self._renderer = vtkRenderer()
         # VTK's smoothing, FXAA, stays off: with Linux's Mesa, all came out black.
         # Without this it's see-through, and the window's own colour is added.
@@ -218,17 +223,21 @@ class SpecimenView(QOpenGLWidget):
         if not self._able:
             self.unable.emit()
             return
+        # VTK asks for the surface with one, and whether it has it with the other.
+        self._window.AddObserver(vtkCommand.WindowMakeCurrentEvent, self._make_current)
+        self._window.AddObserver(vtkCommand.WindowIsCurrentEvent, self._make_current)
         self._window.SetReadyForRendering(True)  # noqa: FBT003 - VTK takes no names
         self._make_current()
         self._window.OpenGLInit()
-        self.context().aboutToBeDestroyed.connect(self._let_go)
-
-    def _let_go(self) -> None:
-        """Free what VTK holds on the graphics chip."""
-        self.makeCurrent()
-        self._window.Finalize()
-        self._window.SetReadyForRendering(False)  # noqa: FBT003 - VTK takes no names
-        self.doneCurrent()
+        context = self.context()
+        surface = QOffscreenSurface()
+        surface.setFormat(context.format())
+        surface.create()
+        # Not a method: Qt calls none of a widget that is being destroyed.
+        (address,) = shiboken6.getCppPointer(context)
+        context.aboutToBeDestroyed.connect(
+            partial(_let_go, self._window, address, surface)
+        )
 
     def paintGL(self) -> None:  # noqa: N802 - Qt's name
         """Draw, at the screen's own resolution."""
@@ -261,6 +270,25 @@ class SpecimenView(QOpenGLWidget):
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 - Qt's name
         """Zoom."""
         self.zoom(ZOOM_PER_NOTCH ** (event.angleDelta().y() / 120))
+
+
+def _let_go(
+    window: vtkGenericOpenGLRenderWindow, address: int, surface: QOffscreenSurface
+) -> None:
+    """Free what VTK holds on the graphics chip, while its context is there.
+
+    Left to itself, VTK does it whenever Python frees the window, in the context
+    that is current by then. Things have the same numbers in every context, so
+    it would delete another window's.
+    """
+    # The context outlives the widget, but Python's hold on it doesn't.
+    context = cast("QOpenGLContext", shiboken6.wrapInstance(address, QOpenGLContext))
+    window.RemoveAllObservers()
+    context.makeCurrent(surface)
+    window.SetIsCurrent(True)  # noqa: FBT003 - VTK takes no names
+    window.Finalize()
+    window.SetReadyForRendering(False)  # noqa: FBT003 - VTK takes no names
+    context.doneCurrent()
 
 
 def _spheres(points: vtkPoints, radii: Floats, values: Floats) -> vtkPolyData:

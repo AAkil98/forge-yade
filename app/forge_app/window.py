@@ -351,12 +351,16 @@ class Window(QMainWindow):
 
     def _cannot_draw(self) -> None:
         """Say that the specimen will stay empty on this computer."""
-        needed = ".".join(map(str, NEEDED))
+        needed, found = (
+            ".".join(map(str, version))
+            for version in (NEEDED, self.specimen.context().format().version())
+        )
         self.tell(
             CantOpenError(
                 what="This computer's graphics can't draw the specimen.",
                 means="The curve and the numbers still work, and no file is affected.",
-                then=f"Update the graphics driver: the app needs OpenGL {needed}."
+                then=f"Update the graphics driver: the app needs OpenGL {needed},"
+                f" and found {found}."
                 " A remote desktop often has less than the computer itself.",
             )
         )

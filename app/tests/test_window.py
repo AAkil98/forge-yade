@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import gc
 from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
+import shiboken6
 from forge_app.colours import DARK, LIGHT
 from forge_app.window import Window
 from PySide6.QtCore import QPoint, QPointF, Qt
@@ -199,6 +201,22 @@ def test_it_fits_a_laptop(opened: Window) -> None:
     needed = opened.minimumSizeHint()
     assert (needed.width(), needed.height()) <= LAPTOP
     assert needed.height() <= LAPTOP[1]
+
+
+def test_a_window_that_is_gone_leaves_the_others_picture(
+    opened: Window, tests: Path, run: Path
+) -> None:
+    """Whenever Python frees it, also while the other one is drawing."""
+    gone = Window(tests)
+    gone.show()
+    assert gone.open(run)
+    assert drawn(gone) > 0
+    before = picture(opened)
+    shiboken6.delete(gone)
+    opened.specimen.makeCurrent()
+    del gone
+    gc.collect()
+    assert (picture(opened) == before).all()
 
 
 def background(window: Window) -> str:

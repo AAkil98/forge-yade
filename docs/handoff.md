@@ -530,5 +530,10 @@ Proposed, not copied yet. The nineteen before them are all copied.
     `xvfb-run`, started with `--init`, or it hangs.
 16. VTK crashes if OpenGL is older than it needs. Compare Qt's
     `context().format().version()` before starting VTK. On a Windows machine
-    without a graphics chip, Qt's `opengl32sw.dll`, copied as `opengl32.dll`
-    beside `python.exe`, draws instead.
+    without a graphics chip, Qt's `opengl32sw.dll` can draw instead, but says
+    that it has 3.0 only: `.github/workflows/app.yml` has what it takes.
+17. VTK deletes what it holds on the graphics chip whenever Python frees it, by
+    number, in the context that is current by then. Another window's drawing has
+    the same numbers, and goes blank. So VTK has to let go as Qt's context goes
+    (`_let_go` in `app/forge_app/specimen.py`). That can't be a method of the
+    widget: Qt calls none while it destroys it, and says nothing.
