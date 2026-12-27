@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     import numpy.typing as npt
+    from forge_app.colours import Theme
     from forge_app.errors import CantOpenError
     from PySide6.QtGui import QAction
     from pytestqt.qtbot import QtBot
@@ -200,13 +201,24 @@ def test_it_fits_a_laptop(opened: Window) -> None:
     assert needed.height() <= LAPTOP[1]
 
 
-@pytest.mark.parametrize("scheme", ["Light", "Dark"])
-def test_it_follows_the_systems_colours(opened: Window, scheme: str) -> None:
-    """The specimen's background too, exactly, with nothing showing through."""
-    QGuiApplication.styleHints().setColorScheme(getattr(Qt.ColorScheme, scheme))
-    surface = {"Light": LIGHT, "Dark": DARK}[scheme].surface
-    corner = "#" + "".join(f"{value:02x}" for value in picture(opened)[0, 0])
-    assert corner == surface
+def background(window: Window) -> str:
+    """Return the colour behind the specimen."""
+    return "#" + "".join(f"{value:02x}" for value in picture(window)[0, 0])
+
+
+@pytest.mark.parametrize("theme", [LIGHT, DARK], ids=["light", "dark"])
+def test_the_background_is_the_themes(opened: Window, theme: Theme) -> None:
+    """Exactly, with nothing of the window showing through."""
+    opened.use_theme(theme)
+    assert background(opened) == theme.surface
+
+
+def test_it_follows_the_systems_colours(opened: Window) -> None:
+    """As soon as they change. A Linux without a desktop has light ones only."""
+    system = QGuiApplication.styleHints()
+    system.setColorScheme(Qt.ColorScheme.Dark)
+    dark = system.colorScheme() == Qt.ColorScheme.Dark
+    assert background(opened) == (DARK if dark else LIGHT).surface
 
 
 @pytest.mark.req("APP-13")
@@ -246,4 +258,22 @@ def test_a_snapshot_that_goes_missing_stops_the_playing(
     assert not opened.playing
     opened.slider.setValue(LAST)
     assert opened.place.text().startswith("Snapshot 3 of 3")
+    assert len(said) == 1
+
+
+@pytest.mark.req("APP-13")
+def test_a_computer_that_cant_draw_is_told_so(
+    window: Window, run: Path, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rather than crash, as VTK would. The curve and the numbers go on."""
+    said: list[CantOpenError] = []
+    monkeypatch.setattr(window, "tell", said.append)
+    monkeypatch.setattr("forge_app.specimen.NEEDED", (99, 0))
+    assert window.open(run)
+    qtbot.waitUntil(lambda: bool(said), timeout=5000)
+    assert "graphics can't draw" in said[0].what
+    window.slider.setValue(LAST)
+    window.specimen.turn(10, 0)
+    assert "Compressive stress: 0.824 MPa" in window.values.text()
+    assert drawn(window) == 0
     assert len(said) == 1

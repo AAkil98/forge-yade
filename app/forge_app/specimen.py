@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import vtkmodules.vtkRenderingOpenGL2  # noqa: F401 - how VTK finds what draws
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, Qt, Signal
 from PySide6.QtGui import QMouseEvent, QOpenGLContext, QSurfaceFormat, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from vtkmodules.vtkCommonCore import vtkCommand, vtkLookupTable, vtkPoints
@@ -33,6 +33,9 @@ if TYPE_CHECKING:
     from forge_app.runs import Floats
     from forge_app.snapshots import Colouring, Snapshot
 
+NEEDED = (3, 2)
+"""The version of OpenGL that VTK needs. With an older one, it crashes."""
+
 BOND_WIDTH = 3.0
 """How wide a bond is drawn, in points of the screen."""
 
@@ -45,7 +48,7 @@ ZOOM_PER_NOTCH = 1.1
 def surface_format() -> QSurfaceFormat:
     """Return the drawing surface that VTK needs, to set before Qt starts."""
     form = QSurfaceFormat()
-    form.setVersion(3, 2)
+    form.setVersion(*NEEDED)
     form.setProfile(QSurfaceFormat.OpenGLContextProfile.CoreProfile)
     form.setDepthBufferSize(24)
     return form
@@ -67,6 +70,9 @@ class Look:
 class SpecimenView(QOpenGLWidget):
     """The specimen, which the mouse turns, moves and zooms."""
 
+    unable = Signal()
+    """This computer's graphics can't draw it. It stays empty, and does no harm."""
+
     def __init__(self, parent: QWidget | None = None) -> None:
         """Start with nothing to show."""
         super().__init__(parent)
@@ -79,7 +85,7 @@ class SpecimenView(QOpenGLWidget):
         self._window.AddObserver(vtkCommand.WindowMakeCurrentEvent, self._make_current)
         self._window.AddObserver(vtkCommand.WindowIsCurrentEvent, self._make_current)
         self._renderer = vtkRenderer()
-        self._renderer.UseFXAAOn()
+        # VTK's smoothing, FXAA, stays off: with Linux's Mesa, all came out black.
         # Without this it's see-through, and the window's own colour is added.
         self._renderer.SetBackgroundAlpha(1.0)
         self._window.AddRenderer(self._renderer)
@@ -97,6 +103,7 @@ class SpecimenView(QOpenGLWidget):
             self._renderer.AddActor(actor)
             self._actors.append(actor)
         self._actors[1].GetProperty().RenderLinesAsTubesOn()
+        self._able = False
         self._start: Snapshot | None = None
         self._dragged_from = QPointF()
 
@@ -207,6 +214,10 @@ class SpecimenView(QOpenGLWidget):
 
     def initializeGL(self) -> None:  # noqa: N802 - Qt's name
         """Get VTK ready, and have it let go before Qt's surface does."""
+        self._able = self.context().format().version() >= NEEDED
+        if not self._able:
+            self.unable.emit()
+            return
         self._window.SetReadyForRendering(True)  # noqa: FBT003 - VTK takes no names
         self._make_current()
         self._window.OpenGLInit()
@@ -221,6 +232,8 @@ class SpecimenView(QOpenGLWidget):
 
     def paintGL(self) -> None:  # noqa: N802 - Qt's name
         """Draw, at the screen's own resolution."""
+        if not self._able:
+            return
         ratio = self.devicePixelRatio()
         self._window.SetSize(round(self.width() * ratio), round(self.height() * ratio))
         self._actors[1].GetProperty().SetLineWidth(BOND_WIDTH * ratio)

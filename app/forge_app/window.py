@@ -47,12 +47,13 @@ from forge_app.snapshots import (
     read_snapshot,
     stress_colouring,
 )
-from forge_app.specimen import ZOOM_PER_NOTCH, Look, SpecimenView
+from forge_app.specimen import NEEDED, ZOOM_PER_NOTCH, Look, SpecimenView
 from forge_app.units import written
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from forge_app.colours import Theme
     from forge_app.runs import Run
     from forge_app.snapshots import Snapshot
 
@@ -97,6 +98,10 @@ class Window(QMainWindow):
     def _make_widgets(self) -> None:
         """Make what the window shows."""
         self.specimen = SpecimenView()
+        # Queued, since it's said in the middle of drawing.
+        self.specimen.unable.connect(
+            self._cannot_draw, Qt.ConnectionType.QueuedConnection
+        )
         self.curve = CurveView()
         self.scale = Scale()
         self.title = QLabel()
@@ -344,6 +349,18 @@ class Window(QMainWindow):
             show.clicked.connect(lambda: QDesktopServices.openUrl(log))
         box.exec()
 
+    def _cannot_draw(self) -> None:
+        """Say that the specimen will stay empty on this computer."""
+        needed = ".".join(map(str, NEEDED))
+        self.tell(
+            CantOpenError(
+                what="This computer's graphics can't draw the specimen.",
+                means="The curve and the numbers still work, and no file is affected.",
+                then=f"Update the graphics driver: the app needs OpenGL {needed}."
+                " A remote desktop often has less than the computer itself.",
+            )
+        )
+
     # Going through its snapshots.
 
     def show_frame(self, index: int) -> None:
@@ -487,6 +504,9 @@ class Window(QMainWindow):
     def _take_theme(self) -> None:
         """Follow the system, light or dark."""
         dark = QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
-        theme = DARK if dark else LIGHT
+        self.use_theme(DARK if dark else LIGHT)
+
+    def use_theme(self, theme: Theme) -> None:
+        """Take these colours, where Qt doesn't see to it."""
         self.curve.set_theme(theme)
         self.specimen.set_background(parts(theme.surface))

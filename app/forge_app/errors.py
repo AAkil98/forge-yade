@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 
 class CantOpenError(Exception):
-    """A folder that can't be shown, with the three answers that APP-13 asks for."""
+    """Something that can't be shown, with the three answers that APP-13 asks for."""
 
     def __init__(
         self, *, what: str, means: str, then: str, log: Path | None = None

@@ -77,3 +77,9 @@ then for the work on it to start.
   show for a moment.
 - VTK 9.7.3 crashes if its sphere mapper is given radii in 64 bits, as snapshots
   hold them. The app gives it copies in 32 bits, only to draw.
+- VTK's smoothing filter (FXAA) gave a black picture with Mesa, Linux's graphics
+  drivers, so the app leaves it off.
+- VTK crashes on a computer whose OpenGL is older than 3.2, as GitHub's Windows
+  machines have. The app checks first, and says so. Its tests there use the
+  software OpenGL that comes with Qt, so they show nothing about a real graphics
+  chip on Windows.
