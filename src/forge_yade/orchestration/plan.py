@@ -26,8 +26,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from dataclasses import dataclass, replace
+from statistics import fmean
+from typing import TYPE_CHECKING
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -63,11 +64,10 @@ if TYPE_CHECKING:
     from pydantic import JsonValue
 
     from forge_yade.config.study import Study, Variation
+    from forge_yade.schemas.plan import State
     from forge_yade.schemas.plugins import KindOfTest
+    from forge_yade.schemas.run_directory import Machine
     from forge_yade.store.directories import State as Found
-
-State = Literal["new", "done", "stale", "failed"]
-"""What a planned packing or run needs (EXP-7)."""
 
 STATES: tuple[State, ...] = ("done", "stale", "failed", "new")
 """Every state, in the order reports list them."""
@@ -89,6 +89,9 @@ class PlannedPacking:
     state: State
     """What it needs."""
 
+    expected_time: float | None = None
+    """How long it should take, in s, if finished ones say (`with_times`)."""
+
 
 @dataclass(frozen=True)
 class PlannedRun:
@@ -108,6 +111,9 @@ class PlannedRun:
 
     state: State
     """What it needs."""
+
+    expected_time: float | None = None
+    """How long it should take, in s, if finished ones say (`with_times`)."""
 
 
 @dataclass(frozen=True)
@@ -179,6 +185,56 @@ def make_plan(
             for name, replicate, inputs in runs
         ],
     )
+
+
+def with_times(plan: Plan, store: Path, machine: Machine) -> Plan:
+    """Return a plan that says how long each packing and run should take.
+
+    It's how long the study's own finished ones took, on machines with this
+    one's CPU, whatever code made them: the mean of the same variation's runs,
+    or else of all the study's; and of its packings. Without any it stays None.
+    """
+    packings = {r.packing_id: r for r in complete_packings(store)}
+    planned = {p.inputs.packing_id: p.inputs.identity for p in plan.packings}
+    variations = {
+        _run_key(r.inputs.identity, planned[r.inputs.identity.packing_id]): r.variation
+        for r in plan.runs
+    }
+    wanted = {_packing_key(identity) for identity in planned.values()}
+    of_packings = [
+        made.timing.duration
+        for made in packings.values()
+        if _alike(made.machine, machine)
+        and _packing_key(made.inputs.identity) in wanted
+    ]
+    of_runs: dict[str, list[float]] = {name: [] for name in variations.values()}
+    for run in complete_runs(store):
+        packing = packings.get(run.inputs.identity.packing_id)
+        if packing is not None and _alike(run.machine, machine):
+            name = variations.get(
+                _run_key(run.inputs.identity, packing.inputs.identity)
+            )
+            if name is not None:
+                of_runs[name].append(run.timing.duration)
+    of_study = [duration for durations in of_runs.values() for duration in durations]
+    return replace(
+        plan,
+        packings=[replace(p, expected_time=_mean(of_packings)) for p in plan.packings],
+        runs=[
+            replace(r, expected_time=_mean(of_runs[r.variation] or of_study))
+            for r in plan.runs
+        ],
+    )
+
+
+def _alike(one: Machine, other: Machine) -> bool:
+    """Return whether two machines have the same CPU."""
+    return (one.architecture, one.cpu) == (other.architecture, other.cpu)
+
+
+def _mean(durations: list[float]) -> float | None:
+    """Return the mean, or None of nothing."""
+    return fmean(durations) if durations else None
 
 
 def defined_runs(

@@ -21,10 +21,17 @@ from pydantic import ValidationError
 
 from forge_yade.config.catalog import Catalog
 from forge_yade.config.study import Study, load_study, resolve
-from forge_yade.orchestration.plan import Plan, PlanError, make_plan, seed
+from forge_yade.orchestration.plan import (
+    Plan,
+    PlanError,
+    make_plan,
+    seed,
+    with_times,
+)
 from forge_yade.provenance.fingerprint import PACKAGE
 from forge_yade.schemas.run_directory import (
     SEED_LIMIT,
+    Machine,
     PackingIdentity,
     PackingInputs,
     RunInputs,
@@ -462,3 +469,71 @@ def test_a_damaged_directory_stops_planning(store: Path) -> None:
     series.write_bytes(series.read_bytes() + b"1,0,0,0\n")
     with pytest.raises(DirectoryError, match=r"series\.csv doesn't match its checksum"):
         planned(store)
+
+
+# How long each should take, for APP-14.
+
+
+def took(folder: Path, seconds: float, cpu: str | None = None) -> None:
+    """Have a complete directory's record say how long it took, and on what."""
+    path = folder / "provenance.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["timing"]["duration"] = seconds
+    if cpu is not None:
+        record["machine"]["cpu"] = cpu
+    write(path, record)
+
+
+def this_machine() -> Machine:
+    """Return the machine that the examples were made on."""
+    return Machine.model_validate(load("complete-run/provenance.json")["machine"])
+
+
+@pytest.mark.req("APP-14")
+def test_a_run_should_take_as_long_as_its_variations_did(store: Path) -> None:
+    """On average; one of a variation that never finished, as long as the others."""
+    plan = planned(store, "rate-check")
+    first, other = plan.runs[:RATE_REPLICATES], plan.runs[RATE_REPLICATES:]
+    for packing, seconds in zip(plan.packings, (20.0, 30.0, 40.0), strict=True):
+        complete_packing(store, packing.inputs)
+        took(store / "packings" / packing.inputs.packing_id, seconds)
+    for run, seconds in zip(first[:2], (100.0, 200.0), strict=True):
+        complete_run(store, run.inputs)
+        took(store / "runs" / run.inputs.run_id, seconds)
+    found = with_times(planned(store, "rate-check"), store, this_machine())
+    assert [p.expected_time for p in found.packings] == [30.0] * RATE_REPLICATES
+    assert [r.expected_time for r in found.runs] == [150.0] * 2 * RATE_REPLICATES
+    complete_run(store, other[0].inputs)
+    took(store / "runs" / other[0].inputs.run_id, 1000.0)
+    found = with_times(planned(store, "rate-check"), store, this_machine())
+    expected = [150.0] * RATE_REPLICATES + [1000.0] * RATE_REPLICATES
+    assert [r.expected_time for r in found.runs] == expected
+
+
+@pytest.mark.req("APP-14", "EXP-7")
+def test_runs_made_with_other_code_say_how_long_too(store: Path, package: Path) -> None:
+    """They're stale, and took as long."""
+    before = planned(store, "rate-check", package)
+    for packing in before.packings:
+        complete_packing(store, packing.inputs)
+    complete_run(store, before.runs[0].inputs)
+    took(store / "runs" / before.runs[0].inputs.run_id, 70.0)
+    change(package, "sim/run.py")
+    plan = with_times(planned(store, "rate-check", package), store, this_machine())
+    assert plan.runs[0].state == "stale"
+    assert {run.expected_time for run in plan.runs} == {70.0}
+
+
+@pytest.mark.req("APP-14")
+@pytest.mark.parametrize("why", ["another study", "another computer", "nothing"])
+def test_nothing_else_says_how_long_a_run_takes(store: Path, why: str) -> None:
+    """Neither another study's runs, nor those of a computer with another CPU."""
+    source = planned(store, "density-sweep" if why == "another study" else "rate-check")
+    if why != "nothing":
+        complete_packing(store, source.packings[0].inputs)
+        complete_run(store, source.runs[0].inputs)
+        cpu = "another CPU" if why == "another computer" else None
+        took(store / "packings" / source.packings[0].inputs.packing_id, 5.0, cpu)
+        took(store / "runs" / source.runs[0].inputs.run_id, 50.0, cpu)
+    plan = with_times(planned(store, "rate-check"), store, this_machine())
+    assert {run.expected_time for run in plan.runs} == {None}

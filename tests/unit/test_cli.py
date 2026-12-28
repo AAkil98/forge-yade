@@ -26,6 +26,7 @@ from forge_yade.orchestration.launch import Launcher
 from forge_yade.orchestration.plan import make_plan
 from forge_yade.schemas.events import EVENT, Ended, Planned, Started
 from forge_yade.schemas.paper import read as read_exhibits
+from forge_yade.schemas.plan import PlanAnswer
 from forge_yade.schemas.run_directory import Machine, PackingInputs, RunInputs
 from forge_yade.store.layout import init_store
 from tests.unit import stand_in_yade
@@ -506,7 +507,9 @@ def test_forge_plan_json_shows_every_input_in_full(
     """As the launcher will write them, each read back by its schema."""
     init_store(store, cli.STORE_SHOWN)
     assert cli.main(["plan", "rate-check", "--json"]) == 0
-    document = json.loads(capsys.readouterr().out)
+    printed = capsys.readouterr().out
+    assert PlanAnswer.model_validate_json(printed).runs[0].expected_time is None
+    document = json.loads(printed)
     assert document["study"] == "rate-check"
     assert [(r["variation"], r["replicate"]) for r in document["runs"]] == [
         (variation, replicate)

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from forge_app.errors import CantOpenError
+from forge_app.errors import CantOpenError, NotYetError
 from forge_app.units import worth
 
 if TYPE_CHECKING:
@@ -203,9 +203,9 @@ def _ending(folder: Path) -> str | None:
     return None
 
 
-def _starting() -> CantOpenError:
+def _starting() -> NotYetError:
     """Return what to say of a run that has nothing to show yet."""
-    return CantOpenError(
+    return NotYetError(
         what="This simulation is only starting.",
         means="Its specimen is being put together, so there's nothing to see yet.",
         then="Open it again in a few seconds.",

@@ -9,7 +9,6 @@ the Commands interface's (§5.5): 0 success, 1 failure, 2 usage error.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import shutil
 import signal
@@ -57,6 +56,7 @@ from forge_yade.orchestration.plan import (
     PlanError,
     defined_runs,
     make_plan,
+    with_times,
 )
 from forge_yade.provenance.fingerprint import PACKAGE, analysis_fingerprint
 from forge_yade.provenance.records import ProvenanceError, code, machine
@@ -69,14 +69,14 @@ from forge_yade.publishing.check import (
 from forge_yade.schemas.base import FormatError
 from forge_yade.schemas.events import FORMAT, ChosenRun, Ended, Planned, Started
 from forge_yade.schemas.paper import EXHIBITS
+from forge_yade.schemas.plan import FORMAT as PLAN_FORMAT
+from forge_yade.schemas.plan import PackingAnswer, PlanAnswer, RunAnswer
 from forge_yade.store.directories import DirectoryError
 from forge_yade.store.layout import StoreError, init_store, open_store
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
     from types import FrameType
-
-    from pydantic import JsonValue
 
     from forge_yade.analysis.agreement import Interval
     from forge_yade.config.study import Study
@@ -206,7 +206,8 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "print one JSON document instead of the table: each packing's and"
-            " run's state, and its inputs as the launcher will write them"
+            " run's state, how long it should take, and its inputs as the"
+            " launcher will write them (docs/interfaces/commands.md)"
         ),
     )
     plan.set_defaults(command=run_plan)
@@ -438,12 +439,14 @@ def run_plan(args: argparse.Namespace) -> int:
         store = opened_store()
         study = load_study(REPO, args.study)
         plan = make_plan(study, store, os.environ["FORGE_ENVIRONMENT_ID"])
-    except (StoreError, ConfigError, DirectoryError, PlanError) as error:
+        if args.json:
+            plan = with_times(plan, store, machine())
+    except RUN_ERRORS as error:
         for problem in str(error).splitlines():
             print(f"forge: {problem}", file=sys.stderr)
         return 1
     if args.json:
-        print(json.dumps(plan_document(plan), indent=2, ensure_ascii=False))
+        print(plan_answer(study, plan).model_dump_json(indent=2, exclude_none=True))
     else:
         print(plan_table(plan))
     for warning in too_few_runs(store, study, plan):
@@ -585,10 +588,11 @@ def run_run(args: argparse.Namespace) -> int:
         with Heartbeat() as heartbeat:
             launcher = Launcher(store, REPO, machine(), heartbeat, yade=YADE)
             report: Callable[[Launched], None] = partial(_report, plan)
-            if args.json:
-                _tell(planned_event(plan, options))
-                launcher.starts, report = _tell_start, _tell_end
             with stopped_by_signals(launcher) as received:
+                if args.json:
+                    # Whoever reads it may ask to stop from then on.
+                    _tell(planned_event(plan, options))
+                    launcher.starts, report = _tell_start, _tell_end
                 launched = run_study(plan, launcher, options, report)
     except RUN_ERRORS as error:
         for problem in str(error).splitlines():
@@ -939,30 +943,34 @@ def _states(states: Iterable[str]) -> str:
     return ", ".join(f"{found.count(s)} {s}" for s in STATES if s in found)
 
 
-def plan_document(plan: Plan) -> dict[str, JsonValue]:
-    """Return a plan as one JSON document, with every input in full (EXP-5)."""
-    return {
-        "study": plan.study,
-        "packings": [
-            {
-                "packing_id": packing.inputs.packing_id,
-                "state": packing.state,
-                "inputs": packing.inputs.model_dump(mode="json", exclude_none=True),
-            }
+def plan_answer(study: Study, plan: Plan) -> PlanAnswer:
+    """Return a plan as `forge plan --json` answers, every input in full (EXP-5)."""
+    return PlanAnswer(
+        format=PLAN_FORMAT,
+        study=plan.study,
+        core_time=study.config.study.computing.core_time,
+        packings=tuple(
+            PackingAnswer(
+                packing_id=packing.inputs.packing_id,
+                state=packing.state,
+                expected_time=packing.expected_time,
+                inputs=packing.inputs,
+            )
             for packing in plan.packings
-        ],
-        "runs": [
-            {
-                "variation": run.variation,
-                "replicate": run.replicate,
-                "run_id": run.inputs.run_id,
-                "packing_id": run.inputs.identity.packing_id,
-                "state": run.state,
-                "inputs": run.inputs.model_dump(mode="json", exclude_none=True),
-            }
+        ),
+        runs=tuple(
+            RunAnswer(
+                variation=run.variation,
+                replicate=run.replicate,
+                run_id=run.inputs.run_id,
+                packing_id=run.inputs.identity.packing_id,
+                state=run.state,
+                expected_time=run.expected_time,
+                inputs=run.inputs,
+            )
             for run in plan.runs
-        ],
-    }
+        ),
+    )
 
 
 def run_store_init(_: argparse.Namespace) -> int:

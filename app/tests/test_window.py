@@ -17,15 +17,17 @@ from forge_app.window import Window
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QMenu, QMessageBox
+from PySide6.QtWidgets import QMessageBox
+
+from tests.conftest import in_menus
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
     import numpy.typing as npt
     from forge_app.colours import Theme
+    from forge_app.commands import Forge
     from forge_app.errors import CantOpenError
-    from PySide6.QtGui import QAction
     from pytestqt.qtbot import QtBot
 
     from tests.conftest import Live
@@ -38,10 +40,10 @@ LAST = 2
 
 
 @pytest.fixture
-def window(qtbot: QtBot, tests: Path) -> Iterator[Window]:
+def window(qtbot: QtBot, forge: Forge) -> Iterator[Window]:
     """Return the window, on the screen and in light colours."""
     QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Light)
-    made = Window(tests)
+    made = Window(forge)
     qtbot.addWidget(made)
     made.show()
     qtbot.waitExposed(made)
@@ -70,28 +72,11 @@ def drawn(window: Window) -> int:
     return int((seen != seen[0, 0]).any(axis=-1).sum())
 
 
-def in_menus(window: Window) -> list[QAction]:
-    """Return every action, wherever it is in the menus."""
-
-    def of(menu: QMenu) -> list[QAction]:
-        found = []
-        for action in menu.actions():
-            inner = action.menu()
-            if isinstance(inner, QMenu):
-                found += of(inner)
-            elif not action.isSeparator():
-                found.append(action)
-        return found
-
-    menus = [bar.menu() for bar in window.menuBar().actions()]
-    return [found for menu in menus if isinstance(menu, QMenu) for found in of(menu)]
-
-
-def test_it_starts_by_asking_for_a_simulation(window: Window) -> None:
-    """And offers nothing that needs one."""
+def test_it_starts_by_asking_what_to_do(window: Window) -> None:
+    """And offers nothing that needs a simulation, or a study."""
     assert window.pages.currentIndex() == 0
     usable = [action.text() for action in in_menus(window) if action.isEnabled()]
-    assert usable == ["&Open a simulation…", "&Close the window"]
+    assert usable == ["&Start a study…", "&Open a simulation…", "&Close the window"]
 
 
 def test_a_simulation_shows_its_specimen_its_curve_and_what_it_is(
@@ -335,7 +320,11 @@ def test_every_action_has_a_key_of_its_own(opened: Window) -> None:
     assert all(keys), [a.text() for a in actions if a.shortcut().isEmpty()]
     assert len(set(keys)) == len(keys)
     for action in actions:
-        if action.text() not in {"&Open a simulation…", "&Close the window"}:
+        if action.isEnabled() and action.text() not in {
+            "&Start a study…",
+            "&Open a simulation…",
+            "&Close the window",
+        }:
             action.trigger()
 
 
@@ -351,10 +340,10 @@ def test_it_fits_a_laptop(opened: Window) -> None:
 
 
 def test_a_window_that_is_gone_leaves_the_others_picture(
-    opened: Window, tests: Path, run: Path
+    opened: Window, forge: Forge, run: Path
 ) -> None:
     """Whenever Python frees it, also while the other one is drawing."""
-    gone = Window(tests)
+    gone = Window(forge)
     gone.show()
     assert gone.open(run)
     assert drawn(gone) > 0

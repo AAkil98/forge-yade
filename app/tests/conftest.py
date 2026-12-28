@@ -3,17 +3,23 @@
 
 from __future__ import annotations
 
+import json
 import shutil
-from dataclasses import dataclass
+import sys
+import tempfile
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import pytest
+from forge_app.commands import Forge
 from forge_app.specimen import surface_format
-from PySide6.QtGui import QSurfaceFormat
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtGui import QAction, QSurfaceFormat
+from PySide6.QtWidgets import QMainWindow, QMenu, QMessageBox
 
 REPO = Path(__file__).resolve().parents[2]
-EXAMPLES = REPO / "tests" / "examples" / "run-directory" / "1"
+ANSWERS = REPO / "tests" / "examples"
+EXAMPLES = ANSWERS / "run-directory" / "1"
 """Files that forge's own tests check against its schemas and its code, so the
 app's tests can't drift from what forge writes (the interface's spec, §5.1)."""
 
@@ -31,10 +37,33 @@ def _no_message_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(QMessageBox, "exec", said)
 
 
+def in_menus(window: QMainWindow) -> list[QAction]:
+    """Return every action, wherever it is in the menus."""
+
+    def of(menu: QMenu) -> list[QAction]:
+        found = []
+        for action in menu.actions():
+            inner = action.menu()
+            if isinstance(inner, QMenu):
+                found += of(inner)
+            elif not action.isSeparator():
+                found.append(action)
+        return found
+
+    menus = [bar.menu() for bar in window.menuBar().actions()]
+    return [found for menu in menus if isinstance(menu, QMenu) for found in of(menu)]
+
+
 @pytest.fixture
 def tests() -> Path:
     """Return the folder of forge's own kinds of test."""
     return REPO / "catalog" / "tests"
+
+
+@pytest.fixture
+def forge() -> Forge:
+    """Return forge itself, which these tests must not start."""
+    return Forge(REPO)
 
 
 @pytest.fixture
@@ -100,3 +129,83 @@ def live(run: Path) -> Live:
     (run / ".claim").mkdir()
     (run / ".claim" / "heartbeat").touch()
     return found
+
+
+STUDY = "m1-regression"
+"""The study whose answers the examples hold."""
+
+
+@dataclass(frozen=True)
+class StandIn:
+    """A folder with a stand-in for forge, which does what the test says."""
+
+    folder: Path
+    told: Path
+    runs: Path
+
+    @property
+    def forge(self) -> Forge:
+        """What the app takes for forge."""
+        program = Path(__file__).with_name("stand_in.py")
+        return Forge(self.folder, (sys.executable, str(program), str(self.told)))
+
+    def plans(self, name: str) -> None:
+        """Have it answer `forge plan` with one of the examples."""
+        (self.told / "refusal.txt").unlink(missing_ok=True)
+        shutil.copy(ANSWERS / "plan" / "1" / f"{name}.json", self.told / "plan.json")
+
+    def refuses(self, why: str) -> None:
+        """Have it fail to plan."""
+        (self.told / "refusal.txt").write_text(why, encoding="utf-8")
+
+    def tells(self, name: str) -> None:
+        """Have it go through the events of one of the examples."""
+        source = ANSWERS / "run-events" / "1" / f"{name}.jsonl"
+        shutil.copy(source, self.told / "events.jsonl")
+
+    def go_on(self, lines: int = 1) -> None:
+        """Let it print that many more events."""
+        with (self.told / "go").open("ab") as file:
+            file.write(b"." * lines)
+
+    def dies(self, why: str) -> None:
+        """Have it end before the study does."""
+        (self.told / "die.txt").write_text(why, encoding="utf-8")
+
+    def asked(self) -> list[dict[str, Any]]:
+        """Return what it was started with, each time."""
+        path = self.told / "asked.jsonl"
+        lines = path.read_text("utf-8").splitlines() if path.exists() else []
+        return [json.loads(line) for line in lines]
+
+    def run(self, number: int) -> Path:
+        """Return the folder of one of the plan's runs."""
+        plan = json.loads((self.told / "plan.json").read_text("utf-8"))
+        return self.runs / str(plan["runs"][number]["run_id"])
+
+    def holds(self, live: Live, number: int) -> Live:
+        """Make a running simulation one of the plan's."""
+        self.runs.mkdir(parents=True, exist_ok=True)
+        shutil.move(live.folder, self.run(number))
+        return replace(live, folder=self.run(number))
+
+
+@pytest.fixture
+def stand_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> StandIn:
+    """Return a stand-in with two studies, neither of which was ever run."""
+    folder, told, store = (tmp_path / name for name in ("my forge", "told", "store"))
+    for path in (folder, told):
+        path.mkdir()
+    for study in ("benchmark", STUDY):
+        shutil.copytree(REPO / "studies" / study, folder / "studies" / study)
+    shutil.copytree(REPO / "catalog" / "tests", folder / "catalog" / "tests")
+    settings = f"# where they are kept\nFORGE_DATA_STORE={store}\n"
+    (folder / "forge.local.env").write_text(settings, encoding="utf-8")
+    (told / "go").touch()
+    # What the app leaves behind for a study that goes on without it.
+    monkeypatch.setattr(tempfile, "tempdir", str(told))
+    monkeypatch.setenv("TMPDIR", str(told))
+    made = StandIn(folder, told, store / "runs")
+    made.plans("new")
+    made.tells("some-fail")
+    return made
