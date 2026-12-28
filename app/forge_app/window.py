@@ -12,7 +12,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -45,6 +45,7 @@ from forge_app.snapshots import (
     BOND_DAMAGE,
     DAMAGE,
     read_snapshot,
+    sampled,
     stress_colouring,
 )
 from forge_app.specimen import NEEDED, ZOOM_PER_NOTCH, Look, SpecimenView
@@ -55,10 +56,16 @@ if TYPE_CHECKING:
 
     from forge_app.colours import Theme
     from forge_app.runs import Run
-    from forge_app.snapshots import Snapshot
+    from forge_app.snapshots import Colouring, Snapshot
 
 FRAME_TIME = 90
 """How long each snapshot is shown while it plays, in ms."""
+
+FOLLOW_TIME = 500
+"""How often a running simulation's files are read again, in ms.
+
+Qt can say when a file changes, but not reliably for one that a container writes.
+"""
 
 MOVEMENTS = (1, 5, 20)
 """How many times larger than they are the movements can be drawn."""
@@ -84,6 +91,9 @@ class Window(QMainWindow):
         self._look = Look()
         self._timer = QTimer(self, interval=FRAME_TIME)
         self._timer.timeout.connect(self._play_on)
+        self._follower = QTimer(self, interval=FOLLOW_TIME)
+        self._follower.timeout.connect(self._follow)
+        self._row_under_mouse = -1
         self.setWindowTitle("forge")
         self._make_widgets()
         self._make_menus()
@@ -302,24 +312,61 @@ class Window(QMainWindow):
         except CantOpenError as error:
             self.tell(error)
             return False
-        self._run = run
         self._look = replace(self._look, colouring=DAMAGE)
-        self.setWindowTitle(f"{run.test}, {run.material} - forge")
-        self.title.setText(run.test)
-        self.about.setText(
-            f"Material {run.material}: {run.mark}.\n"
-            f"Specimen {run.specimen}. {run.ending}. Simulation {run.folder.name[:12]}."
-        )
+        self._row_under_mouse = -1
         self._offer_colours(first)
-        self.curve.show_run(run)
         self.specimen.start(first)
         self.specimen.look_from_the_front()
         self.pages.setCurrentIndex(1)
         self._enable(on=True)
-        self.slider.setMaximum(len(run.frames) - 1)
-        self.slider.setValue(0)
-        self.show_frame(0)
+        self._show_run(run, len(run.frames) - 1 if run.running else 0)
         return True
+
+    def _show_run(self, run: Run, index: int) -> None:
+        """Show a simulation as far as it has got, at one of its snapshots."""
+        self._run = run
+        self.setWindowTitle(f"{run.test}, {run.material} - forge")
+        self.title.setText(run.test)
+        self.about.setText(
+            f"Material {run.material}: {run.mark}.\n"
+            f"Specimen {run.specimen}. {run.state}. Simulation {run.folder.name[:12]}."
+        )
+        self.curve.show_run(run, run.row(run.frames[index].step))
+        with QSignalBlocker(self.slider):
+            self.slider.setMaximum(len(run.frames) - 1)
+            self.slider.setValue(index)
+        if run.running:
+            self._follower.start()
+        else:
+            self._follower.stop()
+        self.show_frame(index)
+
+    def _follow(self) -> None:
+        """Show what a running simulation has written since, or how it ended.
+
+        It stays at the newest snapshot, unless the user has gone back or is
+        playing: then it stays where they are, or beside it once that snapshot
+        is deleted.
+        """
+        if self._run is None:
+            return
+        at = self.slider.value()
+        step = self._run.frames[at].step
+        newest = at == self.slider.maximum() and not self.playing
+        try:
+            run = open_run(self._run.folder, self._tests)
+        except CantOpenError as error:
+            self._follower.stop()
+            self.pause()
+            self.tell(error)
+            return
+        self._show_run(run, len(run.frames) - 1 if newest else run.frame_at(step))
+        component = self._look.colouring.component
+        if not run.running and component is not None:
+            try:
+                self._change(colouring=self._colouring(component))
+            except CantOpenError as error:
+                self.tell(error)
 
     def _offer_colours(self, first: Snapshot) -> None:
         """List what the spheres can be coloured by."""
@@ -375,12 +422,18 @@ class Window(QMainWindow):
         try:
             self._snapshot = read_snapshot(frame.path)
         except CantOpenError as error:
+            if self._run.running and not frame.path.is_file():
+                # forge has just deleted every second one: list them again.
+                self._follow()
+                return
             self.pause()
             self.tell(error)
             return
+        if self._run.running:
+            self._widen_scale()
         row = self._run.row(frame.step)
         self.curve.go_to(row)
-        self._tell_values(row)
+        self._tell_values(row if self._row_under_mouse < 0 else self._row_under_mouse)
         self.place.setText(
             f"Snapshot {index + 1} of {len(self._run.frames)}, step {frame.step:,},"
             f" {written(self._snapshot.time * 1e3, 'ms')}"
@@ -429,6 +482,7 @@ class Window(QMainWindow):
 
     def _row_hovered(self, row: int) -> None:
         """Give the values under the mouse, or else those of the snapshot."""
+        self._row_under_mouse = row
         if self._run is not None:
             shown = self._run.frames[self.slider.value()].step
             self._tell_values(row if row >= 0 else self._run.row(shown))
@@ -456,19 +510,33 @@ class Window(QMainWindow):
         if self._run is None or self._snapshot is None:
             return
         try:
-            colouring = (
-                DAMAGE
-                if component is None
-                else stress_colouring(
-                    component, self._snapshot.components, self._run.frames
-                )
-            )
+            colouring = self._colouring(component)
         except CantOpenError as error:
             self.tell(error)
             return
         # Bonds have a damage and no stress, so this shows the spheres again.
         self.show_menu.actions()[0].setChecked(True)
         self._change(colouring=colouring, bonds=False)
+
+    def _colouring(self, component: int | None) -> Colouring:
+        """Return the scale for the damage, or for a component of the stress.
+
+        A stress has one scale for the whole simulation. While it runs nobody
+        knows how far that goes, so it starts from the snapshot that's shown.
+        """
+        if component is None or self._run is None or self._snapshot is None:
+            return DAMAGE
+        shown = self._snapshot
+        taken_in = [shown] if self._run.running else sampled(self._run.frames)
+        return stress_colouring(component, shown.components, taken_in)
+
+    def _widen_scale(self) -> None:
+        """Have a stress's scale take in the snapshot that's shown, too."""
+        now = self._look.colouring
+        if now.component is not None:
+            needed = self._colouring(now.component)
+            if needed.high > now.high:
+                self._look = replace(self._look, colouring=needed)
 
     def _cut(self) -> None:
         """Cut the specimen open, or close it again."""

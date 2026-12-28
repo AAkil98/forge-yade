@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+import time
 import tomllib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -35,6 +36,10 @@ TEST_FORMAT = "test-plugin/1"
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 """How forge names a kind of test, so a run can't name a file elsewhere."""
 
+ABANDONED_AFTER = 900.0
+"""How long forge may leave a run's claim untouched while it holds it, in s: the
+run-directory contract's §3. After that, whatever ran it is gone."""
+
 UNHARMED = "Nothing was changed. The simulation's files are as they were."
 
 
@@ -58,7 +63,7 @@ class Frame:
 
 @dataclass(frozen=True)
 class Run:
-    """A simulation that has ended."""
+    """A simulation, as far as it has got."""
 
     folder: Path
     test: str
@@ -67,8 +72,10 @@ class Run:
     mark: str
     """What's known of the material, in words (APP-3)."""
     specimen: str
-    ending: str
-    """How it ended, in words (APP-11)."""
+    state: str
+    """That it's running, or how it ended, in words (APP-11)."""
+    running: bool
+    """Whether there's more to come."""
     steps: npt.NDArray[np.int64]
     """The step of each row of the curve."""
     x: Measured
@@ -85,8 +92,12 @@ class Run:
 
     def nearest_frame(self, row: int) -> int:
         """Return which snapshot was taken nearest to a row of the curve."""
+        return self.frame_at(int(self.steps[row]))
+
+    def frame_at(self, step: int) -> int:
+        """Return which snapshot was taken nearest to a step."""
         taken = np.array([frame.step for frame in self.frames])
-        return int(np.abs(taken - self.steps[row]).argmin())
+        return int(np.abs(taken - step).argmin())
 
 
 def open_run(folder: Path, tests: Path) -> Run:
@@ -118,10 +129,22 @@ def _read(folder: Path, tests: Path) -> Run:
     if not NAME.fullmatch(kind):
         message = f"{kind!r} isn't the name of a kind of test"
         raise ValueError(message)
+    # In this order: a run that ends in between has its ending by then.
+    held = _held(folder)
     ending = _ending(folder)
+    running = held and ending is None
     test = tomllib.loads((tests / kind / "test.toml").read_text(encoding="utf-8"))
     _check_format(test, TEST_FORMAT, "test.toml")
-    steps, columns = _series(folder / "series.csv", list(test["measures"]))
+    frames = _frames(folder, running=running)
+    steps, columns = _series(
+        folder / "series.csv", list(test["measures"]), running=running
+    )
+    if ending is None:
+        ending = (
+            f"Running, at step {steps[-1]:,}"
+            if running
+            else f"Interrupted before its end: its curve stops at step {steps[-1]:,}"
+        )
     axes = {test["curve"][axis]["measure"] for axis in ("x", "y")}
     return Run(
         folder=folder,
@@ -129,7 +152,8 @@ def _read(folder: Path, tests: Path) -> Run:
         material=inputs["description"]["material"],
         mark=_mark(inputs["description"]["origin"]),
         specimen=inputs["description"]["specimen"],
-        ending=ending,
+        state=ending,
+        running=running,
         steps=steps,
         x=_axis(test, "x", columns),
         y=_axis(test, "y", columns),
@@ -138,7 +162,7 @@ def _read(folder: Path, tests: Path) -> Run:
             for name, measure in test["measures"].items()
             if name not in axes
         ),
-        frames=_frames(folder),
+        frames=frames,
     )
 
 
@@ -152,24 +176,47 @@ def _mark(origin: Mapping[str, Any]) -> str:
     raise ValueError(message)
 
 
-def _ending(folder: Path) -> str:
-    """Say how the run ended; one that hasn't can't be opened yet."""
+def _held(folder: Path) -> bool:
+    """Return whether forge still holds the run (the contract's §3).
+
+    By this computer's clock: forge compares the claim's age with a file that it
+    makes for that, and the app makes none.
+    """
+    claim = folder / ".claim"
+    for sign in (claim / "heartbeat", claim):
+        try:
+            touched = sign.stat().st_mtime
+        except FileNotFoundError:
+            continue
+        return time.time() - touched <= ABANDONED_AFTER
+    return False
+
+
+def _ending(folder: Path) -> str | None:
+    """Say how the run ended; none if nothing says that it did."""
     if (folder / "provenance.json").is_file():
         steps = _json(folder / "provenance.json")["timing"]["steps"]
         return f"Finished after {steps:,} steps"
     if (folder / "failure.json").is_file():
         why: str = _json(folder / "failure.json")["message"]
         return f"Failed: {why.removesuffix('.')}"
-    raise CantOpenError(
-        what="This simulation hasn't ended.",
-        means="It goes on, if it's running: looking at it changes nothing.",
-        then="Open it once it has ended.",
+    return None
+
+
+def _starting() -> CantOpenError:
+    """Return what to say of a run that has nothing to show yet."""
+    return CantOpenError(
+        what="This simulation is only starting.",
+        means="Its specimen is being put together, so there's nothing to see yet.",
+        then="Open it again in a few seconds.",
     )
 
 
-def _frames(folder: Path) -> tuple[Frame, ...]:
+def _frames(folder: Path, *, running: bool) -> tuple[Frame, ...]:
     """List the snapshots, in the order they were taken."""
     paths = sorted((folder / "snapshots").glob("*.vtp"))
+    if not paths and running:
+        raise _starting()
     if not paths:
         raise CantOpenError(
             what="This simulation has no snapshots of its specimen.",
@@ -195,11 +242,19 @@ def _check_format(found: Mapping[str, Any], known: str, name: str) -> None:
 
 
 def _series(
-    path: Path, measures: list[str]
+    path: Path, measures: list[str], *, running: bool
 ) -> tuple[npt.NDArray[np.int64], dict[str, Floats]]:
-    """Read the curve: the step of each row, and each measure's values."""
-    with path.open(encoding="utf-8", newline="") as file:
-        rows = list(csv.DictReader(file))
+    """Read the curve: the step of each row, and each measure's values.
+
+    A row counts once its line has ended: the last one may be half written, or
+    may have been when the run stopped (the contract's §1.2).
+    """
+    if running and not path.is_file():
+        raise _starting()
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    rows = list(csv.DictReader(line for line in lines if line.endswith("\n")))
+    if not rows and running:
+        raise _starting()
     if not rows:
         message = f"{path.name} has no rows"
         raise ValueError(message)

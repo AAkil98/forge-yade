@@ -2,10 +2,11 @@
 
 forge's graphical interface, a desktop app. Its specification is
 [`docs/spec/graphical-interface.md`](../docs/spec/graphical-interface.md), and
-it's being built step by step (decisions 0029 and 0034).
+it's being built step by step (decisions 0029, 0034 and 0035).
 
-**What it does today:** it opens one simulation that has ended, and shows the
-specimen being loaded and breaking, beside its curve. It can't start one yet.
+**What it does today:** it opens one simulation, and shows the specimen being
+loaded and breaking, beside its curve. If the simulation is still running, the
+window follows it. It can't start one yet.
 
 ## Setting it up
 
@@ -31,6 +32,11 @@ cd app
 
 A simulation's folder is one of those in the data store's `runs/`. It needs
 snapshots, which forge has saved since 2026-12-26.
+
+**To watch one live,** start its study with `./forge run` in a terminal, then open
+the newest folder in `runs/`. The window stays at the newest snapshot. Go back to
+an earlier one and it stays there, while the curve goes on growing; End returns to
+the newest.
 
 | To | Mouse | Key |
 |---|---|---|

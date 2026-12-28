@@ -62,6 +62,18 @@ def test_a_row_must_fill_the_columns(tmp_path: Path) -> None:
 
 
 @pytest.mark.req("ARCH-2")
+def test_each_row_is_there_as_soon_as_its_given(tmp_path: Path) -> None:
+    """Whole, for whoever follows the run, and not once Python's buffer is full."""
+    path = tmp_path / SERIES_FILE
+    with series(path, COLUMNS) as record:
+        assert path.read_text(encoding="utf-8") == ",".join(COLUMNS) + "\n"
+        for count, row in enumerate(AWKWARD, start=2):
+            record(row)
+            text = path.read_text(encoding="utf-8")
+            assert (text.count("\n"), text[-1]) == (count, "\n")
+
+
+@pytest.mark.req("ARCH-2")
 def test_a_series_is_never_written_over(tmp_path: Path) -> None:
     """A run only writes new files: an existing one is refused, unchanged."""
     path = tmp_path / SERIES_FILE

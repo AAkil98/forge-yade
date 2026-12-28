@@ -18,7 +18,7 @@ from forge_app.colours import BOTH_WAYS, RISING, Ramp
 from forge_app.errors import CantOpenError
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Iterator, Sequence
     from pathlib import Path
 
     import numpy.typing as npt
@@ -126,22 +126,23 @@ def read_snapshot(path: Path) -> Snapshot:
     )
 
 
+def sampled(frames: Sequence[Frame]) -> Iterator[Snapshot]:
+    """Read some of a run's snapshots, from its first to its last."""
+    places = np.linspace(0, len(frames) - 1, min(SAMPLED, len(frames)))
+    for place in places.round().astype(int):
+        yield read_snapshot(frames[place].path)
+
+
 def stress_colouring(
-    component: int, components: Sequence[str], frames: Sequence[Frame]
+    component: int, components: Sequence[str], snapshots: Iterable[Snapshot]
 ) -> Colouring:
-    """Return a scale for one component of the stress, the same for a whole run.
+    """Return a scale for one component of the stress, which takes in the snapshots.
 
     It goes as far in tension as in compression, so grey is no stress.
     """
-    places = np.linspace(0, len(frames) - 1, min(SAMPLED, len(frames)))
     largest = max(
-        float(
-            np.percentile(
-                np.abs(read_snapshot(frames[place].path).stress[:, component]),
-                MOST_OF_THEM,
-            )
-        )
-        for place in places.round().astype(int)
+        float(np.percentile(np.abs(snapshot.stress[:, component]), MOST_OF_THEM))
+        for snapshot in snapshots
     )
     end = _round_up(largest / MPA)
     name = f"Stress {components[component]}"

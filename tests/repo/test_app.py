@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from forge_yade.orchestration.claims import ABANDONED_AFTER
 from forge_yade.schemas import plugins
 from tests.repo.test_rules import text_of, unlocked
 
@@ -101,6 +102,18 @@ def test_the_app_converts_units_as_forge_does() -> None:
     units = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(units)
     assert plugins.UNITS == units.UNITS
+
+
+@pytest.mark.req("EXP-10")
+def test_the_app_waits_as_long_as_forge_for_a_claim() -> None:
+    """Before it says that a simulation was interrupted (run-directory.md, §3)."""
+    (found,) = (
+        ast.literal_eval(node.value)
+        for node in code()["runs.py"].body
+        if isinstance(node, ast.Assign)
+        and ast.unparse(node.targets[0]) == "ABANDONED_AFTER"
+    )
+    assert found == ABANDONED_AFTER
 
 
 @pytest.mark.req("REPRO-2")
