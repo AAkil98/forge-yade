@@ -3,17 +3,15 @@
 - **Between:** the `forge` commands → the app, and any other program that starts
   them (§5.5)
 - **Requirements:** APP-29, APP-30, APP-31, ARCH-10, ARCH-11, EXP-9, EXP-11
-- **Made by:** decision 0036
-- **Version:** each kind of answer has its own, in its `format` key. Readers
-  refuse versions they don't know (ARCH-11). `run-events/1` is a draft until the
-  app starts studies with it: until then it may change without a new version
-- **Schemas:** `src/forge_yade/schemas/events.py`, with examples in
-  `tests/examples/run-events/1/`
+- **Made by:** decisions 0036 and 0037
+- **Version:** each kind of answer has its own, in its `format` key: `run-events/1`
+  and `plan/1`. Readers refuse versions they don't know (ARCH-11)
+- **Schemas:** `events.py` and `plan.py` in `src/forge_yade/schemas/`, with
+  examples in `tests/examples/run-events/1/` and `tests/examples/plan/1/`
 
 The app and forge exchange nothing but commands and files (APP-29). This contract
 says what a program may rely on when it starts a command and reads its answer. So
-far it covers `forge run`. `forge plan --json` answers in JSON too, and joins when
-the app first uses it.
+far it covers `forge run` and `forge plan`.
 
 ## 1. What holds for every command
 
@@ -25,7 +23,8 @@ the app first uses it.
 - **The exit code** is 0 for success, 1 for a failure and 2 for a command that was
   typed wrong.
 - **It must not run in a terminal of its own.** In one, Docker mixes the two
-  outputs and changes the ends of the lines. Pipes are fine.
+  outputs and changes the ends of the lines. Pipes and files are fine. The app
+  uses files, since a pipe breaks when its reader ends.
 
 ## 2. `forge run <study> --json`
 
@@ -59,7 +58,9 @@ happens.
   have, nor has what was still to come when the command was stopped.
 - **Several go on at once** with `--jobs`, so their events are mixed. For any one
   of them, `started` comes before `ended`.
-- **To stop it,** send SIGINT, as Ctrl-C does, or SIGTERM. Each packing or run
+- **To stop it,** send SIGINT, as Ctrl-C does, or SIGTERM, from `planned` on.
+  Before that, the container may not be there yet, or not listen, and the signal
+  could be lost. Each packing or run
   under way ends as `interrupted`. If that happens while packings are made, the
   runs get no event.
 - **The end is the end of the output,** with the exit code: 0 if all went well, 1
@@ -69,12 +70,45 @@ happens.
   became of them is in their directories, which are the record. The events are
   only news.
 
-## 3. How it's tested
+## 3. `forge plan <study> --json`
 
-- **Unit tests** (quick tier): the examples are events, to the character, and
-  what isn't one is refused (`tests/unit/test_events.py`). `forge run --json`
-  prints nothing else, tells each start and each end, says why a run failed, and
-  goes on without a reader (`tests/unit/test_cli.py`). A start is told once the
-  directory can be read (`tests/unit/test_launch.py`).
-- **Still to come:** the app killed while simulations run, on each system
-  (APP-31).
+It prints one JSON document: what the study needs, and how long that should take.
+It launches nothing and writes nothing.
+
+| Key | What it holds |
+|---|---|
+| `study` | the study's name |
+| `core_time` | how long all its runs should take together, in s, as the study's file says |
+| `packings` | each packing: its `packing_id`, `state`, `expected_time` and `inputs` |
+| `runs` | each run: its `variation`, `replicate`, `run_id`, `packing_id`, `state`, `expected_time` and `inputs` |
+
+- **The states** are `new`, `done`, `failed`, and `stale`, which is made with other
+  simulation code (EXP-7). `forge run` launches the new ones, and the others only
+  with `--retry-failed` and `--rerun-stale`. A run that's under way is `new` here.
+- **`expected_time`** is in s, for one at a time. It's the mean of how long the same
+  ones took before, on a computer with this CPU, whatever code made them:
+
+  | Of | The mean of |
+  |---|---|
+  | a run | its variation's finished runs, or else those of the whole study |
+  | a packing | the study's finished packings |
+
+  If there are none, the key is absent. `core_time` is all that's known then, and
+  it's a guess.
+- **`inputs`** are the packing's or run's `inputs.json`, in the run-directory
+  contract's format.
+
+## 4. How it's tested
+
+- **Unit tests** (quick tier): the examples are events and plans, to the
+  character, and what isn't one is refused (`tests/unit/test_events.py`,
+  `tests/unit/test_plan_answer.py`). `forge run --json` prints nothing else, tells
+  each start and each end, says why a run failed, goes on without a reader, and can
+  be stopped from its first event on (`tests/unit/test_cli.py`). A start is told
+  once the directory can be read (`tests/unit/test_launch.py`). Where the expected
+  times come from is in `tests/unit/test_plan.py`.
+- **The app's tests** (`app/tests/test_start.py`) put a stand-in in forge's place,
+  which prints the same examples. One of them kills the app's side, and checks that
+  the stand-in goes on (APP-31).
+- **Still to come:** the same with real simulations, on each system (APP-31). It
+  was done by hand on the Mac (decision 0037).

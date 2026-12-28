@@ -118,7 +118,8 @@ class Window(QMainWindow):
         """Make the window, for a folder that holds forge."""
         super().__init__()
         self._forge = forge
-        self._study: Study | None = None
+        self.study: Study | None = None
+        """The study that was started from here last."""
         self._watched: str | None = None
         """The study's simulation that was chosen, by its ID."""
         self._awaiting = False
@@ -564,10 +565,10 @@ class Window(QMainWindow):
         except CantOpenError as error:
             self.tell(error)
             return
-        if self._study is not None:
-            self._study.command.forget()
+        if self.study is not None:
+            self.study.command.forget()
         progress = Progress(plan, self.dialog.at_once.value())
-        self._study = Study(command, progress, runs, self._forge.typed(*arguments))
+        self.study = Study(command, progress, runs, self._forge.typed(*arguments))
         self._watched = None
         with QSignalBlocker(self.list):
             self.list.clear()
@@ -583,7 +584,7 @@ class Window(QMainWindow):
 
     def _listen(self) -> None:
         """Take in what forge has said since, and show it."""
-        study = self._study
+        study = self.study
         if study is None or study.over:
             return
         # Asked first: whatever it said before it ended is there by then.
@@ -679,7 +680,7 @@ class Window(QMainWindow):
 
     def _specimen_chosen(self, row: int) -> None:
         """Watch the simulation that was chosen in the list."""
-        if self._study is not None and row >= 0:
+        if self.study is not None and row >= 0:
             self._watch(row)
 
     def _watch_beside(self, by: int) -> None:
@@ -690,13 +691,13 @@ class Window(QMainWindow):
 
     def _watch(self, row: int) -> None:
         """Watch one of the study's simulations, as soon as there's something."""
-        if self._study is None:
+        if self.study is None:
             return
         with QSignalBlocker(self.list):
             self.list.setCurrentRow(row)
-        self._watched = self._study.progress.runs[row].id
+        self._watched = self.study.progress.runs[row].id
         self._await("")
-        self._show_awaited(self._study)
+        self._show_awaited(self.study)
 
     def _show_awaited(self, study: Study) -> None:
         """Open the simulation that was chosen, or say why it can't be yet."""
@@ -725,11 +726,11 @@ class Window(QMainWindow):
 
     def show_command(self) -> None:
         """Show what one would type to do the same (APP-1)."""
-        if self._study is not None:
+        if self.study is not None:
             box = QMessageBox(QMessageBox.Icon.NoIcon, "forge", "", parent=self)
             box.setTextFormat(Qt.TextFormat.PlainText)
             box.setText("In a terminal, this does the same:")
-            box.setInformativeText(self._study.typed)
+            box.setInformativeText(self.study.typed)
             box.setTextInteractionFlags(
                 Qt.TextInteractionFlag.TextSelectableByMouse
                 | Qt.TextInteractionFlag.TextSelectableByKeyboard
@@ -738,7 +739,7 @@ class Window(QMainWindow):
 
     def ask_to_stop(self) -> None:
         """Stop the study, if that's what the user means."""
-        if self._study is None or self._study.over:
+        if self.study is None or self.study.over:
             return
         said = "What has finished is kept. What's running starts over next time."
         if self._ask("Stop the study?", said, "Stop", "Go on") == "Stop":
@@ -746,8 +747,8 @@ class Window(QMainWindow):
 
     def _stop(self) -> None:
         """Have forge stop, as soon as it can be told to."""
-        if self._study is not None and not self._study.over:
-            self._study.stopping = True
+        if self.study is not None and not self.study.over:
+            self.study.stopping = True
             self.stop_action.setEnabled(False)
             self.stop_button.setEnabled(False)
             self._listen()
@@ -769,11 +770,11 @@ class Window(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt's name
         """Ask what becomes of a study that's under way (APP-12)."""
         event.ignore()
-        if self._closing and self._study is not None and not self._study.over:
+        if self._closing and self.study is not None and not self.study.over:
             return
         finish, stop, stay = "Let it finish", "Stop it", "Cancel"
         answer = finish
-        if self._study is not None and not self._study.over:
+        if self.study is not None and not self.study.over:
             answer = self._ask(
                 "A study is still running.",
                 "It can finish without the app. If you stop it, what has finished is"
@@ -781,8 +782,8 @@ class Window(QMainWindow):
                 *(finish, stop, stay),
             )
         # It may have ended while the question was there.
-        if self._study is not None and self._study.over and answer != stay:
-            self._study.command.forget()
+        if self.study is not None and self.study.over and answer != stay:
+            self.study.command.forget()
             answer = finish
         if answer == finish:
             self._listener.stop()

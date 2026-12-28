@@ -12,11 +12,12 @@ import shlex
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from forge_app.commands import Forge
+from forge_app.commands import Command, Forge
 from forge_app.start import StartStudy, usual_at_once
 from forge_app.window import AWAITED, SHOWN, WELCOME, Window
 from PySide6.QtCore import Qt
@@ -26,7 +27,7 @@ from PySide6.QtWidgets import QLabel, QMessageBox
 from tests.conftest import STUDY, in_menus
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable
 
     from pytestqt.qtbot import QtBot
 
@@ -42,25 +43,29 @@ SOON = 10_000
 
 
 @pytest.fixture
-def window(qtbot: QtBot, stand_in: StandIn) -> Iterator[Window]:
+def window(qtbot: QtBot, stand_in: StandIn, monkeypatch: pytest.MonkeyPatch) -> Window:
     """Return a window that takes the stand-in for forge, and looks at it often."""
+    monkeypatch.setattr("forge_app.window.FOLLOW_TIME", 20)
     made = Window(stand_in.forge)
     qtbot.addWidget(made, before_close_func=let_go)
-    made._listener.setInterval(20)  # noqa: SLF001 - so that no test waits long
-    made._follower.setInterval(20)  # noqa: SLF001
     made.show()
     qtbot.waitExposed(made)
-    yield made
-    let_go(made)
+    return made
 
 
 def let_go(window: Window) -> None:
     """End what a test has left running, so that its window closes unasked."""
-    study = window._study  # noqa: SLF001 - there's no other way to it
-    if study is not None:
-        study.command._process.kill()  # noqa: SLF001
-        study.command._process.wait()  # noqa: SLF001
-        study.over = True
+    if window.study is not None:
+        window.study.command.stop()
+        while ended(window) is None:
+            time.sleep(0.01)
+        window.study.over = True
+
+
+def ended(window: Window) -> int | None:
+    """Return the exit code of the study's command, or None while it goes on."""
+    assert window.study is not None
+    return window.study.command.ended()
 
 
 @pytest.fixture
@@ -332,15 +337,16 @@ def test_any_specimen_can_be_watched_with_the_keyboard(
 
 @not_on_windows
 def test_another_simulation_can_be_opened_meanwhile(
-    window: Window, qtbot: QtBot, run: Path
+    window: Window, qtbot: QtBot, stand_in: StandIn, run: Path
 ) -> None:
     """And stays, whatever the study does."""
     start(window, qtbot)
     assert window.open(run)
+    stand_in.go_on(6)
+    waits_for(window, qtbot, "3 running")
     assert window.list.currentRow() == -1
-    window._study.progress.planned = True  # type: ignore[union-attr]  # noqa: SLF001
-    window._listen()  # noqa: SLF001
     assert window.pages.currentIndex() == SHOWN
+    assert "Finished after 200 steps" in window.about.text()
 
 
 @not_on_windows
@@ -400,7 +406,7 @@ def test_stopping_waits_until_forge_can_be_told(
     window.stop_action.trigger()
     qtbot.wait(200)
     assert window.progress.text() == "Stopping…"
-    assert not window._study.stop_sent  # type: ignore[union-attr]  # noqa: SLF001
+    assert ended(window) is None
     stand_in.go_on()
     waits_for(window, qtbot, "Stopped. 0 of 2 done, 2 stopped.")
     assert window.awaited.text() == "No specimen was tested."
@@ -424,11 +430,11 @@ def test_a_study_can_finish_without_the_window(
     answer("Let it finish")
     assert window.close()
     assert asked == ["A study is still running."]
-    command = window._study.command  # type: ignore[union-attr]  # noqa: SLF001
-    assert command.ended() is None
+    assert ended(window) is None
     stand_in.go_on(9)
-    qtbot.waitUntil(lambda: command.ended() == 1, timeout=SOON)
-    assert len(command.new_lines()) == 11 - 2
+    qtbot.waitUntil(lambda: ended(window) == 1, timeout=SOON)
+    assert window.study is not None
+    assert len(window.study.command.new_lines()) == 11 - 2
 
 
 @not_on_windows
@@ -449,9 +455,7 @@ def test_the_window_closes_once_forge_has_stopped(
     assert not window.close()
     qtbot.waitUntil(lambda: not window.isVisible(), timeout=SOON)
     assert asked == ["A study is still running."]
-    study = window._study  # noqa: SLF001
-    assert study is not None
-    assert study.command.ended() == 128 + signal.SIGTERM
+    assert ended(window) == 128 + signal.SIGTERM
 
 
 STARTS_THEN_WAITS = """
@@ -525,7 +529,7 @@ def test_a_study_that_never_starts_says_why(
     assert "couldn't be started (exit code 1): the data store is full" in said[0]
     assert window.progress.text() == "It didn't start."
     assert window.pages.currentIndex() == AWAITED
-    first = window._study  # noqa: SLF001
+    first = window.study
     assert first is not None
     assert first.command.errors.exists()
     (stand_in.told / "die.txt").unlink()
@@ -550,6 +554,28 @@ def test_events_that_cant_be_read_are_said_once(
     stand_in.go_on(8)
     qtbot.waitUntil(window.start_action.isEnabled, timeout=SOON)
     assert sum("can't read forge's answer" in one for one in said) == 1
+
+
+HALF_THEN_THE_REST = """
+import pathlib, time
+print("one\\ntw", end="", flush=True)
+pathlib.Path("half").touch()
+while not pathlib.Path("go").exists():
+    time.sleep(0.01)
+print("o\\nthree")
+"""
+
+
+def test_a_line_is_read_once_its_whole(tmp_path: Path, qtbot: QtBot) -> None:
+    """Since forge may be half way through writing it."""
+    command = Command((sys.executable, "-c", HALF_THEN_THE_REST), tmp_path)
+    qtbot.waitUntil((tmp_path / "half").exists, timeout=SOON)
+    assert command.new_lines() == ["one"]
+    assert command.new_lines() == []
+    (tmp_path / "go").touch()
+    qtbot.waitUntil(lambda: command.ended() == 0, timeout=SOON)
+    assert command.new_lines() == ["two", "three"]
+    command.forget()
 
 
 def test_a_folder_without_studies_says_so(stand_in: StandIn, qtbot: QtBot) -> None:

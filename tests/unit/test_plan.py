@@ -537,3 +537,4 @@ def test_nothing_else_says_how_long_a_run_takes(store: Path, why: str) -> None:
         took(store / "runs" / source.runs[0].inputs.run_id, 50.0, cpu)
     plan = with_times(planned(store, "rate-check"), store, this_machine())
     assert {run.expected_time for run in plan.runs} == {None}
+    assert {packing.expected_time for packing in plan.packings} == {None}
