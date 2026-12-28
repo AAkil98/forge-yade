@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from PySide6.QtGui import QAction
     from pytestqt.qtbot import QtBot
 
+    from tests.conftest import Live
+
 LAPTOP = (1280, 800)
 """The smallest screen that it has to fit, in points (APP-15)."""
 
@@ -170,6 +172,149 @@ def test_each_way_of_looking_changes_the_picture(opened: Window, change: str) ->
     after = picture(opened)
     assert (after != before).any()
     assert drawn(opened) > 0
+
+
+# Following a simulation that runs.
+
+
+@pytest.fixture
+def following(window: Window, live: Live, qtbot: QtBot) -> Window:
+    """Return the window with a running simulation open, which it reads often."""
+    window._follower.setInterval(20)  # noqa: SLF001 - so that no test waits long
+    assert window.open(live.folder)
+    assert window.place.text().startswith("Snapshot 1 of 1, step 0,")
+    live.go_on(100)
+    qtbot.waitUntil(lambda: "2 of 2, step 100" in window.place.text(), timeout=5000)
+    return window
+
+
+def shows(window: Window, *texts: str) -> bool:
+    """Return whether the window says all of this, about the run or its place."""
+    said = f"{window.about.text()} {window.place.text()}"
+    return all(text in said for text in texts)
+
+
+@pytest.mark.req("APP-14")
+def test_a_running_simulation_is_followed_to_its_end(
+    following: Window, live: Live, qtbot: QtBot
+) -> None:
+    """Its curve, its numbers and its specimen, and never a percentage."""
+    before = picture(following)
+    live.go_on(200, like=200)
+    qtbot.waitUntil(lambda: shows(following, "Running, at step 200", "3 of 3"))
+    assert "Compressive stress: 0.800 MPa" in following.values.text()
+    assert (picture(following) != before).any()
+    assert not shows(following, "%")
+    live.finish()
+    qtbot.waitUntil(lambda: shows(following, "Finished after 200 steps"))
+    assert shows(following, "Snapshot 3 of 3")
+    assert not following._follower.isActive()  # noqa: SLF001 - it stops reading
+
+
+@pytest.mark.parametrize("how", ["fail", "let_go"])
+def test_one_that_ends_badly_is_said_to(
+    following: Window, live: Live, qtbot: QtBot, how: str
+) -> None:
+    """In the window, without a message to close."""
+    getattr(live, how)()
+    says = {"fail": "Failed: ", "let_go": "Interrupted before its end"}[how]
+    qtbot.waitUntil(lambda: shows(following, says))
+    assert not following._follower.isActive()  # noqa: SLF001 - it stops reading
+
+
+def test_going_back_stays_there_until_the_newest_is_asked_for(
+    following: Window, live: Live, qtbot: QtBot
+) -> None:
+    """While the simulation goes on."""
+    following.slider.setValue(0)
+    live.go_on(200)
+    qtbot.waitUntil(lambda: shows(following, "Running, at step 200"))
+    assert shows(following, "Snapshot 1 of 3, step 0,")
+    following.slider.setValue(following.slider.maximum())
+    live.go_on(300)
+    qtbot.waitUntil(lambda: shows(following, "Snapshot 4 of 4, step 300,"))
+
+
+@pytest.mark.parametrize("deleted", ["shown", "others"])
+def test_the_snapshots_that_forge_deletes_dont_disturb(
+    following: Window, live: Live, qtbot: QtBot, deleted: str
+) -> None:
+    """The one that was looked at stays, or gives way to the nearest one left."""
+    for step in (200, 300, 400):
+        live.go_on(step)
+    qtbot.waitUntil(lambda: shows(following, "5 of 5"))
+    following.slider.setValue(1 if deleted == "shown" else 2)
+    live.thin_out(100, 300)
+    qtbot.waitUntil(lambda: shows(following, "of 3"))
+    here = "Snapshot 1 of 3, step 0," if deleted == "shown" else "2 of 3, step 200,"
+    assert shows(following, here)
+
+
+def test_one_deleted_since_the_last_look_is_no_fault(
+    following: Window, live: Live
+) -> None:
+    """Going to it goes to the nearest one left."""
+    for step in (200, 300):
+        live.go_on(step)
+    following._follow()  # noqa: SLF001 - now, and not again before the next line
+    following._follower.stop()  # noqa: SLF001 - so
+    live.thin_out(100)
+    following.slider.setValue(1)
+    assert shows(following, "Snapshot 1 of 3, step 0,")
+
+
+def test_a_stresss_scale_grows_with_it(
+    following: Window, live: Live, qtbot: QtBot
+) -> None:
+    """To take in each snapshot that's shown, since nobody knows what will come."""
+    following.colour_menu.actions()[3].trigger()
+    assert following._look.colouring.high < 5  # noqa: SLF001, PLR2004 - the example's end, in MPa
+    live.go_on(200, like=200)
+    qtbot.waitUntil(lambda: shows(following, "3 of 3"))
+    assert "5 MPa or more" in following._look.colouring.marks  # noqa: SLF001 - the scale
+
+
+def test_once_it_ends_a_stresss_scale_is_the_whole_simulations(
+    following: Window, live: Live, qtbot: QtBot
+) -> None:
+    """Also of what wasn't shown: the scale that it has whenever it's opened."""
+    following.colour_menu.actions()[3].trigger()
+    following.slider.setValue(0)
+    live.go_on(200, like=200)
+    qtbot.waitUntil(lambda: shows(following, "1 of 3"))
+    assert following._look.colouring.high < 5  # noqa: SLF001, PLR2004 - the example's end, in MPa
+    live.finish()
+    qtbot.waitUntil(lambda: shows(following, "Finished"))
+    ended = following._look.colouring  # noqa: SLF001 - the scale
+    assert "5 MPa or more" in ended.marks
+    assert following.open(live.folder)
+    following.colour_menu.actions()[3].trigger()
+    assert following._look.colouring == ended  # noqa: SLF001 - the scale
+
+
+def test_the_values_under_the_mouse_stay_while_it_goes_on(
+    following: Window, live: Live, qtbot: QtBot
+) -> None:
+    """Until the mouse leaves the curve."""
+    following.curve.hovered.emit(1)
+    live.go_on(200)
+    qtbot.waitUntil(lambda: shows(following, "3 of 3"))
+    assert "Compressive stress: 0.400 MPa" in following.values.text()
+    following.curve.hovered.emit(-1)
+    assert "Compressive stress: 0.800 MPa" in following.values.text()
+
+
+@pytest.mark.req("APP-13")
+def test_a_running_simulation_that_vanishes_is_said_once(
+    following: Window, live: Live, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """And it isn't looked for again."""
+    said: list[CantOpenError] = []
+    monkeypatch.setattr(following, "tell", said.append)
+    live.folder.rename(live.folder.with_name("elsewhere"))
+    qtbot.waitUntil(lambda: bool(said))
+    qtbot.wait(100)
+    assert len(said) == 1
 
 
 def test_choosing_a_stress_leaves_the_bonds(opened: Window) -> None:

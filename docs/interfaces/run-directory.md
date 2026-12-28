@@ -4,8 +4,8 @@
   `analysis/`, `store/` (§5.5)
 - **Requirements:** ARCH-2, ARCH-11, DATA-3, DATA-4, EXP-6, EXP-7, EXP-8,
   EXP-10, EXP-11, EXP-12, REPRO-4, REPRO-7
-- **Amended by:** decisions 0008, 0009, 0011, 0012, 0016, 0022, 0026 and
-  0027
+- **Amended by:** decisions 0008, 0009, 0011, 0012, 0016, 0022, 0026, 0027,
+  0032, 0033 and 0035
 - **Version:** every JSON file of a run or packing directory names the
   directory's format version: `"format": "run-directory/1"` (decision 0008).
   Readers refuse versions they don't know, and forge keeps reading every
@@ -34,7 +34,7 @@ runs/<run-id>/
 ├── .claim/            # present only while a launcher holds the run (§3)
 ├── .claim-broken-<time>/  # an abandoned claim, until the run completes (§3)
 ├── inputs.json        # resolved inputs: identity, execution and description parts (EXP-5, EXP-6)
-├── series.csv         # outputs (REPRO-4)
+├── series.csv         # outputs (REPRO-4), a row at a time (§1.2)
 ├── snapshots/<step>.vtp  # the specimen as it's loaded (§1.1)
 ├── log.txt
 ├── outcome.json       # how the simulation says it ended: written last, by YADE (§4)
@@ -84,6 +84,25 @@ is (APP-26). The schemas define what each holds:
 - **A failed run** keeps the snapshots that it had when it stopped, without one
   of the end.
 - **Runs from before decision 0033** have none, and are complete without them.
+
+### 1.2 Following a run
+
+Anyone may read a run's directory while it goes on, as the app does (decision
+0035). Nothing in it says that a reader is there, and a reader writes nothing.
+
+- **`series.csv` grows by a row at a time.** Each is in the file as soon as it's
+  measured. A row is whole once its line has ended: a reader leaves out what
+  comes after the last line break.
+- **Snapshots** come and go as §1.1 says, so a reader lists the folder again each
+  time. One that was there a moment ago may be deleted by now, the newest
+  included.
+- **At first there may be no curve and no snapshot,** while YADE puts the
+  specimen together.
+- **To tell the state (§2), look at the claim first,** then for
+  `provenance.json` and `failure.json`. The claim goes last, so in the other
+  order a run that ends in between looks interrupted.
+- **A reader may judge the claim's age by its own clock,** since it takes nothing
+  over. Launchers do as §3 says.
 
 ## 2. States, read from the directory alone
 
@@ -180,7 +199,11 @@ next launcher removes. Every other file is written in step 2 or earlier.
   - each way a simulation can end (decision 0012), with a stand-in for
     YADE;
   - which snapshots a run keeps, and that VTK reads each value back exactly
-    (`tests/unit/test_snapshots.py`).
+    (`tests/unit/test_snapshots.py`);
+  - each row of the curve being in its file as soon as it's measured
+    (`tests/unit/test_recorders.py`).
+- **The app's own tests** follow a run that grows, loses snapshots, and then
+  finishes, fails or is interrupted (`app/tests/`).
 - **Simulation tests of snapshots** (`tests/simulation/test_snapshots.py`): VTK
   reads back YADE's own positions, sizes and bonds; the spheres' stress agrees
   with the platens'; and two identical runs give identical files.

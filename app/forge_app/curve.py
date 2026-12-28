@@ -48,15 +48,15 @@ class CurveView(pg.PlotWidget):  # type: ignore[misc]  # pyqtgraph has no type i
         self.setMouseTracking(True)
         self._run: Run | None = None
 
-    def show_run(self, run: Run) -> None:
-        """Draw a run's curve."""
+    def show_run(self, run: Run, row: int) -> None:
+        """Draw a run's curve, with the specimen at one of its rows."""
         self._run = run
         self._whole.setData(run.x.values, run.y.values)
         plot = self.getPlotItem()
         plot.setLabel("bottom", _title(run.x))
         plot.setLabel("left", _title(run.y))
         plot.autoRange(padding=0.04)
-        self.go_to(0)
+        self.go_to(row)
 
     def go_to(self, row: int) -> None:
         """Bring the curve to where the specimen is."""

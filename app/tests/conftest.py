@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -43,3 +44,59 @@ def run(tmp_path: Path) -> Path:
     shutil.copytree(EXAMPLES / "complete-run", folder)
     shutil.copytree(EXAMPLES / "snapshots", folder / "snapshots")
     return folder
+
+
+@dataclass(frozen=True)
+class Live:
+    """A run that goes on as the test says, in the order that forge writes."""
+
+    folder: Path
+    provenance: bytes
+
+    def snapshot(self, step: int, *, like: int = 0) -> None:
+        """Save one, which looks like one of the example's."""
+        source = EXAMPLES / "snapshots" / f"{like:09d}.vtp"
+        shutil.copy(source, self.folder / "snapshots" / f"{step:09d}.vtp")
+
+    def thin_out(self, *steps: int) -> None:
+        """Delete some, as forge does to make room."""
+        for step in steps:
+            (self.folder / "snapshots" / f"{step:09d}.vtp").unlink()
+
+    def write(self, text: str) -> None:
+        """Add to the curve's file, a whole row or a part of one."""
+        with (self.folder / "series.csv").open("a", encoding="utf-8") as file:
+            file.write(text)
+
+    def go_on(self, step: int, *, like: int = 0) -> None:
+        """Load it further: one more row, and one more snapshot."""
+        self.write(f"{step},{step * 1e-7},{step * -1e-8},{step * -4000.0}\n")
+        self.snapshot(step, like=like)
+
+    def let_go(self) -> None:
+        """Give up the claim, as forge does last."""
+        shutil.rmtree(self.folder / ".claim", ignore_errors=True)
+
+    def finish(self) -> None:
+        """End it well."""
+        (self.folder / "provenance.json").write_bytes(self.provenance)
+        self.let_go()
+
+    def fail(self) -> None:
+        """End it badly."""
+        shutil.copy(EXAMPLES / "failed-run" / "failure.json", self.folder)
+        self.let_go()
+
+
+@pytest.fixture
+def live(run: Path) -> Live:
+    """Return a run that forge has just begun: one row, and one snapshot."""
+    found = Live(run, (run / "provenance.json").read_bytes())
+    for name in ("provenance.json", "outcome.json"):
+        (run / name).unlink()
+    found.thin_out(100, 200)
+    header, first, *_ = (run / "series.csv").read_text("utf-8").splitlines()
+    (run / "series.csv").write_text(f"{header}\n{first}\n", encoding="utf-8")
+    (run / ".claim").mkdir()
+    (run / ".claim" / "heartbeat").touch()
+    return found

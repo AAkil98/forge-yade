@@ -4,14 +4,22 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import time
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pytest
+from forge_app import runs
 from forge_app.errors import CantOpenError
 from forge_app.runs import open_run
-from forge_app.snapshots import DAMAGE, read_snapshot, stress_colouring
+from forge_app.snapshots import (
+    DAMAGE,
+    read_snapshot,
+    sampled,
+    stress_colouring,
+)
 from forge_app.units import written
 
 from tests.conftest import EXAMPLES, REPO
@@ -19,6 +27,8 @@ from tests.conftest import EXAMPLES, REPO
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+    from tests.conftest import Live
 
 
 def change(path: Path, *keys: str, to: object) -> None:
@@ -89,7 +99,7 @@ def test_a_failed_simulation_opens_and_says_why(run: Path, tests: Path) -> None:
     (run / "provenance.json").unlink()
     shutil.copy(EXAMPLES / "failed-run" / "failure.json", run)
     reason = json.loads((run / "failure.json").read_text(encoding="utf-8"))["message"]
-    assert open_run(run, tests).ending == f"Failed: {reason.rstrip('.')}"
+    assert open_run(run, tests).state == f"Failed: {reason.rstrip('.')}"
 
 
 def test_opening_a_simulation_changes_nothing(run: Path, tests: Path) -> None:
@@ -104,11 +114,6 @@ def test_opening_a_simulation_changes_nothing(run: Path, tests: Path) -> None:
     assert held() == before
 
 
-def not_ended(run: Path) -> None:
-    """As it is while it runs."""
-    (run / "provenance.json").unlink()
-
-
 def cut_short(run: Path) -> None:
     """As a copy that stopped half way."""
     (run / "inputs.json").write_text('{"format": "run-dir', encoding="utf-8")
@@ -116,7 +121,6 @@ def cut_short(run: Path) -> None:
 
 BROKEN: dict[str, tuple[Callable[[Path], object], str]] = {
     "another folder": (lambda run: (run / "inputs.json").unlink(), "isn't a sim"),
-    "not ended": (not_ended, "hasn't ended"),
     "no snapshots": (lambda run: shutil.rmtree(run / "snapshots"), "no snapshots"),
     "cut short": (cut_short, "can't be read"),
     "no curve": (lambda run: (run / "series.csv").unlink(), "series.csv"),
@@ -167,6 +171,87 @@ def test_what_cant_be_opened_gets_its_three_answers(
     assert caught.value.then
 
 
+# While it runs.
+
+
+def aged(path: Path, seconds: float) -> None:
+    """Make a file or a folder older than it is."""
+    then = time.time() - seconds
+    os.utime(path, (then, then))
+
+
+def test_a_running_simulation_opens_as_far_as_it_has_got(
+    live: Live, tests: Path
+) -> None:
+    """Without the row that's being written, whose numbers may be cut short."""
+    live.go_on(100)
+    live.write("200,2e-05,-2e-06,-8")
+    found = open_run(live.folder, tests)
+    assert (found.running, found.state) == (True, "Running, at step 100")
+    assert found.steps.tolist() == [0, 100]
+    assert [frame.step for frame in found.frames] == [0, 100]
+    live.write("00000.0\n")
+    assert open_run(live.folder, tests).y.values[-1] == pytest.approx(0.8)
+
+
+@pytest.mark.parametrize(
+    ("heartbeat", "age", "running"),
+    [(True, 0, True), (True, 800, True), (True, 1000, False), (False, 1000, False)],
+)
+def test_a_claim_says_whether_it_still_runs(
+    live: Live, tests: Path, *, heartbeat: bool, age: float, running: bool
+) -> None:
+    """For 15 minutes after forge last touched it (run-directory.md, §3)."""
+    claim = live.folder / ".claim"
+    if not heartbeat:
+        (claim / "heartbeat").unlink()
+    aged(claim / "heartbeat" if heartbeat else claim, age)
+    assert open_run(live.folder, tests).running == running
+
+
+def test_an_interrupted_simulation_opens_and_says_so(live: Live, tests: Path) -> None:
+    """Nobody holds it, and nothing says how it ended."""
+    live.go_on(100)
+    live.let_go()
+    found = open_run(live.folder, tests)
+    assert not found.running
+    assert found.state == "Interrupted before its end: its curve stops at step 100"
+
+
+@pytest.mark.parametrize("first", ["_held", "_ending"])
+def test_one_that_ends_while_its_read_isnt_interrupted(
+    live: Live, tests: Path, monkeypatch: pytest.MonkeyPatch, first: str
+) -> None:
+    """Even right after the first look at its state, whichever that is."""
+    look = getattr(runs, first)
+
+    def then_it_ends(folder: Path) -> object:
+        found = look(folder)
+        live.finish()
+        return found
+
+    monkeypatch.setattr(runs, first, then_it_ends)
+    assert "Interrupted" not in open_run(live.folder, tests).state
+
+
+@pytest.mark.req("APP-13")
+@pytest.mark.parametrize("missing", ["snapshots", "series.csv", "rows"])
+def test_one_that_only_starts_says_to_wait(
+    live: Live, tests: Path, missing: str
+) -> None:
+    """While YADE puts the specimen together."""
+    series = live.folder / "series.csv"
+    if missing == "snapshots":
+        shutil.rmtree(live.folder / "snapshots")
+    elif missing == "rows":
+        series.write_text(series.read_text("utf-8").splitlines()[0] + "\n")
+    else:
+        series.unlink()
+    with pytest.raises(CantOpenError, match="only starting") as caught:
+        open_run(live.folder, tests)
+    assert "in a few seconds" in caught.value.then
+
+
 # Snapshots.
 
 
@@ -203,7 +288,7 @@ def test_a_stresss_scale_is_the_same_all_along(run: Path, tests: Path) -> None:
     """As far in tension as in compression, and named for what it is."""
     frames = open_run(run, tests).frames
     names = read_snapshot(frames[0].path).components
-    along, shear = (stress_colouring(index, names, frames) for index in (2, 5))
+    along, shear = (stress_colouring(index, names, sampled(frames)) for index in (2, 5))
     assert (along.low, along.high) == (-5.0, 5.0)
     assert along.title == "Stress zz: negative is compression, positive is tension"
     assert along.marks == ("-5 MPa or less", "0", "5 MPa or more")
@@ -215,7 +300,7 @@ def test_a_stresss_scale_is_the_same_all_along(run: Path, tests: Path) -> None:
 def test_an_unloaded_specimen_still_has_a_scale(run: Path, tests: Path) -> None:
     """Rather than one from 0 to 0."""
     frames = open_run(run, tests).frames[:1]
-    assert stress_colouring(0, ("xx",), frames).high == 1.0
+    assert stress_colouring(0, ("xx",), sampled(frames)).high == 1.0
 
 
 @pytest.mark.parametrize(

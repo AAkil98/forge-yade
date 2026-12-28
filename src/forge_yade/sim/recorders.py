@@ -24,15 +24,20 @@ def series(
     are, and floats in the shortest form that reads back to the same float, so
     the file holds what was measured, to the bit. A file that already exists is
     refused: a run only writes new files.
+
+    Each row is in the file as soon as it's given, so that whoever follows the
+    run sees it (run-directory.md §1.2). Python would keep back about 120.
     """
     with path.open("x", encoding="utf-8", newline="") as file:
         file.write(",".join(columns) + "\n")
+        file.flush()
 
         def write(row: Sequence[float]) -> None:
             if len(row) != len(columns):
                 message = f"a row of {len(row)} values, for {len(columns)} columns"
                 raise ValueError(message)
             file.write(",".join(_text(value) for value in row) + "\n")
+            file.flush()
 
         yield write
 
