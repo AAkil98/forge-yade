@@ -230,14 +230,9 @@ class SpecimenView(QOpenGLWidget):
         self._make_current()
         self._window.OpenGLInit()
         context = self.context()
-        surface = QOffscreenSurface()
-        surface.setFormat(context.format())
-        surface.create()
         # Not a method: Qt calls none of a widget that is being destroyed.
         (address,) = shiboken6.getCppPointer(context)
-        context.aboutToBeDestroyed.connect(
-            partial(_let_go, self._window, address, surface)
-        )
+        context.aboutToBeDestroyed.connect(partial(_let_go, self._window, address))
 
     def paintGL(self) -> None:  # noqa: N802 - Qt's name
         """Draw, at the screen's own resolution."""
@@ -272,9 +267,7 @@ class SpecimenView(QOpenGLWidget):
         self.zoom(ZOOM_PER_NOTCH ** (event.angleDelta().y() / 120))
 
 
-def _let_go(
-    window: vtkGenericOpenGLRenderWindow, address: int, surface: QOffscreenSurface
-) -> None:
+def _let_go(window: vtkGenericOpenGLRenderWindow, address: int) -> None:
     """Free what VTK holds on the graphics chip, while its context is there.
 
     Left to itself, VTK does it whenever Python frees the window, in the context
@@ -283,6 +276,11 @@ def _let_go(
     """
     # The context outlives the widget, but Python's hold on it doesn't.
     context = cast("QOpenGLContext", shiboken6.wrapInstance(address, QOpenGLContext))
+    # The widget's own surface may be gone. One made earlier would be too: as the
+    # app ends, Python frees what it owns first.
+    surface = QOffscreenSurface()
+    surface.setFormat(context.format())
+    surface.create()
     window.RemoveAllObservers()
     context.makeCurrent(surface)
     window.SetIsCurrent(True)  # noqa: FBT003 - VTK takes no names

@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import gc
+import subprocess
+import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -18,7 +21,6 @@ from PySide6.QtWidgets import QMenu, QMessageBox
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
 
     import numpy.typing as npt
     from forge_app.colours import Theme
@@ -217,6 +219,40 @@ def test_a_window_that_is_gone_leaves_the_others_picture(
     del gone
     gc.collect()
     assert (picture(opened) == before).all()
+
+
+CLOSED_ONCE_DRAWN = """
+import sys
+from forge_app import __main__ as app
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
+opens = app.Window.open
+def open_then_close(window, run):
+    app.kept = window, QApplication.instance()
+    later = Qt.ConnectionType.QueuedConnection
+    window.specimen.frameSwapped.connect(window.close, later)
+    return opens(window, run)
+app.Window.open = open_then_close
+sys.exit(app.main())
+"""
+
+
+def test_the_app_ends_without_a_complaint(run: Path) -> None:
+    """Started in a program of its own, then closed.
+
+    Python still holds the window and Qt at the very end, when it frees them in
+    an order of its own.
+    """
+    done = subprocess.run(  # noqa: S603 - the app itself, on this test's own run
+        [sys.executable, "-c", CLOSED_ONCE_DRAWN, str(run)],
+        cwd=Path(__file__).parents[1],
+        capture_output=True,
+        text=True,
+        timeout=25,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "Traceback" not in done.stderr, done.stderr
 
 
 def background(window: Window) -> str:
