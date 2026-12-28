@@ -2,11 +2,25 @@
 # Refuse a commit while the quick tier fails (QUAL-5, decision 0001). It takes
 # about half a minute, and prints its output only if it fails. It checks the
 # working copy, so changes left out of the commit count too.
+#
+# A commit that touches the app runs the app's own tests first (decision 0034),
+# on a computer that has what they need (app/README.md).
 
-echo "pre-commit: running the quick tier, which takes about half a minute" >&2
-if ! output=$(./forge test --quick 2>&1); then
+refuse() {
   printf '%s\n' "$output" >&2
-  echo "pre-commit: refusing to commit: the quick tier failed (QUAL-5)." >&2
+  echo "pre-commit: refusing to commit: $1 failed (QUAL-5)." >&2
   echo "pre-commit: to save unfinished work on a branch, add --no-verify." >&2
   exit 1
+}
+
+if ! git diff --cached --quiet -- app; then
+  if [ -d app/.venv ]; then
+    echo "pre-commit: running the app's tests, whose windows show for a moment" >&2
+    output=$(tools/app-tests.sh 2>&1) || refuse "the app's tests"
+  else
+    echo "pre-commit: leaving out the app's tests: there's no app/.venv" >&2
+  fi
 fi
+
+echo "pre-commit: running the quick tier, which takes about half a minute" >&2
+output=$(./forge test --quick 2>&1) || refuse "the quick tier"

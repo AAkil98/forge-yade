@@ -8,8 +8,8 @@ line-length = 88
 # path, so their folders are no packages (PAPER-6, decision 0031).
 namespace-packages = ["papers", "catalog"]
 # The spec checker runs on the host's Python, not in the image (CLAUDE.md).
-# prune_images.py runs on the CI runner's Python 3.12.
-per-file-target-version = { "tools/check_spec.py" = "py39", "tools/prune_images.py" = "py312" }
+# prune_images.py runs on the CI runner's Python 3.12, and the app on the user's.
+per-file-target-version = { "tools/check_spec.py" = "py39", "tools/prune_images.py" = "py312", "app/**" = "py312" }
 
 [tool.ruff.lint]
 # ERA001 reads a comment shaped like `# Word: text.` or `# Word (X-1)` as
@@ -25,6 +25,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # pytest checks with assert statements
+"app/tests/**" = ["S101"]
 
 # Pydantic reads models' annotations at runtime, so the names they use must
 # be imported at runtime too, not only for type checkers.

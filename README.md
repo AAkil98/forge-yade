@@ -53,6 +53,11 @@ The PDF is `papers/demo/build/manuscript.pdf`. `--jobs` sets how many
 simulations run at once: each takes one core and up to 0.5 GB of memory.
 `./forge --help` lists the other commands.
 
+## The app
+
+A desktop app is being built in [`app/`](app/README.md). Today it shows one
+simulation: the specimen as it's loaded and breaks, beside its curve.
+
 ## License
 
 Code is under the [MIT license](LICENSE). Data and exhibits are under

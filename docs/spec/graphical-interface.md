@@ -617,7 +617,9 @@ that they write. There's no server and no hidden connection between the two.
 | `forge paper build`, `forge paper check` | papers | there, as text |
 
 **The live view doesn't come through a command.** The app reads the curve and
-the specimen from the files that each simulation writes as it goes.
+the specimen from the files that each simulation writes as it goes. Until
+`forge list` exists, it also reads the names and units of what a test measures
+from the test's `test.toml` (decision 0034).
 
 - **APP-31:** forge runs as a program of its own. If the app crashes, or the
   user closes it and lets the simulations finish, they MUST go on. When the app
@@ -745,7 +747,8 @@ ARCH-10 asks for each of these before either side is built:
 
 ### 4.5 Open questions
 
-1. **To try on the project lead's Windows computer,** before much is built:
+1. **To try on the project lead's Windows computer,** before the window starts a
+   study there (decision 0034):
    - do simulations go on once the app is closed? WSL may shut its Linux system
      down with the program that opened it;
    - does *Stop* reach forge through WSL?
@@ -870,13 +873,13 @@ The parts that could change the design are tried before the rest is built:
 3. **Compression as a plugin, alone,** compared with M1's runs (APP-38). It has
    to come before the strain inside the specimen, which adds a column to
    `series.csv`: after that, the files can't be the same.
-4. **Snapshots and the strain inside,** together. Then the demo paper's ten runs
-   are made again.
+4. **Snapshots** (decision 0033).
 
-The Windows trials can run alongside the third, but have to be answered before
-the window is built. After the fourth come the window, bending, the calibration
-part of the studies spec, and the Calibrate screen, in that order (decision
-0029).
+After the fourth come the window, bending, the strain inside the specimen, the
+calibration part of the studies spec, and the Calibrate screen, in that order
+(decisions 0029 and 0034). The demo paper's ten runs are made again after the
+strain inside. The Windows trials have to be answered before the window starts a
+study on Windows.
 
 ### 5.5 Open question
 

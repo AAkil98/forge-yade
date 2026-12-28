@@ -9,7 +9,8 @@ The simulation tests compare with YADE's own scene
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -24,9 +25,6 @@ from forge_yade.sim.loading import Run
 from forge_yade.sim.snapshots import FIRST_INTERVAL, MOST, Snapshot, Snapshots, write
 from tests.snapshots import read_back
 
-if TYPE_CHECKING:
-    from pathlib import Path
-
 START = 1
 """A built specimen's step: bonding takes one."""
 
@@ -40,6 +38,37 @@ MADE_UP = Snapshot(
     damage=np.array([0.1, 1.0]),
 )
 """Three spheres, the first bonded to both others, with awkward numbers."""
+
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples/run-directory/1/snapshots"
+"""Snapshots for the example run, `complete-run`, which the app's tests open."""
+
+
+def example(step: int) -> Snapshot:
+    """Return the example's specimen: twelve spheres, whose upper half breaks off.
+
+    To write its files again, call `write(EXAMPLES / snapshot_name(step), ...)`
+    for the steps of the example run's `series.csv`.
+    """
+    loaded = step / 200
+    grid = np.stack(np.meshgrid(range(2), range(2), range(3), indexing="ij"), -1)
+    centers = grid.reshape(-1, 3) * 0.01 + 0.005
+    apart = np.linalg.norm(centers[:, None] - centers, axis=-1)
+    bonds = np.argwhere(np.triu(np.isclose(apart, 0.01)))
+    upper = centers[:, 2] == centers[:, 2].max()
+    moved = centers + loaded * np.outer(upper, [0.002, 0.0, -0.001])
+    stress = np.zeros((len(centers), 6))
+    stress[:, 2] = -1e6 * loaded * (1 + centers[:, 0] / 0.01)
+    stress[:, 5] = 2e5 * loaded
+    return Snapshot(
+        step=step,
+        time=step * 1.25e-7,
+        centers=moved,
+        radii=np.full(len(centers), 0.005),
+        stress=stress,
+        bonds=bonds,
+        damage=loaded * (upper[bonds[:, 0]] != upper[bonds[:, 1]]),
+    )
 
 
 def same(found: np.ndarray[Any, Any], expected: np.ndarray[Any, Any]) -> bool:
@@ -124,6 +153,26 @@ def test_a_file_has_its_name_only_once_its_complete(
     monkeypatch.setattr(type(tmp_path), "replace", watched)
     write(tmp_path / "one.vtp", MADE_UP)
     assert seen == [(False, (tmp_path / "one.vtp").read_bytes())]
+
+
+@pytest.mark.req("APP-26", "APP-30")
+def test_the_examples_are_what_forge_writes(tmp_path: Path) -> None:
+    """So the app, whose tests open them, is tested on forge's own files."""
+    steps = [0, 100, 200]
+    assert sorted(path.name for path in EXAMPLES.iterdir()) == [
+        snapshot_name(step) for step in steps
+    ]
+    for step in steps:
+        write(tmp_path / snapshot_name(step), example(step))
+        kept = read_back(EXAMPLES / snapshot_name(step))
+        now = read_back(tmp_path / snapshot_name(step))
+        assert same(kept.points, now.points)
+        assert same(kept.lines, now.lines)
+        assert all(
+            same(values, now.of_points[name]) for name, values in kept.of_points.items()
+        )
+        assert same(kept.of_lines["damage"], now.of_lines["damage"])
+        assert (kept.step, kept.times) == (now.step, now.times)
 
 
 # Which ones a run keeps.
