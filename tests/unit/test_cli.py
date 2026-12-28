@@ -24,6 +24,7 @@ from forge_yade.config.study import load_study
 from forge_yade.orchestration.claims import Heartbeat
 from forge_yade.orchestration.launch import Launcher
 from forge_yade.orchestration.plan import make_plan
+from forge_yade.schemas.events import EVENT, Ended, Planned, Started
 from forge_yade.schemas.paper import read as read_exhibits
 from forge_yade.schemas.run_directory import Machine, PackingInputs, RunInputs
 from forge_yade.store.layout import init_store
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from forge_yade.orchestration.plan import Plan
+    from forge_yade.schemas.events import Event
 
 # The Commands interface's exit code for a usage error (§5.5).
 USAGE_ERROR = 2
@@ -108,7 +110,7 @@ def repo(tmp_path: Path) -> Path:
         ["run"],
         ["run", "rate-check", "--jobs", "0"],
         ["run", "rate-check", "--jobs", "two"],
-        ["run", "rate-check", "--json"],
+        ["run", "rate-check", "--yaml"],
         ["results"],
         ["results", "rate-check", "--json"],
         ["paper"],
@@ -655,6 +657,87 @@ def test_forge_run_exits_with_1_while_runs_have_failed(
     ]
     assert cli.main(["run", "rate-check", "--retry-failed"]) == 0
     assert ran(capsys)[1] == ["runs: 6 complete"]
+
+
+def told(capsys: pytest.CaptureFixture[str]) -> tuple[Planned, list[Event]]:
+    """Return what forge run --json printed: the first event, then the others."""
+    first, *others = map(EVENT.validate_json, capsys.readouterr().out.splitlines())
+    assert isinstance(first, Planned)
+    return first, others
+
+
+@pytest.mark.req("APP-30", "EXP-9")
+@pytest.mark.usefixtures("environment", "committed")
+def test_forge_run_json_tells_each_start_and_each_end(
+    store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """After what will be launched, and nothing but events."""
+    init_store(store, cli.STORE_SHOWN)
+    assert cli.main(["run", "rate-check", "--jobs", "2", "--json"]) == 0
+    first, events = told(capsys)
+    assert first.study == "rate-check"
+    assert (len(first.packings), len(first.runs)) == (RATE_PACKINGS, RATE_RUNS)
+    assert {run.packing_id for run in first.runs} == set(first.packings)
+    assert {run.replicate for run in first.runs} == {1, 2, 3}
+    ids = [*first.packings, *(run.run_id for run in first.runs)]
+    started = [event.id for event in events if isinstance(event, Started)]
+    ended = [event for event in events if isinstance(event, Ended)]
+    assert sorted(started) == sorted(event.id for event in ended) == sorted(ids)
+    assert {event.state for event in ended} == {"complete"}
+    order = [(event.id, event.event) for event in events if event.event != "planned"]
+    assert all(
+        order.index((one, "started")) < order.index((one, "ended")) for one in ids
+    )
+    assert cli.main(["run", "rate-check", "--json"]) == 0
+    first, events = told(capsys)
+    assert (first.packings, first.runs, events) == ((), (), [])
+
+
+@pytest.mark.req("APP-30", "EXP-11")
+@pytest.mark.usefixtures("environment", "committed")
+def test_forge_run_json_says_why_a_run_failed(
+    store: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """And only retries it on request, as without --json."""
+    init_store(store, cli.STORE_SHOWN)
+    monkeypatch.setenv("STAND_IN_RUN", "step-limit")
+    assert cli.main(["run", "rate-check", "--json"]) == 1
+    _, events = told(capsys)
+    why = [event.failure for event in events if isinstance(event, Ended)][-1]
+    assert why is not None
+    assert (why.reason, why.step) == ("step-limit", 200)
+    monkeypatch.setenv("STAND_IN_RUN", "complete")
+    assert cli.main(["run", "rate-check", "--json"]) == 1
+    assert told(capsys)[0].runs == ()
+    assert cli.main(["run", "rate-check", "--json", "--retry-failed"]) == 0
+    assert len(told(capsys)[0].runs) == RATE_RUNS
+
+
+@pytest.mark.req("APP-30")
+@pytest.mark.usefixtures("environment", "committed", "store")
+def test_forge_run_json_leaves_a_problem_to_the_error_output(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """In words, as without --json: here, a folder that isn't a data store."""
+    assert cli.main(["run", "rate-check", "--json"]) == 1
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err.startswith("forge: ")
+
+
+@pytest.mark.req("APP-30", "EXP-10")
+@pytest.mark.usefixtures("environment", "committed")
+def test_the_runs_go_on_when_nobody_reads_the_events(
+    store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As when the app that started them has crashed."""
+    init_store(store, cli.STORE_SHOWN)
+    reads, writes = os.pipe()
+    os.close(reads)
+    with os.fdopen(writes, "w", encoding="utf-8") as unread:
+        monkeypatch.setattr(sys, "stdout", unread)
+        assert cli.main(["run", "rate-check", "--jobs", "2", "--json"]) == 0
+    assert len(list((store / "runs").glob("*/provenance.json"))) == RATE_RUNS
 
 
 @pytest.mark.req("REPRO-1", "QUAL-4")
