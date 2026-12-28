@@ -3,16 +3,16 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-27, by Claude, with the window's first part
+- **Updated:** 2026-12-28, by Claude, at the session's close
 - **main:** 12b8f6d (#81) · **spec:** spec-v1 (ed0c732),
   amended since by decisions 0003 to 0006, 0008, 0010, 0012 to 0015 and 0021 to
   0024. Until it's updated, 0029 overrides its §12, and 0030 what it says about
   CI (QUAL-5, QUAL-8, QUAL-12, §10.5). The host contract is amended by 0007,
   0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011, 0012,
   0016, 0022, 0026, 0027, 0032 and 0033; the data store contract (0010) by 0013
-- **Active branch:** `m2/window`, cut from `main`, with the window's first part
-  and decision 0034. `m2/strain-inside` held only the last handoff, which this
-  branch contains
+- **Active branch:** `m2/window`, with the window's first part and decision 0034.
+  Its pull request, #82, is open and waits for the lead, without auto-merge.
+  Merging it approves 0034. If it's merged by now, start from `main`
 - **Milestone:** M1 is built, and all five of its criteria pass. Only the spec
   update keeps it open. M2 has its specification, compression as a plugin,
   snapshots, and a window that shows one simulation.
@@ -43,11 +43,13 @@ bending, the strain inside, calibration.
 
 **The window's first part is done:** `app/` opens one simulation that has ended,
 and plays its specimen beside its curve. `app/README.md` says how to start it.
-Three runs to open are in `~/code/drafts/forge-yade-window-runs-2026-12-27/`.
+Three runs to open are in `~/code/drafts/forge-yade-window-runs-2026-12-27/`,
+with `look.py`, which takes pictures of the window in light or dark. Use it after
+any change to what's drawn: it found a fault that the tests had missed.
 
 **The next unit is its second part: starting a study and watching it live,** on
-the Mac first. Nothing of it is agreed yet. Claude's idea of its pieces, each a
-unit:
+the Mac first. Claude proposed it at the close, and the lead hasn't answered.
+Claude's idea of its pieces, each a unit:
 
 1. `forge run` reports each simulation's start, end or failure, one JSON line
    for each event, and `forge list` says what there is. Their schemas come first
@@ -243,7 +245,10 @@ closing M1 needs:
 ## Waiting on the lead
 
 - the two questions on the strain inside, above: not needed before bending;
-- whether `main` should require the app's tests, a workflow of their own (0034);
+- **#82:** merging it approves decision 0034;
+- whether `main` should require the app's tests (0034). Claude recommends it, but
+  the workflow has to change first, in a small unit: it runs only for a push that
+  touches the app, so any other pull request would wait for it without end;
 - opening one run's snapshots in ParaView, above;
 - the go for the project spec's update;
 - the trials on their Windows computer, before the window starts studies there;
@@ -420,7 +425,10 @@ committed exhibits, so look twice before deleting anything there.
     material is 1.8 times too strong (decision 0017). Both were planned for M2;
   - CPM's contacts never damage in compression in the pinned YADE. `epsSoft`,
     off by default, is the first remedy, by decision record;
-  - `main`'s ruleset hasn't been tested by a direct push.
+  - `main`'s ruleset hasn't been tested by a direct push;
+  - nobody has run the app on a real Windows or Linux computer;
+  - one warning in 80 repeats of the app's two tests on closing (`is_gone` and
+    `complaint`), on the Mac. Its text wasn't kept, and it didn't come back.
 - **Traps:**
   - **run long studies from a clean clone,** not from the checkout being
     edited: a run records uncommitted changes. Its `forge.local.env` points to
@@ -451,7 +459,8 @@ committed exhibits, so look twice before deleting anything there.
     regression reference's included. All are stale since #80. 18 of the runs are
     from the pilot's first attempt, before decision 0016;
   - branches: `main`, the parked `m1/studies-spec`, `m2/window`, and
-    `m2/strain-inside`, whose two commits `m2/window` contains;
+    `m2/strain-inside`. That one held only the last handoff, which `m2/window`
+    contains, so it can go once the lead says so;
   - the M1 status report, `~/code/drafts/forge-yade-state-of-M1-latest.md`, is
     from 2026-12-23, so it's out of date.
 - **Still true from before:**
@@ -537,3 +546,9 @@ Proposed, not copied yet. The nineteen before them are all copied.
     the same numbers, and goes blank. So VTK has to let go as Qt's context goes
     (`_let_go` in `app/forge_app/specimen.py`). That can't be a method of the
     widget: Qt calls none while it destroys it, and says nothing.
+18. As a PySide6 program ends, Python frees what it owns in an order of its own,
+    so a clean-up can find what it needs gone. Make such things when they're
+    needed, and test the end of the program in a program of its own.
+19. See a new test fail on the faulty code before trusting it, more than once if
+    the fault comes and goes. The app's closing test passed twice on code that
+    was wrong, until it held on to the same things as the case that failed.
