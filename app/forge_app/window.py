@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: MIT
 """The window: one simulation, its specimen beside its curve, step by step.
 
+It also starts studies. Then a list shows what's done, and what to watch.
+
 Every action is in the menus, so all of them can be reached from the keyboard
 (APP-15).
 """
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -25,6 +27,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
+    QListWidget,
     QMainWindow,
     QMenu,
     QMessageBox,
@@ -38,7 +41,8 @@ from PySide6.QtWidgets import (
 
 from forge_app.colours import DARK, LIGHT, parts
 from forge_app.curve import CurveView
-from forge_app.errors import CantOpenError
+from forge_app.errors import CantOpenError, NotYetError
+from forge_app.progress import WORDS, Progress
 from forge_app.runs import open_run
 from forge_app.scale import Scale
 from forge_app.snapshots import (
@@ -49,12 +53,16 @@ from forge_app.snapshots import (
     stress_colouring,
 )
 from forge_app.specimen import NEEDED, ZOOM_PER_NOTCH, Look, SpecimenView
+from forge_app.start import StartStudy
 from forge_app.units import written
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from PySide6.QtGui import QCloseEvent
+
     from forge_app.colours import Theme
+    from forge_app.commands import Command, Forge
     from forge_app.runs import Run
     from forge_app.snapshots import Colouring, Snapshot
 
@@ -78,14 +86,44 @@ CUT_STEP = 0.05
 
 START_CUT = 0.5
 
+NOTHING_TO_SEE = {"coming", "never", "waiting", "interrupted"}
+"""The states of a simulation that isn't worth opening unasked."""
+
+WELCOME, SHOWN, AWAITED = range(3)
+"""The window's pages: before anything is open, a simulation, and one to come."""
+
+
+@dataclass
+class Study:
+    """A study that was started from this window."""
+
+    command: Command
+    progress: Progress
+    runs: Path
+    """The folder that holds its simulations' folders."""
+    typed: str
+    """What one would type to do the same (APP-1)."""
+    stopping: bool = False
+    """Whether the user wants it to stop."""
+    stop_sent: bool = False
+    over: bool = False
+    unreadable: bool = False
+    """Whether the user was told that something forge says can't be read."""
+
 
 class Window(QMainWindow):
     """The app's window."""
 
-    def __init__(self, tests: Path) -> None:
-        """Make the window. `tests` holds a folder for each kind of test."""
+    def __init__(self, forge: Forge) -> None:
+        """Make the window, for a folder that holds forge."""
         super().__init__()
-        self._tests = tests
+        self._forge = forge
+        self.study: Study | None = None
+        """The study that was started from here last."""
+        self._watched: str | None = None
+        """The study's simulation that was chosen, by its ID."""
+        self._awaiting = False
+        self._closing = False
         self._run: Run | None = None
         self._snapshot: Snapshot | None = None
         self._look = Look()
@@ -94,6 +132,8 @@ class Window(QMainWindow):
         self._follower = QTimer(self, interval=FOLLOW_TIME)
         self._follower.timeout.connect(self._follow)
         self._row_under_mouse = -1
+        self._listener = QTimer(self, interval=FOLLOW_TIME)
+        self._listener.timeout.connect(self._listen)
         self.setWindowTitle("forge")
         self._make_widgets()
         self._make_menus()
@@ -134,11 +174,26 @@ class Window(QMainWindow):
         self.cut_slider.valueChanged.connect(self._cut_moved)
         self.curve.chosen.connect(self._row_chosen)
         self.curve.hovered.connect(self._row_hovered)
+        self.list = QListWidget()
+        self.list.setAccessibleName("The study's simulations")
+        self.list.setMinimumWidth(150)
+        self.list.currentRowChanged.connect(self._specimen_chosen)
+        self.progress = QLabel()
+        self.progress.setTextFormat(Qt.TextFormat.PlainText)
+        self.progress.setWordWrap(True)
+        self.awaited = QLabel()
+        self.awaited.setTextFormat(Qt.TextFormat.PlainText)
+        self.awaited.setWordWrap(True)
+        self.awaited.setMinimumWidth(400)
+        self.awaited.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
     def _make_menus(self) -> None:
         """Make every action, in the menu that it's in."""
         self._actions: list[QAction] = []
         file = self.menuBar().addMenu("&File")
+        self.start_action = file.addAction("&Start a study…")
+        self.start_action.setShortcut(QKeySequence.StandardKey.New)
+        self.start_action.triggered.connect(self.choose_study)
         opened = file.addAction("&Open a simulation…")
         opened.setShortcut(QKeySequence.StandardKey.Open)
         opened.triggered.connect(self.choose_run)
@@ -192,6 +247,27 @@ class Window(QMainWindow):
             ("From the front", "F", eye.look_from_the_front),
         ):
             self._action(view, text, key, act)
+
+        study = self.menuBar().addMenu("S&tudy")
+        self._study_actions = [
+            study.addAction(text)
+            for text in (
+                "&Stop",
+                "Watch the &next specimen",
+                "Watch the &previous specimen",
+                "Show the &command",
+            )
+        ]
+        self.stop_action, following, previous, self.typed_action = self._study_actions
+        for action, key, act in (
+            (self.stop_action, "Ctrl+.", self.ask_to_stop),
+            (following, "Ctrl+Down", lambda: self._watch_beside(1)),
+            (previous, "Ctrl+Up", lambda: self._watch_beside(-1)),
+            (self.typed_action, "Ctrl+K", self.show_command),
+        ):
+            action.setShortcut(QKeySequence(key))
+            action.triggered.connect(lambda _checked=False, act=act: act())
+            action.setEnabled(False)
 
     def _action(
         self, menu: QMenu, text: str, key: str, act: Callable[[], object]
@@ -254,12 +330,48 @@ class Window(QMainWindow):
         page.addWidget(self.about)
         page.addWidget(halves, 1)
         page.addLayout(bottom)
+        self._arrange_pages(shown)
 
+    def _arrange_pages(self, shown: QWidget) -> None:
+        """Put the pages beside a study's list, and its bar below them."""
+        waiting = QWidget()
+        column = QVBoxLayout(waiting)
+        column.addStretch()
+        column.addWidget(self.awaited, alignment=Qt.AlignmentFlag.AlignHCenter)
+        column.addStretch()
         self.pages = QStackedWidget()
-        self.pages.addWidget(self._welcome())
-        self.pages.addWidget(shown)
-        self.setCentralWidget(self.pages)
+        for one in (self._welcome(), shown, waiting):
+            self.pages.addWidget(one)
+        beside = QSplitter()
+        beside.addWidget(self.list)
+        beside.addWidget(self.pages)
+        beside.setStretchFactor(1, 1)
+        beside.setSizes([190, 1010])
+        beside.setChildrenCollapsible(False)
+        whole = QWidget()
+        rows = QVBoxLayout(whole)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(0)
+        rows.addWidget(beside, 1)
+        rows.addWidget(self._study_bar())
+        self.setCentralWidget(whole)
+        self.list.hide()
+        self.bar.hide()
         self._show_playing(playing=False)
+
+    def _study_bar(self) -> QWidget:
+        """Return the bar at the bottom: how far the study is, and what to do."""
+        self.bar = QWidget()
+        row = QHBoxLayout(self.bar)
+        row.setContentsMargins(16, 8, 16, 8)
+        row.addWidget(self.progress, 1)
+        self.stop_button = QPushButton("Stop")
+        self.stop_button.clicked.connect(self.stop_action.trigger)
+        typed = QPushButton("Show the command")
+        typed.clicked.connect(self.typed_action.trigger)
+        row.addWidget(typed)
+        row.addWidget(self.stop_button)
+        return self.bar
 
     def _tools(self) -> QHBoxLayout:
         """Return the row of what changes how the specimen looks."""
@@ -286,12 +398,18 @@ class Window(QMainWindow):
         """Return what's there before a simulation is open."""
         page = QWidget()
         column = QVBoxLayout(page)
-        text = QLabel("Open a simulation to watch its specimen being tested.")
-        button = QPushButton("Open a simulation…")
-        button.clicked.connect(self.choose_run)
+        text = QLabel(
+            "Start a study, or open a simulation, to watch its specimen being tested."
+        )
         column.addStretch()
         column.addWidget(text, alignment=Qt.AlignmentFlag.AlignHCenter)
-        column.addWidget(button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        for name, act in (
+            ("Start a study…", self.choose_study),
+            ("Open a simulation…", self.choose_run),
+        ):
+            button = QPushButton(name)
+            button.clicked.connect(act)
+            column.addWidget(button, alignment=Qt.AlignmentFlag.AlignHCenter)
         column.addStretch()
         return page
 
@@ -307,20 +425,27 @@ class Window(QMainWindow):
         """Open a simulation; say what's wrong if it can't be. Return if it was."""
         self.pause()
         try:
-            run = open_run(folder, self._tests)
-            first = read_snapshot(run.frames[0].path)
+            self._open(folder)
         except CantOpenError as error:
             self.tell(error)
             return False
+        self._watched, self._awaiting = None, False
+        with QSignalBlocker(self.list):
+            self.list.setCurrentRow(-1)
+        return True
+
+    def _open(self, folder: Path) -> None:
+        """Open a simulation, whether the user or the study's list asks for it."""
+        run = open_run(folder, self._forge.tests)
+        first = read_snapshot(run.frames[0].path)
         self._look = replace(self._look, colouring=DAMAGE)
         self._row_under_mouse = -1
         self._offer_colours(first)
         self.specimen.start(first)
         self.specimen.look_from_the_front()
-        self.pages.setCurrentIndex(1)
+        self.pages.setCurrentIndex(SHOWN)
         self._enable(on=True)
         self._show_run(run, len(run.frames) - 1 if run.running else 0)
-        return True
 
     def _show_run(self, run: Run, index: int) -> None:
         """Show a simulation as far as it has got, at one of its snapshots."""
@@ -354,7 +479,7 @@ class Window(QMainWindow):
         step = self._run.frames[at].step
         newest = at == self.slider.maximum() and not self.playing
         try:
-            run = open_run(self._run.folder, self._tests)
+            run = open_run(self._run.folder, self._forge.tests)
         except CantOpenError as error:
             self._follower.stop()
             self.pause()
@@ -411,6 +536,262 @@ class Window(QMainWindow):
                 " A remote desktop often has less than the computer itself.",
             )
         )
+
+    # Starting a study, and what becomes of it.
+
+    def choose_study(self) -> None:
+        """Ask which study to start, and say how long it should take."""
+        if not self._forge.can_start:
+            self.tell(
+                CantOpenError(
+                    what="The app can't start studies on Windows yet.",
+                    means="It opens simulations that were made elsewhere.",
+                    then="Start the study on a Mac or on Linux.",
+                )
+            )
+            return
+        self.dialog = StartStudy(self._forge, self)
+        self.dialog.accepted.connect(self._start_study)
+        self.dialog.open()
+
+    def _start_study(self) -> None:
+        """Start what the dialog says, and wait for its first specimen."""
+        plan, arguments = self.dialog.plan, self.dialog.arguments()
+        if plan is None:
+            return
+        try:
+            runs = self._forge.runs()
+            command = self._forge.start(*arguments)
+        except CantOpenError as error:
+            self.tell(error)
+            return
+        if self.study is not None:
+            self.study.command.forget()
+        progress = Progress(plan, self.dialog.at_once.value())
+        self.study = Study(command, progress, runs, self._forge.typed(*arguments))
+        self._watched = None
+        with QSignalBlocker(self.list):
+            self.list.clear()
+        self.list.show()
+        self.bar.show()
+        self.start_action.setEnabled(False)
+        for action in self._study_actions:
+            action.setEnabled(True)
+        self.stop_button.setEnabled(True)
+        self._await("The first specimen shows here once it's being tested.")
+        self._listener.start()
+        self._listen()
+
+    def _listen(self) -> None:
+        """Take in what forge has said since, and show it."""
+        study = self.study
+        if study is None or study.over:
+            return
+        # Asked first: whatever it said before it ended is there by then.
+        code = study.command.ended()
+        unread = [self._take_in(study, line) for line in study.command.new_lines()]
+        if study.stopping and study.progress.planned and not study.stop_sent:
+            study.command.stop()
+            study.stop_sent = True
+        told_all = True
+        if code is not None:
+            study.over = True
+            told_all = study.progress.end()
+        self._show_study(study)
+        if self._watched is None:
+            runs = study.progress.runs
+            begun = [i for i in runs if i.state not in NOTHING_TO_SEE]
+            if begun and self._awaiting:
+                self._watch(runs.index(begun[0]))
+        elif self._awaiting:
+            self._show_awaited(study)
+        if code is not None:
+            self._study_ended(study, code, told_all=told_all)
+        # Last, since the window goes on while a message is shown.
+        for error in unread:
+            if error is not None and not study.unreadable:
+                study.unreadable = True
+                self.tell(error)
+
+    def _take_in(self, study: Study, line: str) -> CantOpenError | None:
+        """Take in an event, or return why it can't be read."""
+        try:
+            study.progress.tell(line)
+        except CantOpenError as error:
+            return error
+        return None
+
+    def _show_study(self, study: Study) -> None:
+        """Show how far a study is, and each of its simulations."""
+        runs = study.progress.runs
+        with QSignalBlocker(self.list):
+            if self.list.count() != len(runs):
+                self.list.clear()
+                self.list.addItems([item.name for item in runs])
+            for row, item in enumerate(runs):
+                shown = self.list.item(row)
+                shown.setText(f"{item.name}: {WORDS[item.state]}")
+                shown.setToolTip(item.why or shown.text())
+        said = study.progress.summary()
+        if study.stopping and not study.over:
+            said = f"Stopping. {study.progress.counts()}" if runs else "Stopping…"
+        self.progress.setText(said)
+
+    def _study_ended(self, study: Study, code: int, *, told_all: bool) -> None:
+        """Say how a study ended, once forge has."""
+        self._listener.stop()
+        self.start_action.setEnabled(True)
+        self.stop_action.setEnabled(False)
+        self.stop_button.setEnabled(False)
+        if self._closing:
+            self.close()
+            return
+        progress = study.progress
+        said = progress.counts() if progress.planned else "It didn't start"
+        if study.stopping:
+            said = f"Stopped. {said}. Starting it again makes only the missing ones"
+        self.progress.setText(f"{said}.")
+        if self._awaiting and self._watched is None:
+            self.awaited.setText("No specimen was tested.")
+        if study.stopping or told_all:
+            return
+        what = "forge stopped before the study's end"
+        if not progress.planned:
+            what = "The study couldn't be started"
+        self.tell(
+            CantOpenError(
+                what=f"{what} (exit code {code}): {study.command.problem()}",
+                means="The simulations that finished are kept.",
+                then="If it's Docker that stopped, start it. Then start the study"
+                " again: only the missing simulations are run.",
+                log=study.command.errors,
+            )
+        )
+
+    def _await(self, said: str) -> None:
+        """Show, instead of a simulation, what it's waiting for."""
+        self.pause()
+        self._follower.stop()
+        self._run = self._snapshot = None
+        self._awaiting = True
+        self._enable(on=False)
+        self.awaited.setText(said)
+        self.pages.setCurrentIndex(AWAITED)
+
+    def _specimen_chosen(self, row: int) -> None:
+        """Watch the simulation that was chosen in the list."""
+        if self.study is not None and row >= 0:
+            self._watch(row)
+
+    def _watch_beside(self, by: int) -> None:
+        """Watch the simulation after the one that's chosen, or before it."""
+        row = self.list.currentRow() + by
+        if 0 <= row < self.list.count():
+            self.list.setCurrentRow(row)
+
+    def _watch(self, row: int) -> None:
+        """Watch one of the study's simulations, as soon as there's something."""
+        if self.study is None:
+            return
+        with QSignalBlocker(self.list):
+            self.list.setCurrentRow(row)
+        self._watched = self.study.progress.runs[row].id
+        self._await("")
+        self._show_awaited(self.study)
+
+    def _show_awaited(self, study: Study) -> None:
+        """Open the simulation that was chosen, or say why it can't be yet."""
+        item = study.progress.item(self._watched or "")
+        if item.state == "coming":
+            self.awaited.setText(f"{item.name} hasn't started yet.")
+            return
+        goes_on = item.state in {"running", "held"}
+        why = item.why
+        try:
+            self._open(study.runs / item.id)
+        except NotYetError as error:
+            if goes_on:
+                self.awaited.setText(f"{item.name} is being put together.")
+                return
+            why = why or error.what
+        except CantOpenError as error:
+            why = why or error.what
+        self._awaiting = False
+        if self.pages.currentIndex() == AWAITED:
+            said = f"{item.name}: {WORDS[item.state]}."
+            # Of one that never ran, forge has said enough.
+            if item.state not in {"waiting", "never", "interrupted"}:
+                said += f"\n\n{why}"
+            self.awaited.setText(said)
+
+    def show_command(self) -> None:
+        """Show what one would type to do the same (APP-1)."""
+        if self.study is not None:
+            box = QMessageBox(QMessageBox.Icon.NoIcon, "forge", "", parent=self)
+            box.setTextFormat(Qt.TextFormat.PlainText)
+            box.setText("In a terminal, this does the same:")
+            box.setInformativeText(self.study.typed)
+            box.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse
+                | Qt.TextInteractionFlag.TextSelectableByKeyboard
+            )
+            box.exec()
+
+    def ask_to_stop(self) -> None:
+        """Stop the study, if that's what the user means."""
+        if self.study is None or self.study.over:
+            return
+        said = "What has finished is kept. What's running starts over next time."
+        if self._ask("Stop the study?", said, "Stop", "Go on") == "Stop":
+            self._stop()
+
+    def _stop(self) -> None:
+        """Have forge stop, as soon as it can be told to."""
+        if self.study is not None and not self.study.over:
+            self.study.stopping = True
+            self.stop_action.setEnabled(False)
+            self.stop_button.setEnabled(False)
+            self._listen()
+
+    def _ask(self, what: str, more: str, *answers: str) -> str:
+        """Ask the user, and return the answer. The last one is for Escape."""
+        box = QMessageBox(QMessageBox.Icon.Question, "forge", what, parent=self)
+        box.setInformativeText(more)
+        buttons = [
+            box.addButton(answer, QMessageBox.ButtonRole.ActionRole)
+            for answer in answers
+        ]
+        box.setEscapeButton(buttons[-1])
+        box.setDefaultButton(buttons[-1])
+        box.exec()
+        clicked = box.clickedButton()
+        return clicked.text() if clicked is not None else answers[-1]
+
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt's name
+        """Ask what becomes of a study that's under way (APP-12)."""
+        event.ignore()
+        if self._closing and self.study is not None and not self.study.over:
+            return
+        finish, stop, stay = "Let it finish", "Stop it", "Cancel"
+        answer = finish
+        if self.study is not None and not self.study.over:
+            answer = self._ask(
+                "A study is still running.",
+                "It can finish without the app. If you stop it, what has finished is"
+                " kept.",
+                *(finish, stop, stay),
+            )
+        # It may have ended while the question was there.
+        if self.study is not None and self.study.over and answer != stay:
+            self.study.command.forget()
+            answer = finish
+        if answer == finish:
+            self._listener.stop()
+            event.accept()
+        elif answer == stop:
+            # The window closes once forge has stopped.
+            self._closing = True
+            self._stop()
 
     # Going through its snapshots.
 

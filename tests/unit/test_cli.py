@@ -7,6 +7,7 @@ they ran, so no test runs the real tiers from inside the tiers.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -26,6 +27,7 @@ from forge_yade.orchestration.launch import Launcher
 from forge_yade.orchestration.plan import make_plan
 from forge_yade.schemas.events import EVENT, Ended, Planned, Started
 from forge_yade.schemas.paper import read as read_exhibits
+from forge_yade.schemas.plan import PlanAnswer
 from forge_yade.schemas.run_directory import Machine, PackingInputs, RunInputs
 from forge_yade.store.layout import init_store
 from tests.unit import stand_in_yade
@@ -506,7 +508,9 @@ def test_forge_plan_json_shows_every_input_in_full(
     """As the launcher will write them, each read back by its schema."""
     init_store(store, cli.STORE_SHOWN)
     assert cli.main(["plan", "rate-check", "--json"]) == 0
-    document = json.loads(capsys.readouterr().out)
+    printed = capsys.readouterr().out
+    assert PlanAnswer.model_validate_json(printed).runs[0].expected_time is None
+    document = json.loads(printed)
     assert document["study"] == "rate-check"
     assert [(r["variation"], r["replicate"]) for r in document["runs"]] == [
         (variation, replicate)
@@ -766,6 +770,34 @@ def test_sigint_or_sigterm_stops_the_launcher_until_forge_run_ends(
     assert received == [signal.SIGTERM, signal.SIGINT]
     assert launcher.stopped
     assert [signal.getsignal(number) for number in cli.STOPPING] == before
+
+
+class StopsAtTheFirstEvent(io.StringIO):
+    """An output whose reader stops forge as soon as it hears from it."""
+
+    def write(self, text: str) -> int:
+        """Send the signal that the app's Stop sends."""
+        if '"planned"' in text:
+            os.kill(os.getpid(), signal.SIGTERM)
+        return super().write(text)
+
+
+@pytest.mark.req("APP-30", "EXP-10")
+@pytest.mark.usefixtures("environment", "committed")
+def test_forge_run_can_be_stopped_from_its_first_event_on(
+    store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A signal that came before forge listens would be lost, or kill it."""
+    init_store(store, cli.STORE_SHOWN)
+    lost: list[int] = []
+    before = signal.signal(signal.SIGTERM, lambda number, _frame: lost.append(number))
+    try:
+        monkeypatch.setattr(sys, "stdout", StopsAtTheFirstEvent())
+        assert cli.main(["run", "rate-check", "--json"]) == 128 + signal.SIGTERM
+    finally:
+        signal.signal(signal.SIGTERM, before)
+    assert lost == []
+    assert not list((store / "runs").glob("*/provenance.json"))
 
 
 # Tests of forge results, for DATA-7 and decision 0013.

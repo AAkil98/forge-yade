@@ -25,3 +25,7 @@ class CantOpenError(Exception):
         """What they can do next."""
         self.log = log
         """The full log, one click away."""
+
+
+class NotYetError(CantOpenError):
+    """Something that can be shown a little later."""

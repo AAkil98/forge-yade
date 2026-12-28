@@ -1,0 +1,367 @@
+{
+  "format": "plan/1",
+  "study": "m1-regression",
+  "core_time": 700.0,
+  "packings": [
+    {
+      "packing_id": "7b6c59055e395cb649b1bb32e483a6927d83831f85dc65290e3cde3e9196a016",
+      "state": "done",
+      "expected_time": 19.9437085505,
+      "inputs": {
+        "format": "run-directory/1",
+        "packing_id": "7b6c59055e395cb649b1bb32e483a6927d83831f85dc65290e3cde3e9196a016",
+        "identity": {
+          "recipe": {
+            "shape": {
+              "kind": "box",
+              "dimensions": [
+                0.05,
+                0.05,
+                0.05
+              ]
+            },
+            "particles": {
+              "radius": 0.0025,
+              "relative_spread": 0.3
+            },
+            "method": {
+              "kind": "growth",
+              "solid_fraction": 0.6,
+              "start_scale": 0.7,
+              "growth_steps": 60,
+              "relax_steps": 200,
+              "max_unbalanced": 0.001,
+              "max_steps": 200000,
+              "numerics": {
+                "time_step_factor": 0.5,
+                "damping": 0.7,
+                "threads": 1
+              },
+              "contacts": {
+                "young": 100000000.0,
+                "poisson": 0.5,
+                "friction_angle": 0.0,
+                "density": 2600.0
+              }
+            }
+          },
+          "seed": 488850462,
+          "environment_id": "sha256:09e02f6286b0ef6ea5e90145268b73a23c67ca7ef6481d4d882666c5dfc439ed",
+          "fingerprint": "b4c67bc8bd66995a564a0faba3f6a0d96190a1e86748e80793d15b34d187cba8"
+        },
+        "description": {
+          "recipe": "cube-50mm"
+        }
+      }
+    },
+    {
+      "packing_id": "d2902cc6c2ccf65711b3ea93e96fa517822308bec491b0cd677cd87271fbfde9",
+      "state": "done",
+      "expected_time": 19.9437085505,
+      "inputs": {
+        "format": "run-directory/1",
+        "packing_id": "d2902cc6c2ccf65711b3ea93e96fa517822308bec491b0cd677cd87271fbfde9",
+        "identity": {
+          "recipe": {
+            "shape": {
+              "kind": "box",
+              "dimensions": [
+                0.05,
+                0.05,
+                0.05
+              ]
+            },
+            "particles": {
+              "radius": 0.0025,
+              "relative_spread": 0.3
+            },
+            "method": {
+              "kind": "growth",
+              "solid_fraction": 0.6,
+              "start_scale": 0.7,
+              "growth_steps": 60,
+              "relax_steps": 200,
+              "max_unbalanced": 0.001,
+              "max_steps": 200000,
+              "numerics": {
+                "time_step_factor": 0.5,
+                "damping": 0.7,
+                "threads": 1
+              },
+              "contacts": {
+                "young": 100000000.0,
+                "poisson": 0.5,
+                "friction_angle": 0.0,
+                "density": 2600.0
+              }
+            }
+          },
+          "seed": 842176957,
+          "environment_id": "sha256:09e02f6286b0ef6ea5e90145268b73a23c67ca7ef6481d4d882666c5dfc439ed",
+          "fingerprint": "b4c67bc8bd66995a564a0faba3f6a0d96190a1e86748e80793d15b34d187cba8"
+        },
+        "description": {
+          "recipe": "cube-50mm"
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "variation": "base",
+      "replicate": 1,
+      "run_id": "95cbdd93addd969462aaed8acc7e31da8e87eab34c336cdd3209f03ec51855b9",
+      "packing_id": "7b6c59055e395cb649b1bb32e483a6927d83831f85dc65290e3cde3e9196a016",
+      "state": "done",
+      "expected_time": 30.848259576999965,
+      "inputs": {
+        "format": "run-directory/1",
+        "run_id": "95cbdd93addd969462aaed8acc7e31da8e87eab34c336cdd3209f03ec51855b9",
+        "identity": {
+          "material": {
+            "contact_model": "cpm",
+            "young": 2200000000.0,
+            "poisson": 0.2,
+            "friction_angle": 0.675,
+            "sigma_t": 640000.0,
+            "eps_crack_onset": 0.0002,
+            "rel_ductility": 12.0,
+            "density": 890.0,
+            "interaction_radius": 1.5
+          },
+          "protocol": {
+            "loading": "uniaxial-compression",
+            "platens": {
+              "young": 200000000000.0,
+              "poisson": 0.3,
+              "friction_angle": 0.23
+            },
+            "strain_rate": -1.0,
+            "stop_strain": -0.02,
+            "stop_after_peak": 0.5,
+            "seating_strain": -0.002,
+            "max_steps": 3000000,
+            "record_every": 100
+          },
+          "numerics": {
+            "time_step_factor": 0.3,
+            "damping": 0.4,
+            "threads": 1
+          },
+          "packing_id": "7b6c59055e395cb649b1bb32e483a6927d83831f85dc65290e3cde3e9196a016",
+          "environment_id": "sha256:09e02f6286b0ef6ea5e90145268b73a23c67ca7ef6481d4d882666c5dfc439ed",
+          "fingerprint": "ade7ff9dd0b438cf4f50ddd94f3a0d1e52f12189aa83817867f905a5f97be9bd"
+        },
+        "execution": {},
+        "description": {
+          "specimen": "aac-500-cube-50mm",
+          "packing": "cube-50mm",
+          "material": "aac-500-cpm",
+          "protocol": "uniaxial-compression",
+          "origin": {
+            "kind": "literature",
+            "references": [
+              "doi:10.14311/APP.2022.33.0370",
+              "Argudo, J. F. (2003). Evaluation and synthesis of experimental data for autoclaved aerated concrete. Thesis, The University of Texas at Austin.",
+              "doi:10.2109/jcersj.102.785",
+              "Šmilauer, V. (2010). Cohesive particle model using the discrete element method on the Yade platform. PhD thesis, Czech Technical University in Prague and Université Grenoble I. https://theses.hal.science/tel-00502402",
+              "YADE 2026.1.0, examples/concrete/uniax.py. https://gitlab.com/yade-dev/trunk"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "variation": "base",
+      "replicate": 2,
+      "run_id": "538e0350db82ca33b97bc2546d55159e848f1674b4878d8ce4033d91514ea48d",
+      "packing_id": "d2902cc6c2ccf65711b3ea93e96fa517822308bec491b0cd677cd87271fbfde9",
+      "state": "done",
+      "expected_time": 30.848259576999965,
+      "inputs": {
+        "format": "run-directory/1",
+        "run_id": "538e0350db82ca33b97bc2546d55159e848f1674b4878d8ce4033d91514ea48d",
+        "identity": {
+          "material": {
+            "contact_model": "cpm",
+            "young": 2200000000.0,
+            "poisson": 0.2,
+            "friction_angle": 0.675,
+            "sigma_t": 640000.0,
+            "eps_crack_onset": 0.0002,
+            "rel_ductility": 12.0,
+            "density": 890.0,
+            "interaction_radius": 1.5
+          },
+          "protocol": {
+            "loading": "uniaxial-compression",
+            "platens": {
+              "young": 200000000000.0,
+              "poisson": 0.3,
+              "friction_angle": 0.23
+            },
+            "strain_rate": -1.0,
+            "stop_strain": -0.02,
+            "stop_after_peak": 0.5,
+            "seating_strain": -0.002,
+            "max_steps": 3000000,
+            "record_every": 100
+          },
+          "numerics": {
+            "time_step_factor": 0.3,
+            "damping": 0.4,
+            "threads": 1
+          },
+          "packing_id": "d2902cc6c2ccf65711b3ea93e96fa517822308bec491b0cd677cd87271fbfde9",
+          "environment_id": "sha256:09e02f6286b0ef6ea5e90145268b73a23c67ca7ef6481d4d882666c5dfc439ed",
+          "fingerprint": "ade7ff9dd0b438cf4f50ddd94f3a0d1e52f12189aa83817867f905a5f97be9bd"
+        },
+        "execution": {},
+        "description": {
+          "specimen": "aac-500-cube-50mm",
+          "packing": "cube-50mm",
+          "material": "aac-500-cpm",
+          "protocol": "uniaxial-compression",
+          "origin": {
+            "kind": "literature",
+            "references": [
+              "doi:10.14311/APP.2022.33.0370",
+              "Argudo, J. F. (2003). Evaluation and synthesis of experimental data for autoclaved aerated concrete. Thesis, The University of Texas at Austin.",
+              "doi:10.2109/jcersj.102.785",
+              "Šmilauer, V. (2010). Cohesive particle model using the discrete element method on the Yade platform. PhD thesis, Czech Technical University in Prague and Université Grenoble I. https://theses.hal.science/tel-00502402",
+              "YADE 2026.1.0, examples/concrete/uniax.py. https://gitlab.com/yade-dev/trunk"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "variation": "protocol.max_steps=1000",
+      "replicate": 1,
+      "run_id": "d16d56f84f191377478df57b73e30ce11d410bd561dc67603092bb2399145a89",
+      "packing_id": "7b6c59055e395cb649b1bb32e483a6927d83831f85dc65290e3cde3e9196a016",
+      "state": "failed",
+      "expected_time": 30.848259576999965,
+      "inputs": {
+        "format": "run-directory/1",
+        "run_id": "d16d56f84f191377478df57b73e30ce11d410bd561dc67603092bb2399145a89",
+        "identity": {
+          "material": {
+            "contact_model": "cpm",
+            "young": 2200000000.0,
+            "poisson": 0.2,
+            "friction_angle": 0.675,
+            "sigma_t": 640000.0,
+            "eps_crack_onset": 0.0002,
+            "rel_ductility": 12.0,
+            "density": 890.0,
+            "interaction_radius": 1.5
+          },
+          "protocol": {
+            "loading": "uniaxial-compression",
+            "platens": {
+              "young": 200000000000.0,
+              "poisson": 0.3,
+              "friction_angle": 0.23
+            },
+            "strain_rate": -1.0,
+            "stop_strain": -0.02,
+            "stop_after_peak": 0.5,
+            "seating_strain": -0.002,
+            "max_steps": 1000,
+            "record_every": 100
+          },
+          "numerics": {
+            "time_step_factor": 0.3,
+            "damping": 0.4,
+            "threads": 1
+          },
+          "packing_id": "7b6c59055e395cb649b1bb32e483a6927d83831f85dc65290e3cde3e9196a016",
+          "environment_id": "sha256:09e02f6286b0ef6ea5e90145268b73a23c67ca7ef6481d4d882666c5dfc439ed",
+          "fingerprint": "ade7ff9dd0b438cf4f50ddd94f3a0d1e52f12189aa83817867f905a5f97be9bd"
+        },
+        "execution": {},
+        "description": {
+          "specimen": "aac-500-cube-50mm",
+          "packing": "cube-50mm",
+          "material": "aac-500-cpm",
+          "protocol": "uniaxial-compression",
+          "origin": {
+            "kind": "literature",
+            "references": [
+              "doi:10.14311/APP.2022.33.0370",
+              "Argudo, J. F. (2003). Evaluation and synthesis of experimental data for autoclaved aerated concrete. Thesis, The University of Texas at Austin.",
+              "doi:10.2109/jcersj.102.785",
+              "Šmilauer, V. (2010). Cohesive particle model using the discrete element method on the Yade platform. PhD thesis, Czech Technical University in Prague and Université Grenoble I. https://theses.hal.science/tel-00502402",
+              "YADE 2026.1.0, examples/concrete/uniax.py. https://gitlab.com/yade-dev/trunk"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "variation": "protocol.max_steps=1000",
+      "replicate": 2,
+      "run_id": "8ea6f3edf8a8c70464200ede62a9bc5234cd46dc7e5eb4bf8f7cd8787086e807",
+      "packing_id": "d2902cc6c2ccf65711b3ea93e96fa517822308bec491b0cd677cd87271fbfde9",
+      "state": "failed",
+      "expected_time": 30.848259576999965,
+      "inputs": {
+        "format": "run-directory/1",
+        "run_id": "8ea6f3edf8a8c70464200ede62a9bc5234cd46dc7e5eb4bf8f7cd8787086e807",
+        "identity": {
+          "material": {
+            "contact_model": "cpm",
+            "young": 2200000000.0,
+            "poisson": 0.2,
+            "friction_angle": 0.675,
+            "sigma_t": 640000.0,
+            "eps_crack_onset": 0.0002,
+            "rel_ductility": 12.0,
+            "density": 890.0,
+            "interaction_radius": 1.5
+          },
+          "protocol": {
+            "loading": "uniaxial-compression",
+            "platens": {
+              "young": 200000000000.0,
+              "poisson": 0.3,
+              "friction_angle": 0.23
+            },
+            "strain_rate": -1.0,
+            "stop_strain": -0.02,
+            "stop_after_peak": 0.5,
+            "seating_strain": -0.002,
+            "max_steps": 1000,
+            "record_every": 100
+          },
+          "numerics": {
+            "time_step_factor": 0.3,
+            "damping": 0.4,
+            "threads": 1
+          },
+          "packing_id": "d2902cc6c2ccf65711b3ea93e96fa517822308bec491b0cd677cd87271fbfde9",
+          "environment_id": "sha256:09e02f6286b0ef6ea5e90145268b73a23c67ca7ef6481d4d882666c5dfc439ed",
+          "fingerprint": "ade7ff9dd0b438cf4f50ddd94f3a0d1e52f12189aa83817867f905a5f97be9bd"
+        },
+        "execution": {},
+        "description": {
+          "specimen": "aac-500-cube-50mm",
+          "packing": "cube-50mm",
+          "material": "aac-500-cpm",
+          "protocol": "uniaxial-compression",
+          "origin": {
+            "kind": "literature",
+            "references": [
+              "doi:10.14311/APP.2022.33.0370",
+              "Argudo, J. F. (2003). Evaluation and synthesis of experimental data for autoclaved aerated concrete. Thesis, The University of Texas at Austin.",
+              "doi:10.2109/jcersj.102.785",
+              "Šmilauer, V. (2010). Cohesive particle model using the discrete element method on the Yade platform. PhD thesis, Czech Technical University in Prague and Université Grenoble I. https://theses.hal.science/tel-00502402",
+              "YADE 2026.1.0, examples/concrete/uniax.py. https://gitlab.com/yade-dev/trunk"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
