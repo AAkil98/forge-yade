@@ -36,7 +36,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from forge_yade.orchestration.claims import (
     ATTEMPTS,
@@ -81,7 +81,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from pathlib import Path
 
-    from forge_yade.orchestration.plan import Plan
+    from forge_yade.orchestration.plan import Plan, PlannedPacking, PlannedRun
+    from forge_yade.schemas.events import Kind, State
     from forge_yade.schemas.plugins import KindOfTest
     from forge_yade.schemas.run_directory import Code, Machine
 
@@ -117,14 +118,6 @@ line in its log."""
 _VERSION = re.compile(r"Yade version: (\S+)")
 _TAIL = 1 << 16
 
-State = Literal["complete", "failed", "done", "held", "waiting", "interrupted"]
-"""How a launch ended.
-
-`done`: another launcher completed it meanwhile; `held`: another launcher
-holds it; `waiting`: a run whose packing isn't complete, so it didn't
-start; `interrupted`: stopped before it ended, with nothing recorded.
-"""
-
 STATES: tuple[State, ...] = (
     "complete",
     "done",
@@ -140,7 +133,7 @@ STATES: tuple[State, ...] = (
 class Launched:
     """A packing or run, once launched."""
 
-    kind: Literal["packing", "run"]
+    kind: Kind
     """What it is."""
 
     id: str
@@ -205,7 +198,7 @@ def _status(status: int) -> str:
 class Launch:
     """One packing or run to launch."""
 
-    kind: Literal["packing", "run"]
+    kind: Kind
     """What it is."""
 
     id: str
@@ -286,6 +279,9 @@ class Launcher:
         self._machine = machine
         self._heartbeat = heartbeat
         self._yade = tuple(yade)
+        self.starts: Callable[[Kind, str], None] | None = None
+        """Told the kind and the ID of each packing and run as YADE is about to
+        start on it, from the thread that it's launched in."""
         self._stop = threading.Event()
         self._live: set[subprocess.Popen[bytes]] = set()
         self._lock = threading.Lock()
@@ -429,6 +425,8 @@ class Launcher:
             return launch.ended("failed", _stopped(failed))
         attempts = set_aside(directory)
         write_record(directory / INPUTS_FILE, launch.inputs)
+        if self.starts is not None:
+            self.starts(launch.kind, launch.id)
         ran = self._start(launch, commit, attempts)
         outcome, end = self._read_end(launch, ran)
         if isinstance(end, Outcome):
@@ -553,20 +551,13 @@ class Options:
     """Also run the current code's version of stale runs (EXP-7)."""
 
 
-def run_study(
-    plan: Plan,
-    launcher: Launcher,
-    options: Options,
-    report: Callable[[Launched], None] | None = None,
-) -> list[Launched]:
-    """Make the packings a study's runs need, then the runs (EXP-9, EXP-10).
+def chosen(
+    plan: Plan, options: Options
+) -> tuple[list[PlannedPacking], list[PlannedRun]]:
+    """Return what `run_study` launches: some of a study's packings, then runs.
 
     The runs are the plan's new ones, and its failed or stale ones as
-    `options` say: stale ones go into new directories (EXP-7). Their
-    packings are made unless done; a failed one is retried only with the
-    failed runs, and until then its runs wait. `report` is told of each
-    packing and run as it ends. Returns how each ended, in the order they
-    did; once the launcher is stopped, no more are launched.
+    `options` say. The packings are those they need that aren't done.
     """
     wanted = {"new"}
     if options.retry_failed:
@@ -580,6 +571,24 @@ def run_study(
         for packing in plan.packings
         if packing.inputs.packing_id in needed and packing.state != "done"
     ]
+    return packings, runs
+
+
+def run_study(
+    plan: Plan,
+    launcher: Launcher,
+    options: Options,
+    report: Callable[[Launched], None] | None = None,
+) -> list[Launched]:
+    """Make the packings a study's runs need, then the runs (EXP-9, EXP-10).
+
+    They're those that `chosen` gives. Stale runs go into new directories
+    (EXP-7). A failed packing is retried only with the failed runs, and until
+    then its runs wait. `report` is told of each packing and run as it ends.
+    Returns how each ended, in the order they did; once the launcher is
+    stopped, no more are launched.
+    """
+    packings, runs = chosen(plan, options)
     retry = options.retry_failed
     launched = _all(
         options.jobs,

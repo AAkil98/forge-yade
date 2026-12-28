@@ -17,6 +17,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import partial
@@ -45,7 +46,12 @@ from forge_yade.exhibits.build import Paper, build_exhibits
 from forge_yade.exhibits.builders import Cited, ExhibitError
 from forge_yade.orchestration import launch
 from forge_yade.orchestration.claims import Heartbeat
-from forge_yade.orchestration.launch import Launcher, Options, run_study
+from forge_yade.orchestration.launch import (
+    Launcher,
+    Options,
+    chosen,
+    run_study,
+)
 from forge_yade.orchestration.plan import (
     STATES,
     PlanError,
@@ -61,6 +67,7 @@ from forge_yade.publishing.check import (
     check_manuscript,
 )
 from forge_yade.schemas.base import FormatError
+from forge_yade.schemas.events import FORMAT, ChosenRun, Ended, Planned, Started
 from forge_yade.schemas.paper import EXHIBITS
 from forge_yade.store.directories import DirectoryError
 from forge_yade.store.layout import StoreError, init_store, open_store
@@ -75,6 +82,7 @@ if TYPE_CHECKING:
     from forge_yade.config.study import Study
     from forge_yade.orchestration.launch import Launched
     from forge_yade.orchestration.plan import Plan
+    from forge_yade.schemas.events import Event, Kind
     from forge_yade.schemas.results import ResultsIdentity
     from forge_yade.schemas.run_directory import RunInputs
 
@@ -110,6 +118,10 @@ YADE: tuple[str, ...] = ("yade",)
 
 # The signals that stop `forge run` (decision 0012).
 STOPPING = (signal.SIGINT, signal.SIGTERM)
+
+# Held while an event of `forge run --json` is printed: starts and ends come
+# from different threads.
+_TELLING = threading.Lock()
 
 # What `forge run` can't do without, reported as a failure, not a traceback.
 RUN_ERRORS = (
@@ -229,6 +241,15 @@ def parser() -> argparse.ArgumentParser:
         "--rerun-stale",
         action="store_true",
         help="also run the current code's version of stale runs (EXP-7)",
+    )
+    run.add_argument(
+        "--json",
+        action="store_true",
+        help=(
+            "print one JSON document a line instead of the text: what will be"
+            " launched, then each start and each end as it happens"
+            " (docs/interfaces/commands.md)"
+        ),
     )
     run.set_defaults(command=run_run)
 
@@ -563,13 +584,18 @@ def run_run(args: argparse.Namespace) -> int:
         plan = make_plan(study, store, os.environ["FORGE_ENVIRONMENT_ID"])
         with Heartbeat() as heartbeat:
             launcher = Launcher(store, REPO, machine(), heartbeat, yade=YADE)
+            report: Callable[[Launched], None] = partial(_report, plan)
+            if args.json:
+                _tell(planned_event(plan, options))
+                launcher.starts, report = _tell_start, _tell_end
             with stopped_by_signals(launcher) as received:
-                launched = run_study(plan, launcher, options, partial(_report, plan))
+                launched = run_study(plan, launcher, options, report)
     except RUN_ERRORS as error:
         for problem in str(error).splitlines():
             print(f"forge: {problem}", file=sys.stderr)
         return 1
-    print(run_summary(plan, launched, options))
+    if not args.json:
+        print(run_summary(plan, launched, options))
     if received:
         return 128 + received[0]
     failed_now = any(found.state == "failed" for found in launched)
@@ -770,6 +796,58 @@ def _unready(plan: Plan) -> list[str]:
 def _report(plan: Plan, launched: Launched) -> None:
     """Print how one packing or run ended, as soon as it did."""
     print(f"forge: {_named(plan, launched)}: {_ended(launched)}", flush=True)
+
+
+def planned_event(plan: Plan, options: Options) -> Planned:
+    """Return the event that says what will be launched."""
+    packings, runs = chosen(plan, options)
+    return Planned(
+        format=FORMAT,
+        event="planned",
+        study=plan.study,
+        packings=tuple(packing.inputs.packing_id for packing in packings),
+        runs=tuple(
+            ChosenRun(
+                run_id=run.inputs.run_id,
+                packing_id=run.inputs.identity.packing_id,
+                variation=run.variation,
+                replicate=run.replicate,
+            )
+            for run in runs
+        ),
+    )
+
+
+def _tell_start(kind: Kind, launched: str) -> None:
+    """Print that a packing or run starts, given its ID."""
+    _tell(Started(format=FORMAT, event="started", kind=kind, id=launched))
+
+
+def _tell_end(launched: Launched) -> None:
+    """Print how a packing or run ended, as soon as it did."""
+    _tell(
+        Ended(
+            format=FORMAT,
+            event="ended",
+            kind=launched.kind,
+            id=launched.id,
+            state=launched.state,
+            failure=launched.failure,
+        )
+    )
+
+
+def _tell(event: Event) -> None:
+    """Print an event on a line of its own, whichever thread it comes from.
+
+    If whoever read them is gone, the simulations go on all the same.
+    """
+    with _TELLING:
+        try:
+            print(event.model_dump_json(exclude_none=True), flush=True)
+        except BrokenPipeError:
+            # What's left to print goes nowhere, or Python fails on it at its end.
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 def _named(plan: Plan, launched: Launched) -> str:

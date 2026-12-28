@@ -611,7 +611,7 @@ that they write. There's no server and no hidden connection between the two.
 | `forge list` | which materials, tests, contact models and measurements exist, with their settings, units and limits | **missing** |
 | `forge check` | the problems in a study's files | there, as text |
 | `forge plan` | a study's simulations, and the state of each | there, in JSON too |
-| `forge run` | starting the simulations. It reports each one's start, end or failure, one line for each event | there, but reports only the ends, as text |
+| `forge run` | starting the simulations. It reports each one's start, end or failure, one line for each event | there, in JSON too (decision 0036) |
 | `forge results` | metrics, statistics and the report | there, without the report |
 | `forge calibrate` | new values by rule, or by learning from version 2, and the verdicts (§2.5) | **missing** |
 | `forge paper build`, `forge paper check` | papers | there, as text |

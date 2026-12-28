@@ -507,6 +507,25 @@ def test_a_study_makes_its_packings_then_its_runs(
     assert run_study(again, launcher, Options()) == []
 
 
+@pytest.mark.req("APP-30", "EXP-10")
+def test_a_start_is_told_once_the_directory_can_be_read(
+    monkeypatch: pytest.MonkeyPatch, launcher: Launcher, store: Path
+) -> None:
+    """Claimed, and with its inputs; what doesn't start isn't told."""
+    found: list[tuple[str, bool, bool]] = []
+
+    def starts(kind: str, name: str) -> None:
+        folder = store / (PACKINGS if kind == "packing" else RUNS) / name
+        held, there = (folder / CLAIM).is_dir(), (folder / INPUTS_FILE).is_file()
+        found.append((kind, held, there))
+
+    ends(monkeypatch, "step-limit", "packing")
+    launcher.starts = starts
+    launched = run_study(plan_of(store), launcher, Options())
+    assert states(launched, "run") == ["waiting"] * 6
+    assert found == [("packing", True, True)] * 3
+
+
 @pytest.mark.req("EXP-11", "EXP-10")
 def test_runs_wait_for_a_failed_packing_until_it_is_retried(
     monkeypatch: pytest.MonkeyPatch, launcher: Launcher, store: Path

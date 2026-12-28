@@ -1,0 +1,4 @@
+{"format":"run-events/1","event":"planned","study":"m1-regression","packings":[],"runs":[{"run_id":"95cbdd93addd969462aaed8acc7e31da8e87eab34c336cdd3209f03ec51855b9","packing_id":"7b6c59055e395cb649b1bb32e483a6927d83831f85dc65290e3cde3e9196a016","variation":"base","replicate":1},{"run_id":"538e0350db82ca33b97bc2546d55159e848f1674b4878d8ce4033d91514ea48d","packing_id":"d2902cc6c2ccf65711b3ea93e96fa517822308bec491b0cd677cd87271fbfde9","variation":"base","replicate":2}]}
+{"format":"run-events/1","event":"started","kind":"run","id":"95cbdd93addd969462aaed8acc7e31da8e87eab34c336cdd3209f03ec51855b9"}
+{"format":"run-events/1","event":"ended","kind":"run","id":"95cbdd93addd969462aaed8acc7e31da8e87eab34c336cdd3209f03ec51855b9","state":"interrupted"}
+{"format":"run-events/1","event":"ended","kind":"run","id":"538e0350db82ca33b97bc2546d55159e848f1674b4878d8ce4033d91514ea48d","state":"interrupted"}
