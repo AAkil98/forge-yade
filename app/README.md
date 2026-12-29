@@ -90,12 +90,12 @@ checks both, in forge's quick tier.
 
 ## Its tests
 
-`tools/app-tests.sh` checks the types and runs the tests in `app/tests/`, which
-open real windows for a few seconds. The commit hook runs it for a commit that
-touches `app/`, and GitHub runs the same on Linux, a Mac and Windows. They read
-the examples that forge's own tests check, in `tests/examples/`: a run, plans and
-events. No test starts the real forge: `stand_in.py` takes its place, and prints
-those examples.
+`tools/app-tests.sh` checks the types, for Linux, a Mac and Windows, and runs the
+tests in `app/tests/`, which open real windows for a few seconds. The commit hook
+runs it for a commit that touches `app/`, and GitHub does the same on each of the
+three systems. The tests read the examples that forge's own tests check, in
+`tests/examples/`: a run, plans and events. No test starts the real forge:
+`stand_in.py` takes its place, and prints those examples.
 
 To change a package: edit `requirements.in` or `requirements-dev.in`, then in
 `app/`, with [uv](https://docs.astral.sh/uv/):
