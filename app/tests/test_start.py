@@ -41,11 +41,15 @@ LAPTOP = (1280, 800)
 SOON = 10_000
 """How long something may take to show, in ms, on a busy computer."""
 
+CORES = 12
+"""How many the app finds, whatever computer the tests run on."""
+
 
 @pytest.fixture
 def window(qtbot: QtBot, stand_in: StandIn, monkeypatch: pytest.MonkeyPatch) -> Window:
     """Return a window that takes the stand-in for forge, and looks at it often."""
     monkeypatch.setattr("forge_app.window.FOLLOW_TIME", 20)
+    monkeypatch.setattr("forge_app.start.os.cpu_count", lambda: CORES)
     made = Window(stand_in.forge)
     qtbot.addWidget(made, before_close_func=let_go)
     made.show()
@@ -468,10 +472,12 @@ time.sleep(60)
 """
 
 
-@not_on_windows
 @pytest.mark.req("APP-12", "APP-31")
 def test_a_study_goes_on_if_the_app_is_killed(stand_in: StandIn, qtbot: QtBot) -> None:
     """With all that it was started from: the stand-in still answers."""
+    # Not by the marker, which mypy can't read: Windows has no killpg.
+    if sys.platform == "win32":
+        pytest.skip("decision 0034")
     line = [sys.executable, "-c", STARTS_THEN_WAITS]
     app = subprocess.Popen(  # noqa: S603 - the app's own code, and the stand-in
         [*line, str(stand_in.folder), *stand_in.forge.program],
