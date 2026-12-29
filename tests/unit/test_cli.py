@@ -7,6 +7,7 @@ they ran, so no test runs the real tiers from inside the tiers.
 
 from __future__ import annotations
 
+import csv
 import io
 import json
 import os
@@ -29,6 +30,7 @@ from forge_yade.schemas.events import EVENT, Ended, Planned, Started
 from forge_yade.schemas.paper import read as read_exhibits
 from forge_yade.schemas.plan import PlanAnswer
 from forge_yade.schemas.run_directory import Machine, PackingInputs, RunInputs
+from forge_yade.schemas.study_results import ResultsAnswer
 from forge_yade.store.layout import init_store
 from tests.unit import stand_in_yade
 from tests.unit.repos import commit, commit_all, git, make_repo
@@ -114,7 +116,7 @@ def repo(tmp_path: Path) -> Path:
         ["run", "rate-check", "--jobs", "two"],
         ["run", "rate-check", "--yaml"],
         ["results"],
-        ["results", "rate-check", "--json"],
+        ["results", "rate-check", "--rerun-stale"],
         ["paper"],
         ["paper", "build"],
         ["paper", "build", "../demo"],
@@ -865,6 +867,93 @@ def test_forge_results_fails_without_complete_runs(
     assert cli.main(["results", "rate-check"]) == 1
     assert "rate-check has no complete runs" in capsys.readouterr().err
     assert not any((store / "results").iterdir())
+
+
+def answered(capsys: pytest.CaptureFixture[str]) -> ResultsAnswer:
+    """Return what forge results --json printed: nothing else, and no null."""
+    printed = capsys.readouterr().out
+    answer = ResultsAnswer.model_validate_json(printed)
+    assert printed == answer.model_dump_json(indent=2, exclude_none=True) + "\n"
+    return answer
+
+
+@pytest.mark.req("APP-30", "DATA-7")
+@pytest.mark.usefixtures("environment", "committed")
+def test_forge_results_json_holds_what_the_results_folder_does(
+    store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """To the last digit: each run's values, and each variation's statistics."""
+    init_store(store, cli.STORE_SHOWN)
+    completed(store, 4)
+    assert cli.main(["results", "rate-check", "--json"]) == 0
+    answer = answered(capsys)
+    (folder,) = (store / "results" / "rate-check").iterdir()
+    found = (answer.study, answer.test, answer.results_id)
+    assert found == ("rate-check", "uniaxial-compression", folder.name)
+    runs = [
+        [run.run_id, one.name, str(run.replicate), *map(repr, run.values.values())]
+        for one in answer.variations
+        for run in one.runs
+        if run.values is not None
+    ]
+    header, *rows = csv.reader((folder / "metrics.csv").open(encoding="utf-8"))
+    assert runs == rows
+    names = header[3:]
+    lines = csv.DictReader((folder / "statistics.csv").open(encoding="utf-8"))
+    for one, line in zip(answer.variations, lines, strict=True):
+        assert line["variation"] == one.name
+        for statistic, values in (("mean", one.mean), ("std", one.std)):
+            shown = [line[f"{name}_{statistic}"] for name in names]
+            told = [repr((values or {}).get(name, "")).strip("'") for name in names]
+            assert told == shown
+    # The second variation has one complete run, so a mean and no scatter.
+    assert [one.std is None for one in answer.variations] == [False, True]
+
+
+@pytest.mark.req("APP-30", "EXP-7")
+@pytest.mark.usefixtures("environment", "committed")
+def test_forge_results_json_says_what_isnt_in_the_results(
+    store: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Each run that isn't done, with what it needs, like forge plan."""
+    init_store(store, cli.STORE_SHOWN)
+    completed(store, 1)
+    monkeypatch.setenv("STAND_IN_RUN", "step-limit")
+    assert cli.main(["run", "rate-check"]) == 1
+    capsys.readouterr()
+    assert cli.main(["results", "rate-check", "--json"]) == 0
+    first, second = answered(capsys).variations
+    assert [run.state for run in first.runs] == ["done", "failed", "failed"]
+    assert [run.replicate for run in first.runs] == [1, 2, 3]
+    assert {run.state for run in second.runs} == {"failed"}
+    assert (second.mean, second.std) == (None, None)
+
+
+@pytest.mark.req("APP-30", "DATA-7")
+@pytest.mark.usefixtures("environment", "committed")
+def test_forge_results_json_answers_before_any_run_is_done(
+    store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """That there are none yet is an answer. It writes nothing."""
+    init_store(store, cli.STORE_SHOWN)
+    assert cli.main(["results", "rate-check", "--json"]) == 0
+    answer = answered(capsys)
+    assert answer.results_id is None
+    states = [run.state for one in answer.variations for run in one.runs]
+    assert states == ["new"] * RATE_RUNS
+    assert not any((store / "results").iterdir())
+
+
+@pytest.mark.req("APP-30")
+@pytest.mark.usefixtures("environment", "committed", "store")
+def test_forge_results_json_leaves_a_problem_to_the_error_output(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """In words, as without --json: here, a folder that isn't a data store."""
+    assert cli.main(["results", "rate-check", "--json"]) == 1
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err.startswith("forge: ")
 
 
 @pytest.mark.req("REPRO-1")

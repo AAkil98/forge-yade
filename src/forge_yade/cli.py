@@ -9,6 +9,7 @@ the Commands interface's (§5.5): 0 success, 1 failure, 2 usage error.
 from __future__ import annotations
 
 import argparse
+import csv
 import os
 import shutil
 import signal
@@ -20,6 +21,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import partial
+from io import StringIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -71,17 +73,26 @@ from forge_yade.schemas.events import FORMAT, ChosenRun, Ended, Planned, Started
 from forge_yade.schemas.paper import EXHIBITS
 from forge_yade.schemas.plan import FORMAT as PLAN_FORMAT
 from forge_yade.schemas.plan import PackingAnswer, PlanAnswer, RunAnswer
-from forge_yade.store.directories import DirectoryError
+from forge_yade.schemas.results import STATISTICS_FILE
+from forge_yade.schemas.study_results import FORMAT as RESULTS_FORMAT
+from forge_yade.schemas.study_results import (
+    ResultsAnswer,
+    RunResults,
+    VariationResults,
+)
+from forge_yade.store.directories import RESULTS, DirectoryError
 from forge_yade.store.layout import StoreError, init_store, open_store
+from forge_yade.store.readers import ResultsReader
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
     from types import FrameType
 
-    from forge_yade.analysis.agreement import Interval
+    from forge_yade.analysis.agreement import Interval, Values
     from forge_yade.config.study import Study
     from forge_yade.orchestration.launch import Launched
     from forge_yade.orchestration.plan import Plan
+    from forge_yade.schemas.base import Model
     from forge_yade.schemas.events import Event, Kind
     from forge_yade.schemas.results import ResultsIdentity
     from forge_yade.schemas.run_directory import RunInputs
@@ -268,6 +279,15 @@ def parser() -> argparse.ArgumentParser:
     results.add_argument(
         "study", type=study_name, help="the study's name: its folder in studies/"
     )
+    results.add_argument(
+        "--json",
+        action="store_true",
+        help=(
+            "print one JSON document instead of the text: each run's results, each"
+            " variation's mean and deviation, and the runs that aren't in them"
+            " (docs/interfaces/commands.md)"
+        ),
+    )
     results.set_defaults(command=run_results)
 
     compare = commands.add_parser(
@@ -446,7 +466,7 @@ def run_plan(args: argparse.Namespace) -> int:
             print(f"forge: {problem}", file=sys.stderr)
         return 1
     if args.json:
-        print(plan_answer(study, plan).model_dump_json(indent=2, exclude_none=True))
+        print(as_json(plan_answer(study, plan)))
     else:
         print(plan_table(plan))
     for warning in too_few_runs(store, study, plan):
@@ -643,7 +663,15 @@ def run_results(args: argparse.Namespace) -> int:
         store = opened_store()
         study = load_study(REPO, args.study)
         plan = make_plan(study, store, environment)
-        built = build_results(store, planned_study(study, plan), environment, REPO)
+        planned = planned_study(study, plan)
+        if args.json and not any(run.state == "done" for run in plan.runs):
+            # That nothing is done yet is an answer too, for a program.
+            print(as_json(results_answer(planned, plan)))
+            return 0
+        built = build_results(store, planned, environment, REPO)
+        if args.json:
+            print(as_json(results_answer(planned, plan, store, built.results_id)))
+            return 0
     except RESULTS_ERRORS as error:
         for problem in str(error).splitlines():
             print(f"forge: {problem}", file=sys.stderr)
@@ -971,6 +999,74 @@ def plan_answer(study: Study, plan: Plan) -> PlanAnswer:
             for run in plan.runs
         ),
     )
+
+
+def results_answer(
+    study: PlannedStudy,
+    plan: Plan,
+    store: Path | None = None,
+    results_id: str | None = None,
+) -> ResultsAnswer:
+    """Return a study's results as `forge results --json` answers.
+
+    They're read from the results folder in the store, so they're what a paper
+    would cite. Without one, no run is done.
+    """
+    values: Mapping[str, Values] = {}
+    statistics: dict[str, dict[str, str]] = {}
+    if store is not None and results_id is not None:
+        reader = ResultsReader(store)
+        folder = f"{RESULTS}/{study.name}/{results_id}"
+        _, values = results_metrics(store / folder, folder)
+        table = reader.output(study.name, results_id, STATISTICS_FILE).decode("utf-8")
+        statistics = {row["variation"]: row for row in csv.DictReader(StringIO(table))}
+
+    def of_run(variation: str, replicate: int) -> dict[str, float] | None:
+        return {
+            name: found[variation][replicate]
+            for name, found in values.items()
+            if replicate in found[variation]
+        } or None
+
+    def of_all(variation: str, statistic: str) -> dict[str, float] | None:
+        row = statistics.get(variation, {})
+        return {
+            name: float(row[f"{name}_{statistic}"])
+            for name in values
+            if row[f"{name}_{statistic}"]
+        } or None
+
+    states = {run.inputs.run_id: run.state for run in plan.runs}
+    return ResultsAnswer(
+        format=RESULTS_FORMAT,
+        study=study.name,
+        test=study.kind.name,
+        results_id=results_id,
+        variations=tuple(
+            VariationResults(
+                name=variation.name,
+                runs=tuple(
+                    RunResults(
+                        replicate=replicate,
+                        run_id=run_id,
+                        # One can have ended since the plan was made.
+                        state="done" if found else states[run_id],
+                        values=found,
+                    )
+                    for replicate, run_id in variation.runs
+                    for found in (of_run(variation.name, replicate),)
+                ),
+                mean=of_all(variation.name, "mean"),
+                std=of_all(variation.name, "std"),
+            )
+            for variation in study.variations
+        ),
+    )
+
+
+def as_json(answer: Model) -> str:
+    """Return a command's answer as `--json` prints it: what's absent is left out."""
+    return answer.model_dump_json(indent=2, exclude_none=True)
 
 
 def run_store_init(_: argparse.Namespace) -> int:
