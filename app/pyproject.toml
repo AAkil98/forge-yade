@@ -15,6 +15,11 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 pythonpath = ["."]
 qt_api = "pyside6"
+# What Qt warns of is a mistake in the app, which only a terminal would show.
+qt_log_level_fail = "WARNING"
+# But for one, from Qt's own code for the Mac. On GitHub's Mac each main window gives it;
+# on the Mac that the app is made on, none does. Nothing in the app asks for the effect.
+qt_log_ignore = ["^Can not manage visual effect areas in views without a container layer$"]
 addopts = ["--strict-markers", "-p", "no:cacheprovider"]
 # A window that never answers ends the tests, and shows where it was.
 faulthandler_timeout = 30

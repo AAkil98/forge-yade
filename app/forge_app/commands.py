@@ -6,6 +6,7 @@ docs/interfaces/commands.md says what the app may rely on.
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import shutil
@@ -14,6 +15,7 @@ import tempfile
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from forge_app.errors import CantOpenError
 
@@ -147,3 +149,22 @@ class Forge:
         return f"cd {shlex.quote(str(self.folder))}\n" + shlex.join(
             (PROGRAM, *arguments)
         )
+
+
+def read_answer(text: str, known: str) -> dict[str, Any]:
+    """Read one of forge's answers, if it's in a format that we know."""
+    reason: Exception | None = None
+    version = None
+    try:
+        found: dict[str, Any] = json.loads(text)
+        version = found["format"]
+    except (ValueError, KeyError, TypeError) as error:
+        reason = error
+    if version != known:
+        raise CantOpenError(
+            what=f"This app can't read forge's answer: it says {version!r}, and the"
+            f" app reads {known}.",
+            means="No simulation is affected.",
+            then="The app and forge come together: get them both from the same place.",
+        ) from reason
+    return found

@@ -9,13 +9,13 @@ times that forge expects are added up (APP-14).
 from __future__ import annotations
 
 import heapq
-import json
 import math
 import time
 from dataclasses import dataclass
 from statistics import fmean
 from typing import TYPE_CHECKING, Any
 
+from forge_app.commands import read_answer
 from forge_app.errors import CantOpenError
 
 if TYPE_CHECKING:
@@ -90,7 +90,7 @@ class Plan:
 
     def __init__(self, answer: str) -> None:
         """Read it."""
-        found = _read(answer, PLAN_FORMAT)
+        found = read_answer(answer, PLAN_FORMAT)
         self.packings: list[dict[str, Any]] = found["packings"]
         self.runs: list[dict[str, Any]] = found["runs"]
         self.each = found["core_time"] / len(self.runs)
@@ -182,7 +182,7 @@ class Progress:
 
     def tell(self, line: str) -> None:
         """Take in an event."""
-        event = _read(line, EVENTS_FORMAT)
+        event = read_answer(line, EVENTS_FORMAT)
         if event["event"] == "planned":
             self.planned = True
             self.packings = [self._plan.item(one) for one in event["packings"]]
@@ -254,22 +254,3 @@ def _changed() -> CantOpenError:
         means="Its simulations go on, but the app can't show how far they are.",
         then="Let it finish, or stop it and start it again.",
     )
-
-
-def _read(text: str, known: str) -> dict[str, Any]:
-    """Read one of forge's answers, if it's in a format that we know."""
-    reason: Exception | None = None
-    version = None
-    try:
-        found: dict[str, Any] = json.loads(text)
-        version = found["format"]
-    except (ValueError, KeyError, TypeError) as error:
-        reason = error
-    if version != known:
-        raise CantOpenError(
-            what=f"This app can't read forge's answer: it says {version!r}, and the"
-            f" app reads {known}.",
-            means="No simulation is affected.",
-            then="The app and forge come together: get them both from the same place.",
-        ) from reason
-    return found

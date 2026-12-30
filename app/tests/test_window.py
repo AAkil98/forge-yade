@@ -76,7 +76,12 @@ def test_it_starts_by_asking_what_to_do(window: Window) -> None:
     """And offers nothing that needs a simulation, or a study."""
     assert window.pages.currentIndex() == 0
     usable = [action.text() for action in in_menus(window) if action.isEnabled()]
-    assert usable == ["&Start a study…", "&Open a simulation…", "&Close the window"]
+    assert usable == [
+        "&Start a study…",
+        "&Open a simulation…",
+        "Open a study's &results…",
+        "&Close the window",
+    ]
 
 
 def test_a_simulation_shows_its_specimen_its_curve_and_what_it_is(
@@ -323,6 +328,7 @@ def test_every_action_has_a_key_of_its_own(opened: Window) -> None:
         if action.isEnabled() and action.text() not in {
             "&Start a study…",
             "&Open a simulation…",
+            "Open a study's &results…",
             "&Close the window",
         }:
             action.trigger()

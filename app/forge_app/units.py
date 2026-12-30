@@ -29,9 +29,29 @@ def worth(unit: str, shown: str) -> float:
 
 def written(value: float, unit: str = "1") -> str:
     """Return a number with three significant digits, and its unit if it has one."""
-    if not math.isfinite(value):
-        text = "none"
-    else:
-        size = math.floor(math.log10(abs(value))) if value else 0
-        text = f"{value:,.{max(0, DIGITS - 1 - size)}f}"
+    text = f"{value:,.{_decimals(value)}f}" if math.isfinite(value) else "none"
     return text if unit == "1" else f"{text} {unit}"
+
+
+def scattered(mean: float, deviation: float | None) -> str:
+    """Return a mean with its standard deviation, to the same decimal.
+
+    The mean has three significant digits, or more if the deviation needs them to
+    show at all. One specimen has no deviation, which is said.
+    """
+    if deviation is None:
+        return f"{written(mean)}, no scatter"
+    decimals = _decimals(mean)
+    if deviation:
+        decimals = max(decimals, -_size(deviation))
+    return f"{mean:,.{decimals}f} ± {deviation:,.{decimals}f}"
+
+
+def _decimals(value: float) -> int:
+    """Return how many decimals give a number three significant digits."""
+    return max(0, DIGITS - 1 - _size(value))
+
+
+def _size(value: float) -> int:
+    """Return the power of ten of a number's first digit."""
+    return math.floor(math.log10(abs(value))) if value else 0

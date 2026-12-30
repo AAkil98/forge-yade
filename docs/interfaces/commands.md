@@ -140,8 +140,8 @@ they're there already (decision 0013). No simulation starts.
   be stopped from its first event on (`tests/unit/test_cli.py`). A start is told
   once the directory can be read (`tests/unit/test_launch.py`). Where the expected
   times come from is in `tests/unit/test_plan.py`.
-- **The app's tests** (`app/tests/test_start.py`) put a stand-in in forge's place,
-  which prints the same examples. One of them kills the app's side, and checks that
-  the stand-in goes on (APP-31).
+- **The app's tests** (`app/tests/test_start.py`, `app/tests/test_results.py`) put a
+  stand-in in forge's place, which prints the same examples. One of them kills the
+  app's side, and checks that the stand-in goes on (APP-31).
 - **Still to come:** the same with real simulations, on each system (APP-31). It
   was done by hand on the Mac (decision 0037).

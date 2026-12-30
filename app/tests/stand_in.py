@@ -6,7 +6,8 @@ Its folder holds:
 
 - `asked.jsonl`: what it was started with, for the test to read;
 - `plan.json` and `events.jsonl`: what it answers;
-- `refusal.txt`, if there is one: why it refuses to plan;
+- `results.json`: the same for `forge results`, which waits while there's a `hold`;
+- `refusal.txt`, if there is one: why it refuses to plan, or to give results;
 - `go`: as many bytes as lines that it may print;
 - `die.txt`, if there is one: what it says as it ends too soon.
 """
@@ -28,13 +29,15 @@ def main(told: Path, arguments: list[str]) -> int:
     with (told / "asked.jsonl").open("a", encoding="utf-8") as file:
         asked = {"folder": str(Path.cwd()), "arguments": arguments}
         file.write(json.dumps(asked) + "\n")
-    if arguments[0] == "plan":
-        if (told / "refusal.txt").exists():
-            print((told / "refusal.txt").read_text(encoding="utf-8"), file=sys.stderr)
-            return 1
-        print((told / "plan.json").read_text(encoding="utf-8"), end="")
-        return 0
-    return run(told)
+    if arguments[0] not in {"plan", "results"}:
+        return run(told)
+    while arguments[0] == "results" and (told / "hold").exists():
+        time.sleep(PAUSE)
+    if (told / "refusal.txt").exists():
+        print((told / "refusal.txt").read_text(encoding="utf-8"), file=sys.stderr)
+        return 1
+    print((told / f"{arguments[0]}.json").read_text(encoding="utf-8"), end="")
+    return 0
 
 
 def run(told: Path) -> int:
