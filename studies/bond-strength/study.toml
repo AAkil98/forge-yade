@@ -1,0 +1,33 @@
+# A trial study, small enough to try forge and its app with: the pictures in the
+# README are of its results. It's loaded ten times faster than M1's test, so that it
+# takes minutes, and has too few replicates to compare it closely. Its material isn't
+# calibrated. So it shows what forge does, and nothing cites its values.
+[study]
+question = "How do the cracking strain and the ductility of the bonds change a cube's strength?"
+seed = 20261224    # as m1-regression's: its first four replicates are this study's base
+replicates = 4
+key_metrics = ["peak_stress", "elastic_modulus"]    # margins: 2% by default (REPRO-6)
+
+[study.computing]
+core_time = 600.0               # s, on the Mac: 23 s a packing and 40 s a run
+memory_per_run = 500_000_000    # B
+disk = 200_000_000              # B: up to 15 MB a run with its snapshots (decision 0033), and the packings
+
+[base]
+specimen = "aac-500-cube-50mm"
+protocol = "uniaxial-compression"
+
+[base.numerics]
+time_step_factor = 0.3    # 1: M1's
+damping = 0.4             # 1: M1's
+
+[base.overrides]
+"protocol.strain_rate" = -1.0       # 1/s: ten times M1's
+
+[[variations]]            # the base alone
+
+[[variations]]
+"material.eps_crack_onset" = 3.0e-4   # 1: the material's is 2.0e-4
+
+[[variations]]
+"material.rel_ductility" = 4.0        # 1: the material's is 12

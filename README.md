@@ -27,8 +27,8 @@ can check:
 ![The app's results page: twelve curves in three colours, above a table with each
 variation's strength, strain at the peak and stiffness](docs/pictures/results.png)
 
-*A small trial study in the app: the bonds as they are, then cracking later, then less
-ductile. Each has four specimens.*
+*A small trial study in the app, [`bond-strength`](studies/bond-strength/study.toml):
+the bonds as they are, then cracking later, then less ductile. Each has four specimens.*
 
 ## Where it stands
 
@@ -97,6 +97,8 @@ Mac it was written on, a simulation takes about two and a half minutes.
 The desktop app is in [`app/`](app/README.md), whose README says how to set it up and use
 it. It starts a study, says how long that should take, shows its specimens breaking
 while it runs, then shows its results. It needs Python 3.12, and forge set up as above.
+Start with `bond-strength`, the study in the pictures: it takes about ten minutes of
+computing, shared between the simulations that run at once.
 
 ## How it's built
 
