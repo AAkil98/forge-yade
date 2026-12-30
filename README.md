@@ -44,7 +44,8 @@ It's under construction, and there's no release yet:
   [plugin](docs/interfaces/test-plugin.md).
 - **Materials:** one, an autoclaved aerated concrete of about 500 kg/m³. The code isn't
   tied to it.
-- **Systems:** Mac and Linux. The app has only been used on a Mac so far.
+- **Systems:** it's developed and tested on a Mac. On Linux, forge last passed its tests on
+  2026-12-30, and nothing tests it there any more.
 
 ## Setting up a machine
 
