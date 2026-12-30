@@ -179,6 +179,7 @@ class ResultsPage(QWidget):
             header.setTextAlignment(column, NUMBERS)
         for variation in results.variations:
             row = QTreeWidgetItem(self.table, _of_variation(variation, results))
+            row.setToolTip(0, f"{variation.label}\n\nIn forge: {variation.name}")
             self._rows.append(row)
             below = [
                 QTreeWidgetItem(row, _of_specimen(specimen, results))
@@ -259,7 +260,7 @@ class ResultsPage(QWidget):
         values = specimen.values or {}
         quantities = self._results.quantities if self._results is not None else ()
         found = [f"{q.label}: {written(values[q.name], q.unit)}" for q in quantities]
-        return "    ".join([f"{variation.name}, specimen {specimen.number}", *found])
+        return "    ".join([f"{variation.label}, specimen {specimen.number}", *found])
 
     # What Qt calls, by the name that it gives it.
 
@@ -394,7 +395,7 @@ def _nothing(results: Results) -> str:
 def _of_variation(variation: Variation, results: Results) -> list[str]:
     """Return a variation's row of the table."""
     done, total = variation.done, len(variation.specimens)
-    row = [variation.name, f"{done}" if done == total else f"{done} of {total}"]
+    row = [variation.label, f"{done}" if done == total else f"{done} of {total}"]
     for one in results.quantities:
         if variation.mean is None:
             row.append("none")

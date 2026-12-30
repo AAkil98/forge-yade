@@ -281,10 +281,10 @@ def test_the_window_says_whats_done_and_whats_left(
     stand_in.go_on(3)
     waits_for(window, qtbot, "1 of 4 done, 1 running, 2 failed.")
     assert rows(window) == [
-        "base, specimen 1: done",
-        "base, specimen 2: running",
-        "protocol.max_steps=1000, specimen 1: failed",
-        "protocol.max_steps=1000, specimen 2: failed",
+        "Base, specimen 1: done",
+        "Base, specimen 2: running",
+        "Step limit 1,000, specimen 1: failed",
+        "Step limit 1,000, specimen 2: failed",
     ]
     assert "%" not in window.progress.text()
     stand_in.go_on()
@@ -306,7 +306,7 @@ def test_the_first_specimen_shows_as_soon_as_it_can(
     start(window, qtbot)
     stand_in.go_on(6)
     qtbot.waitUntil(
-        lambda: window.awaited.text() == "base, specimen 1 is being put together.",
+        lambda: window.awaited.text() == "Base, specimen 1 is being put together.",
         timeout=SOON,
     )
     assert window.pages.currentIndex() == AWAITED
@@ -329,7 +329,7 @@ def test_any_specimen_can_be_watched_with_the_keyboard(
     press(window, "Ctrl+Down")
     assert window.list.currentRow() == 1
     assert window.pages.currentIndex() == AWAITED
-    assert window.awaited.text() == "base, specimen 2 hasn't started yet."
+    assert window.awaited.text() == "Base, specimen 2 hasn't started yet."
     stand_in.go_on(2)
     waits_for(window, qtbot, "1 failed")
     window.list.setCurrentRow(3)
@@ -392,7 +392,7 @@ def test_stopping_asks_then_does_as_ctrl_c_does(
     window.stop_button.click()
     assert window.progress.text().startswith("Stopping")
     waits_for(window, qtbot, "Stopped. 0 of 2 done, 2 stopped.")
-    assert rows(window) == ["base, specimen 1: stopped", "base, specimen 2: stopped"]
+    assert rows(window) == ["Base, specimen 1: stopped", "Base, specimen 2: stopped"]
     assert window.start_action.isEnabled()
 
 

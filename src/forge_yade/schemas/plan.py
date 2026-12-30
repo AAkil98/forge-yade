@@ -48,6 +48,9 @@ class RunAnswer(Model):
     variation: Text
     """Its variation's name."""
 
+    variation_label: Text
+    """What sets its variation apart from the others, for people (decision 0041)."""
+
     replicate: Annotated[Integer, Field(ge=1)]
     """Its replicate's number, counted from 1."""
 

@@ -522,6 +522,7 @@ def test_forge_plan_json_shows_every_input_in_full(
         ]
         for replicate in range(1, 4)
     ]
+    assert [r["variation_label"] for r in document["runs"][::3]] == RATE_LABELS
     for run in document["runs"]:
         inputs = RunInputs.model_validate_json(json.dumps(run["inputs"]))
         assert (run["run_id"], run["packing_id"], run["state"]) == (
@@ -586,6 +587,9 @@ def test_a_secret_is_found_before_its_commit(repo: Path) -> None:
 
 RATE_PACKINGS, RATE_RUNS = 3, 6
 """The example rate check's packings and runs: 2 variations of 3 replicates."""
+
+RATE_LABELS = ["Strain rate -0.05 1/s", "Strain rate -0.005 1/s, Step limit 20,000,000"]
+"""What sets its two variations apart, for people."""
 
 
 @pytest.fixture
@@ -906,6 +910,7 @@ def test_forge_results_json_holds_what_the_results_folder_does(
             shown = [line[f"{name}_{statistic}"] for name in names]
             told = [repr((values or {}).get(name, "")).strip("'") for name in names]
             assert told == shown
+    assert [one.label for one in answer.variations] == RATE_LABELS
     # The second variation has one complete run, so a mean and no scatter.
     assert [one.std is None for one in answer.variations] == [False, True]
 
