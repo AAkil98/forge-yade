@@ -30,6 +30,8 @@ from forge_app.results import LEFT_OUT
 from forge_app.units import scattered, written
 
 if TYPE_CHECKING:
+    from PySide6.QtGui import QResizeEvent
+
     from forge_app.colours import Theme
     from forge_app.commands import Forge
     from forge_app.results import Results, Specimen, Variation
@@ -43,6 +45,9 @@ NAMES = 2
 """The table's columns before the first result: the name, and what's done."""
 
 NUMBERS = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+
+MARGIN = 16
+"""How far everything is from the page's left and right edges, in points."""
 
 ROWS_SHOWN = 8
 """How many of the table's rows are shown at first, at most. The curves get the rest."""
@@ -118,7 +123,7 @@ class ResultsPage(QWidget):
         bottom.addWidget(self.command)
         bottom.addWidget(self.start)
         page = QVBoxLayout(self)
-        page.setContentsMargins(16, 12, 16, 12)
+        page.setContentsMargins(MARGIN, 12, MARGIN, 12)
         page.addWidget(self.title)
         page.addWidget(self.about)
         page.addWidget(self.halves, 1)
@@ -153,6 +158,7 @@ class ResultsPage(QWidget):
             len(results.variations),
         )
         self.under.setText(HINT)
+        self._keep_room()
         self._fill(results)
 
     def _fill(self, results: Results) -> None:
@@ -188,6 +194,18 @@ class ResultsPage(QWidget):
         self.halves.setSizes([self.halves.height(), 0])
         self._make_room()
 
+    def _keep_room(self) -> None:
+        """Keep room below the curves for the longest text that can come there.
+
+        Else the picture would shrink, and move away from the mouse that points at it.
+        """
+        shown = self.under.text()
+        longest = max((self._about(*one) for one in self._drawn), key=len, default="")
+        self.under.setText(longest)
+        width = self.width() - 2 * MARGIN
+        self.under.setMinimumHeight(self.under.heightForWidth(width))
+        self.under.setText(shown)
+
     def _make_room(self) -> None:
         """Have the table show its rows, up to a number, unless it does already."""
         rows = sum(
@@ -217,18 +235,21 @@ class ResultsPage(QWidget):
 
     def _hovered(self, number: int) -> None:
         """Say whose curve is under the mouse, and what it came to."""
-        if number < 0 or self._results is None:
-            self.under.setText(HINT)
-            return
-        variation, specimen = self._drawn[number]
+        self.under.setText(HINT if number < 0 else self._about(*self._drawn[number]))
+
+    def _about(self, variation: Variation, specimen: Specimen) -> str:
+        """Return which specimen it is, and what the test found out about it."""
         values = specimen.values or {}
-        found = [
-            f"{one.label}: {written(values[one.name], one.unit)}"
-            for one in self._results.quantities
-        ]
-        self.under.setText(
-            "    ".join([f"{variation.name}, specimen {specimen.number}", *found])
-        )
+        quantities = self._results.quantities if self._results is not None else ()
+        found = [f"{q.label}: {written(values[q.name], q.unit)}" for q in quantities]
+        return "    ".join([f"{variation.name}, specimen {specimen.number}", *found])
+
+    # What Qt calls, by the name that it gives it.
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - Qt's name
+        """Keep room for the longest text at the new width."""
+        super().resizeEvent(event)
+        self._keep_room()
 
     def _chosen(self) -> tuple[Variation, Specimen | None] | None:
         """Return the variation that's chosen in the table, or one of its specimens."""

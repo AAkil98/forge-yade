@@ -2,12 +2,13 @@
 
 forge's graphical interface, a desktop app. Its specification is
 [`docs/spec/graphical-interface.md`](../docs/spec/graphical-interface.md), and
-it's being built step by step (decisions 0029 and 0034 to 0037).
+it's being built step by step (decisions 0029 and 0034 to 0039).
 
 **What it does today:** it starts a study, says how long that should take, and
 shows its specimens being loaded and breaking, each beside its curve. It can stop
-the study, or leave it to finish without the window. It also opens any simulation
-that forge has made. On Windows it only opens them, for now.
+the study, or leave it to finish without the window. Then it shows the study's
+results: every curve, and each variation's mean and scatter. It also opens any
+simulation that forge has made. On Windows that's all it does, for now.
 
 ## Setting it up
 
@@ -53,6 +54,17 @@ while the curve goes on growing; End returns to the newest.
 window that's opened later doesn't pick the study up again yet, but it can open each
 of its simulations.
 
+**To see a study's results,** click *Show the results* once it has ended, or choose
+*File > Open a study's results* for one that finished earlier. This needs Docker
+running too.
+
+- Each curve is a specimen, in the colour of its variation. Point at one to see whose
+  it is, and click it to open the specimen.
+- The table has each variation's mean ± standard deviation. Choose a row to bring its
+  curves to the front, and open it to see its specimens.
+- The page says what isn't in the results: specimens that failed, weren't run yet, or
+  were made by an earlier version of forge. *Start the study* runs them.
+
 **To open a simulation,** choose its folder, one of those in the data store's `runs/`.
 It needs snapshots, which forge has saved since 2026-12-26. One that still runs is
 followed too.
@@ -62,6 +74,10 @@ followed too.
 | start a study | *File* | ⌘ N |
 | watch another of its specimens | the list | ⌘ ↓ ⌘ ↑ |
 | stop it, or show its command | the buttons below | ⌘ . and ⌘ K |
+| see its results, or go back to them | the buttons | ⌘ R |
+| open another study's results | *File* | ⇧ ⌘ O |
+| open the specimen chosen in the results | click its curve, or double-click its row | ⌘ ↩ |
+| show every curve alike again | *Study* | ⌘ 0 |
 | play or pause | the button | Space |
 | go to another snapshot | the slider, or a click on the curve | ← → Home End |
 | turn it | drag | Shift with an arrow |
@@ -79,8 +95,10 @@ followed too.
 | `commands.py` | starts forge's commands, and stops them |
 | `progress.py` | reads their answers: what's planned, done and left |
 | `runs.py`, `snapshots.py` | read forge's files. Nothing else does |
+| `results.py` | reads a study's results, with each curve |
 | `start.py` | the dialog that starts a study |
 | `specimen.py`, `curve.py`, `scale.py` | draw the specimen, the curve and the colour scale |
+| `results_page.py`, `curves.py` | the page with a study's results, and its picture of every curve |
 | `window.py` | puts them together, with the menus |
 | `units.py`, `colours.py`, `arrays.py`, `errors.py` | what the others share |
 
@@ -94,7 +112,7 @@ checks both, in forge's quick tier.
 tests in `app/tests/`, which open real windows for a few seconds. The commit hook
 runs it for a commit that touches `app/`, and GitHub does the same on each of the
 three systems. The tests read the examples that forge's own tests check, in
-`tests/examples/`: a run, plans and events. No test starts the real forge:
+`tests/examples/`: a run, plans, events and results. No test starts the real forge:
 `stand_in.py` takes its place, and prints those examples.
 
 To change a package: edit `requirements.in` or `requirements-dev.in`, then in

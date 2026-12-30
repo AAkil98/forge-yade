@@ -19,9 +19,10 @@ from forge_app.results import read_results
 from forge_app.results_page import HINT, ResultsPage
 from forge_app.units import scattered
 from forge_app.window import AWAITED, RESULTS, SHOWN, Window
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QLabel, QMessageBox
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 
 from tests.conftest import REPO, STUDY, in_menus, make_curves, results_example
 
@@ -195,8 +196,31 @@ def choose(page: ResultsPage, variation: int, specimen: int | None = None) -> No
     page.table.setCurrentItem(item)
 
 
-def looks(page: ResultsPage) -> list[tuple[str, int]]:
-    """Return each curve's colour and thickness, as it's drawn."""
+def point(page: ResultsPage, place: QPoint | None) -> None:
+    """Move the mouse to a place in the picture, or out of it.
+
+    Without Qt's own help, which would move the computer's pointer. That one may be
+    over the window too: what it does shows at the next event, not before.
+    """
+    if place is None:
+        page.curves.leaveEvent(QEvent(QEvent.Type.Leave))
+        return
+    none = Qt.MouseButton.NoButton
+    page.curves.mouseMoveEvent(
+        QMouseEvent(
+            QEvent.Type.MouseMove,
+            QPointF(place),
+            QPointF(page.curves.mapToGlobal(place)),
+            none,
+            none,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+
+def looks(page: ResultsPage, mouse: QPoint | None = None) -> list[tuple[str, int]]:
+    """Return each curve's colour and thickness, with the mouse at a place or away."""
+    point(page, mouse)
     pens = [line.opts["pen"] for line in page.curves.getPlotItem().listDataItems()]
     return [(pen.color().name(), pen.width()) for pen in pens]
 
@@ -325,21 +349,22 @@ def test_a_curve_says_whose_it_is_and_opens_its_specimen(complete: ResultsPage) 
     complete.opened.connect(opened.append)
     curves = complete.curves
     sixth = json.loads(results_example("complete"))["variations"][1]["runs"][1]
-    QTest.mouseMove(curves.viewport(), peak(complete, 5, off=3))
-    curves._hover(curves.nearest(curves.mapToScene(peak(complete, 5, off=3))))  # noqa: SLF001 - no real mouse is there
+    near = peak(complete, 5, off=3)
+    assert looks(complete, near)[5] == (LIGHT.ink, 2)
     assert complete.under.text().startswith(
-        "material.eps_crack_onset=0.0003, specimen 2"
+        "material.eps_crack_onset=0.0003, specimen 2    Compressive strength: "
     )
-    assert "Compressive strength: " in complete.under.text()
-    assert looks(complete)[5] == (LIGHT.ink, 2)
-    QTest.mouseClick(
-        curves.viewport(), Qt.MouseButton.LeftButton, pos=peak(complete, 5, off=3)
-    )
+    QTest.mouseClick(curves.viewport(), Qt.MouseButton.RightButton, pos=near)
+    assert opened == []
+    QTest.mouseClick(curves.viewport(), Qt.MouseButton.LeftButton, pos=near)
     assert opened == [sixth["run_id"]]
-    far = curves.nearest(curves.mapToScene(peak(complete, 11, off=60)))
-    curves._hover(far)  # noqa: SLF001 - as above
-    assert (far, complete.under.text()) == (-1, HINT)
-    assert looks(complete)[5] == (LIGHT.series[1], 2)
+    # In the picture, but well above every curve.
+    box = curves.getPlotItem().getViewBox()
+    far = curves.mapFromScene(box.mapViewToScene(QPointF(0.05, 8.0)))
+    for away in (far, None):
+        point(complete, near)
+        assert looks(complete, away)[5] == (LIGHT.series[1], 2)
+        assert complete.under.text() == HINT
 
 
 @pytest.mark.req("APP-15")
@@ -352,17 +377,49 @@ def test_between_two_rows_the_curve_counts_too(complete: ResultsPage) -> None:
     assert curves.nearest(halfway) == len(looks(complete)) - 1
 
 
+def seen(page: ResultsPage, row: QTreeWidgetItem | None) -> bool:
+    """Return whether a row of the table shows, whole."""
+    assert row is not None
+    place = page.table.visualItemRect(row)
+    return place.isValid() and page.table.viewport().rect().contains(place)
+
+
+def test_a_study_with_one_variation_lists_its_specimens(
+    page: ResultsPage, read: Callable[[str], Results]
+) -> None:
+    """At once: there's nothing else to compare."""
+    answer = json.loads(results_example("complete"))
+    answer["variations"] = answer["variations"][:1]
+    page.show_results(read(json.dumps(answer)), QUESTION)
+    only = page.table.topLevelItem(0)
+    assert only is not None
+    assert [seen(page, only.child(number)) for number in range(4)] == [True] * 4
+
+
 @pytest.mark.req("APP-15")
-def test_the_page_fits_a_laptop(complete: ResultsPage) -> None:
-    """With all that it says, and with room for the curves."""
-    choose(complete, 0)
-    complete.open_chosen()
-    needed = complete.minimumSizeHint()
+def test_the_page_fits_a_laptop(
+    page: ResultsPage, read: Callable[[str], Results]
+) -> None:
+    """With long names, and with room for the curves and for the table's rows."""
+    answer = json.loads(results_example("complete"))
+    for variation in answer["variations"]:
+        variation["name"] = "material.a_very_long_name_indeed=0.000123, " * 4
+    page.show_results(read(json.dumps(answer)), "Is this a long question? " * 12)
+    choose(page, 0)
+    page.open_chosen()
+    QApplication.processEvents()
+    before = page.curves.size()
+    point(page, peak(page, 5))
+    assert "specimen 2" in page.under.text()
+    QApplication.processEvents()
+    assert page.curves.size() == before
+    needed = page.minimumSizeHint()
     assert (needed.width() <= LAPTOP[0], needed.height() <= LAPTOP[1]) == (True, True)
-    for label in complete.findChildren(QLabel):
+    for label in page.findChildren(QLabel):
         if label.isVisible():
             assert label.height() >= label.heightForWidth(label.width()), label.text()
-    assert complete.curves.height() > complete.table.height()
+    assert seen(page, page.table.topLevelItem(2))
+    assert page.curves.height() > page.table.height()
 
 
 # The way there.
@@ -435,6 +492,16 @@ def run_the_study(window: Window, qtbot: QtBot, stand_in: StandIn) -> None:
     dialog.start.click()
     stand_in.go_on(11)
     qtbot.waitUntil(window.start_action.isEnabled, timeout=SOON)
+
+
+def test_the_page_takes_the_windows_colours(
+    window: Window, read: Callable[[str], Results]
+) -> None:
+    """When the computer goes from light to dark, or back."""
+    window.results.show_results(read(results_example("complete")), QUESTION)
+    for theme in (DARK, LIGHT):
+        window.use_theme(theme)
+        assert looks(window.results)[0] == (theme.series[0], 2)
 
 
 @not_on_windows

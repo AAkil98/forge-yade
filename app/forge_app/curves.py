@@ -112,7 +112,8 @@ class CurvesView(pg.PlotWidget):  # type: ignore[misc]  # pyqtgraph has no type 
     def _draw(self) -> None:
         """Give each curve its colour, its thickness and its place.
 
-        Only those that change: with 300 curves, following the mouse took 0.4 s else.
+        Only those that change. With 300 curves, drawing them all again took 0.4 s,
+        each time that the mouse went from one to the next.
         """
         for number, line in enumerate(self._lines):
             look = self._look_of(number)
