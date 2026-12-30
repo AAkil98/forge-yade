@@ -5,6 +5,7 @@
   "variations": [
     {
       "name": "base",
+      "label": "Base",
       "runs": [
         {
           "replicate": 1,
@@ -30,6 +31,7 @@
     },
     {
       "name": "material.eps_crack_onset=0.0003",
+      "label": "Cracking strain 0.03 %",
       "runs": [
         {
           "replicate": 1,
@@ -55,6 +57,7 @@
     },
     {
       "name": "material.rel_ductility=4.0",
+      "label": "Ductility 4",
       "runs": [
         {
           "replicate": 1,

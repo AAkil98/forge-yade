@@ -3,7 +3,8 @@
 
 The examples in tests/examples/plan/ are what it printed on 2026-12-28 for a real
 study cut down to a few runs: before any had finished, once two had failed, and
-once forge's code had changed. The app's tests read the same files.
+once forge's code had changed. Their labels came on 2026-12-30, from the code that
+makes them. The app's tests read the same files.
 """
 
 from __future__ import annotations

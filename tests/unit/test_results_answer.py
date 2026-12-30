@@ -3,7 +3,8 @@
 
 The examples in tests/examples/study-results/ are what it printed on 2026-12-29 for a
 real study cut down to a few runs: with all of them done, with some left out, and once
-forge's code had changed. The app's tests read the same files.
+forge's code had changed. Their labels came on 2026-12-30, from the code that makes
+them; what forge printed then was the same. The app's tests read the same files.
 """
 
 from __future__ import annotations

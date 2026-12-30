@@ -64,6 +64,9 @@ class Variation:
     """One of the study's variations."""
 
     name: str
+    """What forge calls it."""
+    label: str
+    """What sets it apart from the others, in forge's words."""
     specimens: tuple[Specimen, ...]
     mean: dict[str, float] | None
     """None if no specimen is done."""
@@ -135,6 +138,7 @@ def _read(found: Mapping[str, Any], runs: Path, tests: Path) -> Results:
         variations=tuple(
             Variation(
                 name=variation["name"],
+                label=variation["label"],
                 specimens=tuple(
                     Specimen(
                         number=run["replicate"],

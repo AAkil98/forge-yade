@@ -160,6 +160,7 @@
   "runs": [
     {
       "variation": "base",
+      "variation_label": "Base",
       "replicate": 1,
       "run_id": "95cbdd93addd969462aaed8acc7e31da8e87eab34c336cdd3209f03ec51855b9",
       "packing_id": "7b6c59055e395cb649b1bb32e483a6927d83831f85dc65290e3cde3e9196a016",
@@ -224,6 +225,7 @@
     },
     {
       "variation": "base",
+      "variation_label": "Base",
       "replicate": 2,
       "run_id": "538e0350db82ca33b97bc2546d55159e848f1674b4878d8ce4033d91514ea48d",
       "packing_id": "d2902cc6c2ccf65711b3ea93e96fa517822308bec491b0cd677cd87271fbfde9",
@@ -288,6 +290,7 @@
     },
     {
       "variation": "base",
+      "variation_label": "Base",
       "replicate": 3,
       "run_id": "2ec1ec223a4efbad340f3a835810c7b3509ce7316761d7d3db58e7ae33b9876f",
       "packing_id": "38c5ae525238143701562be302b7c8c4541bb8795d67befc0ca2e4574f7d0ca5",

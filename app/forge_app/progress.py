@@ -123,7 +123,7 @@ class Plan:
             raise _changed()
         name = f"Specimen {run['replicate']}"
         if self._several:
-            name = f"{run['variation']}, specimen {run['replicate']}"
+            name = f"{run['variation_label']}, specimen {run['replicate']}"
         return Item(wanted, name, run.get("expected_time"))
 
 

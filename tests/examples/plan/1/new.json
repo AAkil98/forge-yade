@@ -109,6 +109,7 @@
   "runs": [
     {
       "variation": "base",
+      "variation_label": "Base",
       "replicate": 1,
       "run_id": "95cbdd93addd969462aaed8acc7e31da8e87eab34c336cdd3209f03ec51855b9",
       "packing_id": "7b6c59055e395cb649b1bb32e483a6927d83831f85dc65290e3cde3e9196a016",
@@ -172,6 +173,7 @@
     },
     {
       "variation": "base",
+      "variation_label": "Base",
       "replicate": 2,
       "run_id": "538e0350db82ca33b97bc2546d55159e848f1674b4878d8ce4033d91514ea48d",
       "packing_id": "d2902cc6c2ccf65711b3ea93e96fa517822308bec491b0cd677cd87271fbfde9",
@@ -235,6 +237,7 @@
     },
     {
       "variation": "protocol.max_steps=1000",
+      "variation_label": "Step limit 1,000",
       "replicate": 1,
       "run_id": "d16d56f84f191377478df57b73e30ce11d410bd561dc67603092bb2399145a89",
       "packing_id": "7b6c59055e395cb649b1bb32e483a6927d83831f85dc65290e3cde3e9196a016",
@@ -298,6 +301,7 @@
     },
     {
       "variation": "protocol.max_steps=1000",
+      "variation_label": "Step limit 1,000",
       "replicate": 2,
       "run_id": "8ea6f3edf8a8c70464200ede62a9bc5234cd46dc7e5eb4bf8f7cd8787086e807",
       "packing_id": "d2902cc6c2ccf65711b3ea93e96fa517822308bec491b0cd677cd87271fbfde9",

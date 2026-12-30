@@ -110,10 +110,10 @@ def test_a_study_says_whats_done_and_whats_left() -> None:
     ]
     assert progress.end()
     assert [item.name for item in progress.runs] == [
-        "base, specimen 1",
-        "base, specimen 2",
-        "protocol.max_steps=1000, specimen 1",
-        "protocol.max_steps=1000, specimen 2",
+        "Base, specimen 1",
+        "Base, specimen 2",
+        "Step limit 1,000, specimen 1",
+        "Step limit 1,000, specimen 2",
     ]
     assert "max_steps" in progress.runs[2].why
 

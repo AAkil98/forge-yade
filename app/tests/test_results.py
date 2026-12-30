@@ -88,7 +88,7 @@ def test_another_kind_of_test_has_its_own_results(tmp_path: Path) -> None:
     others = REPO / "tests" / "examples" / "test-plugins" / "1"
     values = {"bending_strength": 1.2e6}
     run = {"replicate": 1, "run_id": "a" * 64, "state": "done", "values": values}
-    variation = {"name": "base", "runs": [run], "mean": values}
+    variation = {"name": "base", "label": "Base", "runs": [run], "mean": values}
     answer = {
         "format": "study-results/1",
         "study": "bending",
@@ -258,11 +258,17 @@ def test_the_page_shows_each_variation_and_each_specimen(complete: ResultsPage) 
         *("Compressive strength (MPa)", "Strain at the peak (%)", "Stiffness (GPa)"),
     ]
     rows = table(complete)
-    assert rows[0] == ["base", "4", "7.05 ± 0.37", "0.542 ± 0.057", "1.92 ± 0.06"]
+    assert rows[0] == ["Base", "4", "7.05 ± 0.37", "0.542 ± 0.057", "1.92 ± 0.06"]
     assert rows[1] == ["Specimen 1", "done", "6.56", "0.495", "1.99"]
     assert [row[0] for row in rows[::5]] == [
-        *("base", "material.eps_crack_onset=0.0003", "material.rel_ductility=4.0")
+        *("Base", "Cracking strain 0.03 %", "Ductility 4")
     ]
+    # The whole label, should the column cut it short, and what a study's file says.
+    second = complete.table.topLevelItem(1)
+    assert second is not None
+    assert second.toolTip(0) == (
+        "Cracking strain 0.03 %\n\nIn forge: material.eps_crack_onset=0.0003"
+    )
     assert complete.halves.isVisible()
     assert not complete.start.isVisible()
 
@@ -277,10 +283,10 @@ def test_what_has_no_results_is_said(
     assert "Not in these results: 1 failed, 2 not done yet." in page.about.text()
     rows = table(page)
     assert [row[:3] for row in rows[3:]] == [
-        ["protocol.max_steps=20000", "1 of 2", "6.56, no scatter"],
+        ["Step limit 20,000", "1 of 2", "6.56, no scatter"],
         ["Specimen 1", "done", "6.56"],
         ["Specimen 2", "failed", ""],
-        ["numerics.damping=0.2", "0 of 2", "none"],
+        ["Damping 0.2", "0 of 2", "none"],
         ["Specimen 1", "not done yet", ""],
         ["Specimen 2", "not done yet", ""],
     ]
@@ -363,7 +369,7 @@ def test_a_curve_says_whose_it_is_and_opens_its_specimen(complete: ResultsPage) 
     near = peak(complete, 5, off=3)
     assert looks(complete, near)[5] == (LIGHT.ink, 2)
     assert complete.under.text().startswith(
-        "material.eps_crack_onset=0.0003, specimen 2    Compressive strength: "
+        "Cracking strain 0.03 %, specimen 2    Compressive strength: "
     )
     QTest.mouseClick(curves.viewport(), Qt.MouseButton.RightButton, pos=near)
     assert opened == []
@@ -434,7 +440,7 @@ def test_the_page_fits_a_laptop(
     """With long names, and with room for the curves and for the table's rows."""
     answer = json.loads(results_example("complete"))
     for variation in answer["variations"]:
-        variation["name"] = "material.a_very_long_name_indeed=0.000123, " * 4
+        variation["label"] = "A very long name indeed 0.000123 kg/m³, " * 4
     page.show_results(read(json.dumps(answer)), "Is this a long question? " * 12)
     choose(page, 0)
     page.open_chosen()

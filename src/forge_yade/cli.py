@@ -41,6 +41,7 @@ from forge_yade.analysis.results import (
     run_metrics,
 )
 from forge_yade.config.files import ConfigError
+from forge_yade.config.labels import labels
 from forge_yade.config.paper import PAPERS, check_paper_name, load_paper
 from forge_yade.config.study import check_name, load_study
 from forge_yade.exhibits.build import Paper, build_exhibits
@@ -664,13 +665,15 @@ def run_results(args: argparse.Namespace) -> int:
         study = load_study(REPO, args.study)
         plan = make_plan(study, store, environment)
         planned = planned_study(study, plan)
+        label = labels(study.variations)
         if args.json and not any(run.state == "done" for run in plan.runs):
             # That nothing is done yet is an answer too, for a program.
-            print(as_json(results_answer(planned, plan)))
+            print(as_json(results_answer(planned, plan, label)))
             return 0
         built = build_results(store, planned, environment, REPO)
         if args.json:
-            print(as_json(results_answer(planned, plan, store, built.results_id)))
+            answer = results_answer(planned, plan, label, store, built.results_id)
+            print(as_json(answer))
             return 0
     except RESULTS_ERRORS as error:
         for problem in str(error).splitlines():
@@ -973,6 +976,7 @@ def _states(states: Iterable[str]) -> str:
 
 def plan_answer(study: Study, plan: Plan) -> PlanAnswer:
     """Return a plan as `forge plan --json` answers, every input in full (EXP-5)."""
+    label = labels(study.variations)
     return PlanAnswer(
         format=PLAN_FORMAT,
         study=plan.study,
@@ -989,6 +993,7 @@ def plan_answer(study: Study, plan: Plan) -> PlanAnswer:
         runs=tuple(
             RunAnswer(
                 variation=run.variation,
+                variation_label=label[run.variation],
                 replicate=run.replicate,
                 run_id=run.inputs.run_id,
                 packing_id=run.inputs.identity.packing_id,
@@ -1004,13 +1009,15 @@ def plan_answer(study: Study, plan: Plan) -> PlanAnswer:
 def results_answer(
     study: PlannedStudy,
     plan: Plan,
+    label: Mapping[str, str],
     store: Path | None = None,
     results_id: str | None = None,
 ) -> ResultsAnswer:
     """Return a study's results as `forge results --json` answers.
 
     They're read from the results folder in the store, so they're what a paper
-    would cite. Without one, no run is done.
+    would cite. Without one, no run is done. `label` has each variation's label, by
+    its name.
     """
     values: Mapping[str, Values] = {}
     statistics: dict[str, dict[str, str]] = {}
@@ -1045,6 +1052,7 @@ def results_answer(
         variations=tuple(
             VariationResults(
                 name=variation.name,
+                label=label[variation.name],
                 runs=tuple(
                     RunResults(
                         replicate=replicate,

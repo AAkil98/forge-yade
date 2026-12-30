@@ -67,6 +67,9 @@ class VariationResults(Model):
     name: Text
     """The variation's name (EXP-3)."""
 
+    label: Text
+    """What sets it apart from the others, for people (decision 0041)."""
+
     runs: Annotated[tuple[RunResults, ...], Field(min_length=1)]
     """Every run of it, by replicate, whether it's done or not."""
 

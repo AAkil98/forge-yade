@@ -3,7 +3,7 @@
 - **Between:** the `forge` commands → the app, and any other program that starts
   them (§5.5)
 - **Requirements:** APP-29, APP-30, APP-31, ARCH-10, ARCH-11, EXP-9, EXP-11
-- **Made by:** decisions 0036 to 0038
+- **Made by:** decisions 0036 to 0038, and 0041
 - **Version:** each kind of answer has its own, in its `format` key:
   `run-events/1`, `plan/1` and `study-results/1`. Readers refuse versions they don't
   know (ARCH-11)
@@ -82,11 +82,15 @@ It launches nothing and writes nothing.
 | `study` | the study's name |
 | `core_time` | how long all its runs should take together, in s, as the study's file says |
 | `packings` | each packing: its `packing_id`, `state`, `expected_time` and `inputs` |
-| `runs` | each run: its `variation`, `replicate`, `run_id`, `packing_id`, `state`, `expected_time` and `inputs` |
+| `runs` | each run: its `variation`, `variation_label`, `replicate`, `run_id`, `packing_id`, `state`, `expected_time` and `inputs` |
 
 - **The states** are `new`, `done`, `failed`, and `stale`, which is made with other
   simulation code (EXP-7). `forge run` launches the new ones, and the others only
   with `--retry-failed` and `--rerun-stale`. A run that's under way is `new` here.
+- **`variation`** is the variation's name, which stored results use, such as
+  `material.eps_crack_onset=0.0003`. **`variation_label`** says the same to people:
+  `Cracking strain 0.03 %`. It's for showing only: its words can change, and no two
+  of a study's variations have the same one.
 - **`expected_time`** is in s, for one at a time. It's the mean of how long the same
   ones took before, on a computer with this CPU, whatever code made them:
 
@@ -112,8 +116,9 @@ they're there already (decision 0013). No simulation starts.
 | `study` | the study's name |
 | `test` | its kind of test: the folder in `catalog/tests/` whose `test.toml` says what each result is, and in which unit |
 | `results_id` | the results are in `results/<study>/<results-id>/` in the data store |
-| `variations` | each variation, in the study's order: its `name`, `runs`, `mean` and `std` |
+| `variations` | each variation, in the study's order: its `name`, `label`, `runs`, `mean` and `std` |
 
+- **`name` and `label`** are the plan's `variation` and `variation_label` (§3).
 - **`runs`** has every run of the variation, by replicate: its `replicate`, `run_id`,
   `state` and, if it's done, its `values`. The states are those of `forge plan`
   (§3). A run that's under way is `new` here too.
