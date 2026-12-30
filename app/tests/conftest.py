@@ -135,6 +135,33 @@ STUDY = "m1-regression"
 """The study whose answers the examples hold."""
 
 
+def results_example(name: str) -> str:
+    """Return what a real forge answered to `forge results --json`."""
+    return (ANSWERS / "study-results" / "1" / f"{name}.json").read_text("utf-8")
+
+
+def make_curves(answer: str, runs: Path) -> None:
+    """Make a folder for each simulation that an answer has results of.
+
+    Each has the example's files, and a curve of its own: three points, up and down
+    again, higher for each one that follows.
+    """
+    done = [
+        run["run_id"]
+        for variation in json.loads(answer)["variations"]
+        for run in variation["runs"]
+        if run["state"] == "done"
+    ]
+    for number, name in enumerate(done, 1):
+        folder = runs / name
+        shutil.copytree(EXAMPLES / "complete-run", folder)
+        shutil.copytree(EXAMPLES / "snapshots", folder / "snapshots")
+        rows = [(0, 0.0, 0.0), (100, -0.005, -1e6 * number), (200, -0.01, -5e5)]
+        lines = [f"{step},{step * 1e-7},{x},{y}\n" for step, x, y in rows]
+        header = "step,time,axial_strain,axial_stress\n"
+        (folder / "series.csv").write_text(header + "".join(lines), encoding="utf-8")
+
+
 @dataclass(frozen=True)
 class StandIn:
     """A folder with a stand-in for forge, which does what the test says."""
@@ -154,8 +181,23 @@ class StandIn:
         (self.told / "refusal.txt").unlink(missing_ok=True)
         shutil.copy(ANSWERS / "plan" / "1" / f"{name}.json", self.told / "plan.json")
 
+    def finds(self, name: str) -> None:
+        """Have it answer `forge results` with one of the examples."""
+        answer = results_example(name)
+        (self.told / "results.json").write_text(answer, encoding="utf-8")
+        make_curves(answer, self.runs)
+
+    def finds_again(self) -> None:
+        """Have it answer once more, after it refused."""
+        (self.told / "refusal.txt").unlink()
+
+    def holds_back(self) -> Path:
+        """Have it wait before it gives results, until the file returned is gone."""
+        (self.told / "hold").touch()
+        return self.told / "hold"
+
     def refuses(self, why: str) -> None:
-        """Have it fail to plan."""
+        """Have it fail to plan, and to give results."""
         (self.told / "refusal.txt").write_text(why, encoding="utf-8")
 
     def tells(self, name: str) -> None:

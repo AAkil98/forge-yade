@@ -43,8 +43,10 @@ def usual_at_once(cores: int) -> int:
 class StartStudy(QDialog):
     """Which study to start, how much of it, and how many simulations at once."""
 
-    def __init__(self, forge: Forge, parent: QWidget | None = None) -> None:
-        """List the studies, and look at the first."""
+    def __init__(
+        self, forge: Forge, parent: QWidget | None = None, study: str | None = None
+    ) -> None:
+        """List the studies, and look at the first, or at the one that's named."""
         super().__init__(parent)
         self.setWindowTitle("Start a study")
         self.setFixedWidth(WIDTH)
@@ -57,6 +59,8 @@ class StartStudy(QDialog):
         self._timer.timeout.connect(self._answered)
         self._make_widgets()
         self.finished.connect(self._leave)
+        if study is not None:
+            self.study.setCurrentText(study)
         self.look()
 
     def _make_widgets(self) -> None:

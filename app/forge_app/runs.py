@@ -100,6 +100,31 @@ class Run:
         return int(np.abs(taken - step).argmin())
 
 
+@dataclass(frozen=True)
+class Curve:
+    """A finished simulation's curve."""
+
+    x: Measured
+    y: Measured
+
+
+def read_test(tests: Path, kind: str) -> dict[str, Any]:
+    """Read what a kind of test is; whatever is wrong raises."""
+    if not NAME.fullmatch(kind):
+        message = f"{kind!r} isn't the name of a kind of test"
+        raise ValueError(message)
+    test = tomllib.loads((tests / kind / "test.toml").read_text(encoding="utf-8"))
+    _check_format(test, TEST_FORMAT, "test.toml")
+    return test
+
+
+def read_curve(folder: Path, test: Mapping[str, Any]) -> Curve:
+    """Read a finished simulation's curve; whatever is wrong raises."""
+    measures = {test["curve"][axis]["measure"] for axis in ("x", "y")}
+    _, columns = _series(folder / "series.csv", sorted(measures), running=False)
+    return Curve(_axis(test, "x", columns), _axis(test, "y", columns))
+
+
 def open_run(folder: Path, tests: Path) -> Run:
     """Read a run's folder. `tests` holds a folder for each kind of test."""
     if not (folder / "inputs.json").is_file():
@@ -125,16 +150,11 @@ def open_run(folder: Path, tests: Path) -> Run:
 def _read(folder: Path, tests: Path) -> Run:
     """Read what `open_run` returns; whatever is wrong raises."""
     inputs = _json(folder / "inputs.json")
-    kind = inputs["identity"]["protocol"]["loading"]
-    if not NAME.fullmatch(kind):
-        message = f"{kind!r} isn't the name of a kind of test"
-        raise ValueError(message)
     # In this order: a run that ends in between has its ending by then.
     held = _held(folder)
     ending = _ending(folder)
     running = held and ending is None
-    test = tomllib.loads((tests / kind / "test.toml").read_text(encoding="utf-8"))
-    _check_format(test, TEST_FORMAT, "test.toml")
+    test = read_test(tests, inputs["identity"]["protocol"]["loading"])
     frames = _frames(folder, running=running)
     steps, columns = _series(
         folder / "series.csv", list(test["measures"]), running=running

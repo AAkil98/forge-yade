@@ -26,6 +26,10 @@ class Theme:
     """A curve."""
     faint_line: str
     """The part of a curve that's still to come."""
+    series: tuple[str, ...]
+    """What tells a study's variations apart, in the order of its file. Next to each
+    other they can also be told apart by people who see colours differently, so the
+    order matters. There are no more: a ninth would look like one of these."""
 
 
 LIGHT = Theme(
@@ -36,6 +40,10 @@ LIGHT = Theme(
     axis="#c2c2c2",
     line="#257de0",
     faint_line="#b6d5f8",
+    series=(
+        *("#257de0", "#f47230", "#00b894", "#f2a600"),
+        *("#ee7fac", "#008a17", "#6a4ce2", "#ec4647"),
+    ),
 )
 DARK = Theme(
     surface="#191919",
@@ -45,6 +53,10 @@ DARK = Theme(
     axis="#474747",
     line="#338ced",
     faint_line="#0e3d7e",
+    series=(
+        *("#338ced", "#e76624", "#00a888", "#d28e05"),
+        *("#e24d8b", "#0aac23", "#9887ef", "#eb6263"),
+    ),
 )
 
 Ramp = tuple[str, ...]

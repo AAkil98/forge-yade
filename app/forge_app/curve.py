@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from PySide6.QtWidgets import QWidget
 
     from forge_app.colours import Theme
-    from forge_app.runs import Measured, Run
+    from forge_app.runs import Run
 
 
 class CurveView(pg.PlotWidget):  # type: ignore[misc]  # pyqtgraph has no type information
@@ -31,13 +31,7 @@ class CurveView(pg.PlotWidget):  # type: ignore[misc]  # pyqtgraph has no type i
         super().__init__(parent)
         self.setMinimumSize(300, 240)
         self.setAccessibleName("The test's curve")
-        plot = self.getPlotItem()
-        plot.setMenuEnabled(False)
-        plot.hideButtons()
-        plot.setMouseEnabled(x=False, y=False)
-        plot.showGrid(x=True, y=True, alpha=0.25)
-        for side in ("left", "bottom"):
-            plot.getAxis(side).enableAutoSIPrefix(enable=False)
+        plot = still(self)
         self._whole = plot.plot(antialias=True)
         self._past = plot.plot(antialias=True)
         self._under_mouse = pg.InfiniteLine(angle=90, movable=False)
@@ -53,8 +47,8 @@ class CurveView(pg.PlotWidget):  # type: ignore[misc]  # pyqtgraph has no type i
         self._run = run
         self._whole.setData(run.x.values, run.y.values)
         plot = self.getPlotItem()
-        plot.setLabel("bottom", _title(run.x))
-        plot.setLabel("left", _title(run.y))
+        plot.setLabel("bottom", titled(run.x.label, run.x.unit))
+        plot.setLabel("left", titled(run.y.label, run.y.unit))
         plot.autoRange(padding=0.04)
         self.go_to(row)
 
@@ -68,16 +62,12 @@ class CurveView(pg.PlotWidget):  # type: ignore[misc]  # pyqtgraph has no type i
 
     def set_theme(self, theme: Theme) -> None:
         """Take the window's colours."""
-        self.setBackground(theme.surface)
+        colour_axes(self, theme)
         self._whole.setPen(pg.mkPen(theme.faint_line, width=2))
         self._past.setPen(pg.mkPen(theme.line, width=2))
         self._dot.setBrush(pg.mkBrush(theme.line))
         self._dot.setPen(pg.mkPen(theme.surface, width=2))
         self._under_mouse.setPen(pg.mkPen(theme.axis, width=1))
-        for side in ("left", "bottom"):
-            axis = self.getPlotItem().getAxis(side)
-            axis.setPen(pg.mkPen(theme.axis))
-            axis.setTextPen(pg.mkPen(theme.second_ink))
 
     def row_at(self, place: QPointF) -> int:
         """Return the row whose place along the x axis is nearest, or -1 for none."""
@@ -113,6 +103,27 @@ class CurveView(pg.PlotWidget):  # type: ignore[misc]  # pyqtgraph has no type i
         self.hovered.emit(row)
 
 
-def _title(measured: Measured) -> str:
-    """Return an axis's title, with its unit."""
-    return measured.label + ("" if measured.unit == "1" else f" ({measured.unit})")
+def still(widget: pg.PlotWidget) -> pg.PlotItem:
+    """Have a plot stay as it is under the mouse, and return what it draws on."""
+    plot = widget.getPlotItem()
+    plot.setMenuEnabled(False)
+    plot.hideButtons()
+    plot.setMouseEnabled(x=False, y=False)
+    plot.showGrid(x=True, y=True, alpha=0.25)
+    for side in ("left", "bottom"):
+        plot.getAxis(side).enableAutoSIPrefix(enable=False)
+    return plot
+
+
+def colour_axes(widget: pg.PlotWidget, theme: Theme) -> None:
+    """Give a plot's background and axes the window's colours."""
+    widget.setBackground(theme.surface)
+    for side in ("left", "bottom"):
+        axis = widget.getPlotItem().getAxis(side)
+        axis.setPen(pg.mkPen(theme.axis))
+        axis.setTextPen(pg.mkPen(theme.second_ink))
+
+
+def titled(label: str, unit: str) -> str:
+    """Return a title with its unit, if it has one."""
+    return label if unit == "1" else f"{label} ({unit})"
