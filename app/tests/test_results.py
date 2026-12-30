@@ -22,7 +22,7 @@ from forge_app.window import AWAITED, RESULTS, SHOWN, Window
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QWidget
 
 from tests.conftest import REPO, STUDY, in_menus, make_curves, results_example
 
@@ -151,14 +151,25 @@ def test_a_mean_is_written_to_the_decimal_of_its_scatter(
 
 
 @pytest.fixture
-def page(qtbot: QtBot) -> ResultsPage:
-    """Return the page, without results."""
-    made = ResultsPage()
+def around(qtbot: QtBot) -> QWidget:
+    """Return a window to put the page in.
+
+    One of the page's own could be no larger than the screen.
+    """
+    made = QWidget()
+    made.resize(640, 480)
     qtbot.addWidget(made)
+    return made
+
+
+@pytest.fixture
+def page(qtbot: QtBot, around: QWidget) -> ResultsPage:
+    """Return the page, without results, at a laptop's size."""
+    made = ResultsPage(around)
     made.set_theme(LIGHT)
     made.resize(*LAPTOP)
-    made.show()
-    qtbot.waitExposed(made)
+    with qtbot.waitExposed(around):
+        around.show()
     return made
 
 
@@ -411,6 +422,8 @@ def test_the_table_stays_as_high_as_the_user_makes_it(complete: ResultsPage) -> 
     chosen = complete.table.height()
     assert not seen(complete, last)
     complete.resize(LAPTOP[0], LAPTOP[1] + 50)
+    choose(complete, 1)
+    complete.open_chosen()
     assert complete.table.height() == chosen
 
 
@@ -450,8 +463,8 @@ def window(qtbot: QtBot, stand_in: StandIn, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr("forge_app.window.FOLLOW_TIME", 20)
     made = Window(stand_in.forge)
     qtbot.addWidget(made, before_close_func=_end_study)
-    made.show()
-    qtbot.waitExposed(made)
+    with qtbot.waitExposed(made):
+        made.show()
     return made
 
 
