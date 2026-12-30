@@ -26,7 +26,8 @@ glossary's terms with its meanings (CONCEPT-1).
   1. leave no uncommitted work: finish the unit, or park it as a pushed
      work-in-progress commit on its branch;
   2. rewrite `docs/handoff.md` with the hashes as they are now, and only those
-     that a fresh clone has (a test checks). Record only what git doesn't
+     that a fresh clone has (a test checks, but only a fresh clone from GitHub can
+     fail it: run the quick tier in one). Record only what git doesn't
      show: decisions taken in conversation, approaches dropped, surprises;
   3. document the session's lessons in the repo, next to what they explain;
      propose copying to the knowledge base those that apply across projects

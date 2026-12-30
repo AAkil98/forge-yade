@@ -1,8 +1,10 @@
 # Images
 
 The container images forge runs in (§4 of the spec). Machines pull them by
-the digests pinned in `images.lock` and never build their own (ENV-5). CI
-builds and publishes them (QUAL-8).
+the digests pinned in `images.lock` and never build their own (ENV-5). The
+`images` workflow built and published them (QUAL-8). **It doesn't run any more:** the
+project stopped using CI on 2026-12-30, and the next change to an image has to decide
+first how it's built (decision 0040).
 
 | Image | Definition | Holds |
 |---|---|---|
