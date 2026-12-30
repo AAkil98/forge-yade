@@ -1144,7 +1144,6 @@ def checks(repo: Path, tier: Tier) -> list[tuple[str, Callable[[], bool]]]:
                 *hooks,
                 "tests/integration/run.sh",
                 "tools/app-tests.sh",
-                "tools/ci-tests.sh",
                 *shell_tests,
             ),
         ),

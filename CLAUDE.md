@@ -55,17 +55,18 @@ glossary's terms with its meanings (CONCEPT-1).
   with `--no-verify` only to save unfinished work on a branch.
 - Stage explicit paths. Never `git add -A` or `git add .`: untracked scratch
   files must stay out of commits.
-- Open a pull request whose title is a conventional commit message. The
-  project lead squash-merges it after CI passes, or approves it earlier and lets
-  GitHub merge it then (auto-merge). Never turn that on without their approval
-  of that pull request.
-- GitHub enforces this on `main` (ruleset `main`, no bypass, set
-  2026-12-21): changes only through pull requests, squash merges only, both
-  CI checks passing, and the branch up to date with `main`. Merged branches
+- There's no CI (decision 0040): the checks run on the project lead's Mac. Before a
+  pull request is merged, on its last commit:
+  1. rebase the branch if `main` has moved on, since GitHub no longer asks for it;
+  2. run the full tier, `./forge test`, and `tools/app-tests.sh`. For a branch that
+     changes only documents (`docs/`, and the Markdown files at the top of the
+     repo), the quick tier is enough;
+  3. write in the pull request what ran, on which commit, and how each ended.
+- Open a pull request whose title is a conventional commit message. The project
+  lead squash-merges it once those checks have passed.
+- GitHub enforces this on `main` (ruleset `main`, no bypass, set 2026-12-21):
+  changes only through pull requests, and squash merges only. Merged branches
   delete themselves.
-- CI leaves out the tests that run YADE for a branch that changes only
-  documents: `docs/`, and the Markdown files at the top of the repo (decision
-  0030).
 - Squash merges leave a merged branch's commits out of `main`, so
   `git branch -d` calls it unmerged. Before deleting one with `-D`, check
   that its tip is the head of its merged pull request.

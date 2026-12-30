@@ -110,8 +110,8 @@ checks both, in forge's quick tier.
 
 `tools/app-tests.sh` checks the types, for Linux, a Mac and Windows, and runs the
 tests in `app/tests/`, which open real windows for a few seconds. The commit hook
-runs it for a commit that touches `app/`, and GitHub does the same on each of the
-three systems. The tests read the examples that forge's own tests check, in
+runs it for a commit that touches `app/`. The tests have only run on a Mac since
+2026-12-30, when the project stopped using CI (decision 0040). The tests read the examples that forge's own tests check, in
 `tests/examples/`: a run, plans, events and results. No test starts the real forge:
 `stand_in.py` takes its place, and prints those examples.
 
