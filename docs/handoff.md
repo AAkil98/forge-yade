@@ -3,91 +3,83 @@
 Rewritten at the end of every session (AGENT-2, decision 0002). Its git
 history is the session log.
 
-- **Updated:** 2026-12-28, by Claude, at the session's close
-- **main:** 906351a (#85) · **spec:** spec-v1 (ed0c732),
+- **Updated:** 2026-12-30, by Claude, at the session's close
+- **main:** 0b7530b (#92) · **spec:** spec-v1 (ed0c732),
   amended since by decisions 0003 to 0006, 0008, 0010, 0012 to 0015 and 0021 to
-  0024. Until it's updated, 0029 overrides its §12, and 0030 what it says about
-  CI (QUAL-5, QUAL-8, QUAL-12, §10.5). The host contract is amended by 0007,
+  0024. Until it's updated, 0029 overrides its §12, and 0040 all that it asks of CI
+  (QUAL-5, QUAL-8, QUAL-12, AGENT-1, §10.5). The host contract is amended by 0007,
   0018 to 0021 and 0025; the run-directory contract by 0008, 0009, 0011, 0012,
   0016, 0022, 0026, 0027, 0032, 0033 and 0035; the data store contract (0010) by
-  0013. New: the commands contract, `docs/interfaces/commands.md` (0036, 0037)
-- **Active branch:** `m2/handoff`, with this file only, cut from 906351a. No unit
-  is under way: start the next one from `main`
-- **On `main`, the app's tests fail** on GitHub's Mac and Windows machines since
-  #85. The tests are wrong, not the app: see "Start here"
+  0013. The commands contract, `docs/interfaces/commands.md`, is made by 0036 to 0038
+  and 0041
+- **Active branch:** `m2/handoff`, with this file and two corrections on CI, cut from
+  0b7530b. No unit is under way
+- **There's no CI any more** (decision 0040). `CLAUDE.md` says what runs before a merge
 - **Milestone:** M1 is built, and all five of its criteria pass. Only the spec
   update keeps it open. M2 has its specification, compression as a plugin,
-  snapshots, and a window that starts studies, follows them and stops them.
+  snapshots, and a window that starts studies, follows them, stops them and shows
+  their results.
 
 ## Start here
 
-1. **M2 delivers version 1 of a desktop app,** so that people who use DEM can
-   adopt forge at once for what they already do. It isn't done until the
-   graphical interface is complete (the lead, 2026-12-26). The lead hopes for
-   something working by about 2027-01-01: a tool that people can use, not a demo
-   for its own sake. The spec's §12.2 is no longer M2's plan.
-2. **Machine learning waits for version 2,** under the name *prediction*, with
-   design briefs and learning from lab results (decision 0028). Its first
-   question is still open: what does it learn, and what does it predict? Claude
-   suggested that it learn to stand in for the simulation, from a material's
-   values to what the test measures. The lead hasn't answered that.
-3. **Coding starts now** (decision 0029), from
-   `docs/spec/graphical-interface.md`.
-4. **Don't touch `docs/spec/project.md` until the lead says go.** That includes
-   proposing to lift the hold. Until then its §12 is out of step, and section 6
-   of the interface's spec lists the edits it needs. Its update then closes M1,
-   tagged `spec-v2`, and anything of M1's that remains moves to M2.
+**The next session opens with a brainstorm with the lead, not with a unit** (the lead,
+2026-12-30). Do the opening checks, report in five lines, and start talking. The
+subjects:
 
-**The window comes first now** (the lead, 2026-12-27, decision 0034). The lead
-expected the interface to be under way already, and found that the work before it
-showed nothing. So keep what can be seen moving. The order is the window,
-bending, the strain inside, calibration.
+1. **the studies spec.** Seven questions to settle, each with a suggestion, are in
+   `~/code/drafts/forge-yade-studies-spec-notes-2026-12-30.md`. Read them first, with
+   "For the studies spec" below. Nothing in them is decided;
+2. **heat.** The lead would like to go past mechanical tests, to thermal and
+   thermomechanical ones. Nothing in the repo does that. YADE's own engine for heat
+   isn't in our image: it was built without it (checked on arm64). The notes have the
+   two ways out, and what each costs;
+3. **which systems to support.** The lead's main focus is this Mac, and starting with
+   Mac users is fine as long as the work moves towards a complete first release. Linux
+   and Windows are undecided;
+4. **what comes first after it.** Decision 0034's order is the window, bending, the
+   strain inside, calibration. The window's three parts are done, so bending is next
+   unless the brainstorm changes that.
 
-**The window's first two parts are done** (decision 0034's point 4). It opens any
-simulation, starts a study, says how long that should take, follows it live, and
-stops it or leaves it to finish: #82 to #85, decisions 0034 to 0037.
-`app/README.md` says how to use it.
+**One unit is left over from this session,** offered and not approved: results made by
+an earlier version of forge, marked as such (APP-23). The page only says today how many
+specimens are missing for that reason.
 
-**First, repair the app's tests on GitHub.** A small unit, proposed at the close and
-not yet approved. #85 was merged before Claude had passed on that two of its checks
-had failed, and `main` doesn't require them. Both faults are in
-`app/tests/test_start.py`, and both were confirmed on the Mac:
+**What holds until the lead says otherwise:**
 
-- **`test_it_says_how_long_a_study_should_take_before_it_starts`** asks for four
-  simulations at once. GitHub's Mac has three cores, and the dialog offers no more
-  than there are. Have the test say how many cores there are;
-- **the type check for Windows** finds no `os.killpg` and no `signal.SIGKILL` there.
-  `mypy --platform win32` shows the same on any computer, in seconds. The tests come
-  after it in the workflow, so **on Windows nothing of #85 has been tested yet**: more
-  may turn up;
-- **worth adding to `tools/app-tests.sh`:** that type check, for all three systems.
+- **M2 delivers version 1 of a desktop app,** so that people who use DEM can adopt forge
+  at once for what they already do. It isn't done until the graphical interface is
+  complete (the lead, 2026-12-26). The spec's §12.2 is no longer M2's plan.
+- **Machine learning waits for version 2,** under the name *prediction*, with design
+  briefs and learning from lab results (decision 0028). Its first question is still
+  open: what does it learn, and what does it predict? Claude suggested that it learn to
+  stand in for the simulation, from a material's values to what the test measures. The
+  lead hasn't answered that.
+- **Don't touch `docs/spec/project.md` until the lead says go.** That includes proposing
+  to lift the hold. Until then its §12 is out of step, and section 6 of the interface's
+  spec lists the edits it needs. Its update then closes M1, tagged `spec-v2`, and
+  anything of M1's that remains moves to M2.
+- **Keep what can be seen moving** (the lead, 2026-12-27, decision 0034).
 
-**Then the window's third part: a study's results** (the interface spec's §2.2): every
-specimen's curve, each variation's mean and scatter, and lab numbers beside them if
-there are any. It isn't proposed yet. To settle first:
-
-- `forge results` only answers in words, and writes the results' files (decision
-  0013). The app needs its answer in JSON, with a schema and a place in the commands
-  contract (APP-30);
-- curves of several specimens in one picture are new to `curve.py`.
-
-**What the window can't do yet,** beside that (0037 has more):
+**What the window can't do yet** (0037 and 0039 have more):
 
 - pick up a study that still runs when it's opened again. Starting that study again
   shows it, since its simulations are then *run by another forge*;
 - compare the memory that a study needs with what Docker has (8 GB on this Mac). Ten
   of `benchmark`'s at once need 20 GB;
-- say well how long many at once take: it goes by how long each took before. With more
-  going on, 20 s became 33 to 36;
-- read projects of the user's own: the studies are the repo's (APP-34).
+- say well how long many at once take: it goes by how long each took before;
+- show the lab's numbers beside the simulations', since forge has no format for them;
+- export, make the report, open a specimen in ParaView, or go on to a paper or to
+  calibration from the results;
+- read projects of the user's own: the studies are the repo's (APP-34);
+- start a study or show results on Windows. It says so there.
 
 **To try the window with real simulations,** without the real store:
 `~/code/drafts/forge-yade-window-trials-2026-12-28/`. `trial.py` starts, stops, closes
-or kills, and takes pictures. `faults.py` puts 17 faults in and says which the tests
-catch. Three finished runs to open are in
-`~/code/drafts/forge-yade-window-runs-2026-12-27/`, with `look.py`, which takes
-pictures in light or dark. **Look at the pictures after any change to what's shown:**
-twice now they showed a fault that the tests had missed.
+or kills, and takes pictures. This session's scripts are in
+`~/code/drafts/forge-yade-session-tools-2026-12-30/`: pictures of the results page and of
+the README, and faults to put into the labels and the page. **Look at the pictures after
+any change to what's shown:** they've shown faults that the tests had missed. The study
+`bond-strength` is small enough for it: 12 simulations, about ten minutes of computing.
 
 **The strain inside the specimen waits until after bending,** as a decision of
 its own. It was proposed on 2026-12-26, and **its two questions have no answer
@@ -128,10 +120,9 @@ What was proposed:
 
 **Then the demo's ten runs are made again,** once, in the real store, and its
 exhibits rebuilt: a unit of its own. Until then every stored run is stale and
-`forge paper check demo` fails. Nothing in CI minds. Don't launch
-`m1-cube-compression` into the real store before that. The window now lists that
-study like any other, and starts it in the store that `forge.local.env` names. The
-lead was told.
+`forge paper check demo` fails (checked on 2026-12-30). Don't launch
+`m1-cube-compression` into the real store before that. The window lists that study like
+any other, and starts it in the store that `forge.local.env` names. The lead was told.
 
 **Worth knowing:**
 
@@ -147,17 +138,14 @@ lead was told.
   network or the user's other files. It needs the sealed engine as the app
   starts it. The contract's §8 lists what a stranger's plugin still needs.
 
-**Alongside, the Windows trials** (§4.5's question 1). The lead has to be at
-that computer. Claude offered to prepare a short list of commands to run there,
-and hasn't yet. They have to be answered before the window starts a study on
-Windows (0034). Until then the app says there that it can't.
+**The Windows trials** (the interface spec's §4.5, question 1) wait for the choice of
+systems. The lead has to be at that computer, and they have to be answered before the
+window starts a study there (0034). Claude offered a short list of commands to run, and
+hasn't prepared it.
 
 **How the lead likes to work on a spec:** one question at a time, in plain
 words, with a recommendation and what it costs. Nothing is drafted until its
 questions are settled.
-
-**Not shown yet:** the app on a real Windows or Linux computer. Its tests pass on
-GitHub's, which draw without a graphics chip.
 
 ## What was decided on the app, beyond its spec
 
@@ -165,7 +153,8 @@ GitHub's, which draw without a graphics chip.
   - building YADE for Windows or the Mac itself: too risky;
   - an app that only shows results, with simulations to install later: people
     want it working from the start;
-  - anything that serves the Mac only, since most people use Windows;
+  - anything that serves the Mac only, since most people use Windows. **Softened on
+    2026-12-30:** Mac users first is fine. See "Start here";
   - leaving calibration to a second version;
   - naming a material or a kind of test in the app's code.
 - **How long a study should take** comes from the same study's finished simulations
@@ -202,9 +191,9 @@ closing M1 needs:
   - EXP-10: the runner also uses pydantic, not only the standard library.
     Appendix A's check of its imports doesn't exist yet: write it with the
     update;
-  - §10.5's CI times are out of date: see "CI and the quick tier". Nothing
-    enforces QUAL-5's 15 min. QUAL-8's "every pull request" is out of date since
-    #65: CI checks each commit once;
+  - all that it says about CI: decision 0040 lists the requirements. §4's diagrams and
+    tables name it too, and so does ENV-5's way to a new image, which has no
+    replacement yet;
   - minor: the regression reference was made at a commit that isn't on `main`
     (note it in 0024); 0009 cites CAL-6 for CAL-7; §5.3's layout; and
     `catalog/packings/cube-50mm.toml` points to this file, which is rewritten.
@@ -239,72 +228,52 @@ closing M1 needs:
 - **Criterion 4:** see "The comparison with amd64". **Criterion 5:** see "For
   the benchmark".
 - **The integration tier** passed at af9bce6, on the Mac and on Linux. QUAL-5
-  asks for it at each milestone gate: `./forge test --integration` on the Mac,
-  and its workflow, started by hand, for Linux. Docker only: Podman waits for a
-  machine that needs it (decision 0025).
+  asks for it at each milestone gate: `./forge test --integration` on the Mac. For
+  Linux it was a workflow, which doesn't run any more (0040). Docker only: Podman waits
+  for a machine that needs it (decision 0025).
 - **28 requirements are cited by no test,** all for later milestones. A citation
   shows that a test exists, not that it covers what Appendix A promises: #67
   checked the first only, and the gate reader found the gaps that #71 filled.
 
-## CI and the quick tier
+## The checks, without CI
 
-- **Since decision 0030,** a branch that changes only documents gets the quick
-  tier in CI. The first such push, this handoff's, took 65 s on arm64 and 77 s
-  on amd64, against 9 to 13 min. The log says that the YADE tests were left out.
-- **Auto-merge is on** (the lead, 2026-12-26). The lead's approval of a pull
-  request is still needed before turning it on for that one:
-  `gh pr merge <number> --auto --squash`.
-- **The quick tier takes 28 s on the Mac,** down from 58: its tests run in six
-  processes (#73). About half of the tests' time goes to reading the repo
-  through Docker's file sharing: on a copy inside the container they took 9.6 s
-  instead of 20. Not done, since it would test a copy.
-- **A CI job's time,** measured on ten commits, before and since #73 and #74:
-
-  | Part | arm64 | amd64 |
-  |---|---|---|
-  | Start up and download the image | 0.6 min | 0.6 min |
-  | Checks and plain tests | 0.9, now 0.4 min | 1.0, now 0.4 min |
-  | Simulation tests | 2.4, now 0.7 min | 2.1, now 0.7 min |
-  | Regression test | 5.1 to 5.7 min | 4.5 to 9.3 min |
-
-  The slowest job took 14.9 min, of QUAL-5's 15. #74's own took 8.8 and 7.5. The
-  same slow runner should now take about 13.
-- **With snapshots,** #81's jobs took 8.9 min on arm64 and 12.6 on amd64. The
-  regression test took 5.6 and 8.5 of them, both within the ranges above. On the
-  Mac it went from 153 to 163 s.
-- **#85's jobs** took 8.4 min on amd64 and 9.4 on arm64, and the app's tests about a
-  minute on each system.
-- **A commit that touches `app/` takes about 70 s** in the hook: the app's tests are now
-  about half of that, most of it opening windows. With a process for each test file, side
-  by side, they take 19 s.
-- **The regression test is over half of a job.** It uses all four CPUs, and its
-  spread on amd64 explains nearly all of a job's. A second one of the same size
-  won't fit in 15 min on a slow runner. A job for each regression study would
-  solve it, but changes the checks that `main` requires, and §10.5.
+- **Why there's none** is in decision 0040. The lead's word: it's developed for local
+  use, and it's enough that it works here. Don't propose CI again.
+- **Times on this Mac:** the quick tier about half a minute, the full tier 4 min, of
+  which the regression test is 2 min 45 s, and the app's tests 45 s.
+- **Run the full tier in a copy,** made with `git clone --no-hardlinks` and set to the
+  commit. Work can go on in the checkout meanwhile.
+- **What GitHub still enforces on `main`:** pull requests and squash merges, nothing about
+  tests. Auto-merge has nothing left to wait for, so don't use it.
+- **After a squash merge, move the next branch** with
+  `git rebase --onto origin/main <the old base> <branch>`. If
+  `git diff --quiet <the tested commit> HEAD` then finds no difference, the tests still
+  count: the files are the same.
+- **The test of this file's hashes is weaker now.** It passes on this Mac with a commit
+  that only this Mac has. Check the handoff in a fresh clone from GitHub, as `CLAUDE.md`
+  says. A stricter test would ask that each hash is on a branch of `origin`: proposed
+  here, not approved.
+- **What doesn't run any more, beside the tests:** building images, and removing old ones.
+  Candidate images stay in the registry. Nothing needs a new image today. Bending
+  probably won't, but heat might.
 
 ## Waiting on the lead
 
+- the brainstorm's four subjects, above;
 - the two questions on the strain inside, above: not needed before bending;
-- the go for repairing the app's tests, above;
-- whether `main` should require the app's tests (0034). Claude recommends it, all the
-  more since #85 was merged with two of them failing. But the workflow has to change
-  first, in a small unit: it runs only for a push that touches the app, so any other
-  pull request would wait for it without end;
 - opening one run's snapshots in ParaView, above;
 - the go for the project spec's update;
-- the trials on their Windows computer, before the window starts studies there;
+- the trials on their Windows computer, if Windows stays;
 - **for the app, not urgent:** someone who knows DEM, had no part in forge-yade
-  and can take the success test, ideally on Windows; before the public release,
-  applying to the SignPath Foundation and joining Apple's developer programme;
+  and can take the success test; before the public release, joining Apple's developer
+  programme, and applying to the SignPath Foundation if Windows stays;
 - whether to post the bug report on YADE's checkpoints, drafted in
   `~/code/drafts/yade-bug-cpmphys-not-saved.md`. Posting is public;
 - which lessons to copy to the knowledge base: see the end of this file;
 - the size of §6.2's density sweep, if M2 keeps it: 42 runs are too few for a
   2% margin at 3% scatter;
 - how a study's override of a material value is credited;
-- whether to exempt `forge check` from needing a data store;
-- around 2027-01-17, one more dry-run report of the image pruning, then a
-  one-line pull request so the weekly run deletes.
+- whether to exempt `forge check` from needing a data store.
 
 Set aside by the lead, so don't raise them: **a backup of the data stores**
 (2026-12-24). `~/data/forge-yade` holds the only copy of the runs behind the
@@ -467,7 +436,12 @@ committed exhibits, so look twice before deleting anything there.
   - CPM's contacts never damage in compression in the pinned YADE. `epsSoft`,
     off by default, is the first remedy, by decision record;
   - `main`'s ruleset hasn't been tested by a direct push;
-  - nobody has run the app on a real Windows or Linux computer;
+  - nobody has run the app on a real Windows or Linux computer. Its tests last passed on
+    GitHub's on 2026-12-30, for #89;
+  - `forge results` on a study of hundreds of runs wasn't timed;
+  - why GitHub gave this repo no machine for two hours on 2026-12-30 isn't known. Claude
+    named one cause after another, and the last, a used-up budget, is doubtful too: the
+    machines came back without a change to it;
   - the window hasn't followed a run at M1's normal speed, about 4 minutes, only the
     regression study's, which take 20 to 35 s;
   - that a study outlives the app (APP-31) was tried by hand on the Mac, and is tested
@@ -487,26 +461,23 @@ committed exhibits, so look twice before deleting anything there.
     `tests/unit/test_imports.py` (its `existing()` says why);
   - check that a pull request is still open before pushing to it: a push after
     the merge brings its deleted branch back;
-  - a workflow file GitHub can't read shows only as a failed run of 0 s. Lint
-    it first: `docker run --rm --network none -v "$PWD":/repo:ro -w /repo
-    rhysd/actionlint .github/workflows/<file>`;
   - clone with `git clone --no-hardlinks` to run studies from a copy on the same
     disk. A plain local clone shares git's files through hard links, which
     Docker can't open: `forge run` made the packings, then stopped;
   - when the hook refuses a commit, the commands after it still run unless they
     are chained to it. #81 was opened without its last commit that way;
-  - `gh pr checks --watch` gives up when the connection drops, with checks still
-    pending. Look at the checks themselves before believing that it ended;
-  - **`gh pr merge` and the green button don't wait for the app's tests.** Tell the lead
-    how all the checks ended before they merge;
+  - **nothing stops a merge while the tests fail.** Tell the lead how all of them ended
+    before they merge;
+  - words that people read don't belong in a file that a fingerprint covers: labels in
+    `schemas/catalog.py` would have made every stored run stale
+    (`config/labels.py` says why);
   - a study that's left to finish without the window keeps a small folder,
     `forge-app-…`, in the system's temporary folder. The system clears it.
 - **Leftovers:**
   - on the Mac: the arm64 images, the TeX image under two digests, gitleaks'
     (78 MB) and actionlint's (152 MB);
-  - the store holds 368 runs and 341 packings, 72 MB, the benchmark's and the
-    regression reference's included. All are stale since #80, and #83 changed the
-    simulation's code once more. 18 of the runs are
+  - the store holds 368 runs and 341 packings, 68 MB, the benchmark's and the
+    regression reference's included. All are stale since #80. 18 of the runs are
     from the pilot's first attempt, before decision 0016;
   - branches: `main`, `m2/handoff` and the parked `m1/studies-spec`. The merged ones
     are deleted;
@@ -543,8 +514,8 @@ committed exhibits, so look twice before deleting anything there.
 
 ## Lessons for the knowledge base (decision 0004)
 
-Proposed, not copied yet. The nineteen before them are all copied. The last six are
-from 2026-12-28.
+Proposed, not copied yet. The nineteen before them are all copied. Those from 26 on are
+from 2026-12-30.
 
 1. YADE's `O.save` leaves out part of CPM's contact state, so a resumed run is
    wrong without any warning. Before relying on a simulator's checkpoints,
@@ -590,7 +561,7 @@ from 2026-12-28.
 16. VTK crashes if OpenGL is older than it needs. Compare Qt's
     `context().format().version()` before starting VTK. On a Windows machine
     without a graphics chip, Qt's `opengl32sw.dll` can draw instead, but says
-    that it has 3.0 only: `.github/workflows/app.yml` has what it takes.
+    that it has 3.0 only: `.github/workflows/app.yml` had what it takes, up to #89.
 17. VTK deletes what it holds on the graphics chip whenever Python frees it, by
     number, in the context that is current by then. Another window's drawing has
     the same numbers, and goes blank. So VTK has to let go as Qt's context goes
@@ -619,3 +590,15 @@ from 2026-12-28.
 25. Put faults into new code on purpose and see which the tests catch. It takes 20 s for
     17 if each runs only the tests that should notice, several at a time, with a time
     limit. It found two holes that reading the tests hadn't.
+26. When you put faults into code to see which the tests catch, run once with no fault. A
+    trial whose set-up was broken failed every time, and looked like a perfect score.
+27. If results are kept by a fingerprint of the code, keep the words that people read out
+    of the files it covers. Otherwise a corrected label makes them all stale.
+28. Have pytest-qt fail on Qt's own warnings: `qt_log_level_fail = "WARNING"`. They name
+    real mistakes, such as a negative height, that otherwise only a terminal shows.
+29. A test that opens a window leans on the screen: a small one makes the window smaller,
+    and the real mouse pointer, resting over it, sends it events. Set the sizes that the
+    test needs, and send it events of its own.
+30. When jobs stay queued on GitHub Actions for ten minutes, look into it at once instead
+    of watching. Compare with a busy public project's jobs, to tell whether it's only you,
+    and look at the account's budgets. Name a cause only once something confirms it.
