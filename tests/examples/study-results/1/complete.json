@@ -1,0 +1,173 @@
+{
+  "format": "study-results/1",
+  "study": "m1-regression",
+  "test": "uniaxial-compression",
+  "results_id": "4ab3a396481663f835ec681f367b4ea8cd926f7c7489365eb7b37eadbe1bdd89",
+  "variations": [
+    {
+      "name": "base",
+      "runs": [
+        {
+          "replicate": 1,
+          "run_id": "95cbdd93addd969462aaed8acc7e31da8e87eab34c336cdd3209f03ec51855b9",
+          "state": "done",
+          "values": {
+            "peak_stress": 6558531.764178601,
+            "strain_at_peak": 0.004948062034597714,
+            "elastic_modulus": 1989965703.299027
+          }
+        },
+        {
+          "replicate": 2,
+          "run_id": "538e0350db82ca33b97bc2546d55159e848f1674b4878d8ce4033d91514ea48d",
+          "state": "done",
+          "values": {
+            "peak_stress": 6972434.402105164,
+            "strain_at_peak": 0.005315823401926908,
+            "elastic_modulus": 1874731932.107497
+          }
+        },
+        {
+          "replicate": 3,
+          "run_id": "2ec1ec223a4efbad340f3a835810c7b3509ce7316761d7d3db58e7ae33b9876f",
+          "state": "done",
+          "values": {
+            "peak_stress": 7337800.134318831,
+            "strain_at_peak": 0.005182091996145167,
+            "elastic_modulus": 1953904314.8254023
+          }
+        },
+        {
+          "replicate": 4,
+          "run_id": "534e024fb677c901b9baf3af21f4b171d4148786fdd6946faf0524ee96326984",
+          "state": "done",
+          "values": {
+            "peak_stress": 7338449.001967093,
+            "strain_at_peak": 0.006251943247066861,
+            "elastic_modulus": 1877622047.2763932
+          }
+        }
+      ],
+      "mean": {
+        "peak_stress": 7051803.825642422,
+        "strain_at_peak": 0.005424480169934163,
+        "elastic_modulus": 1924055999.37708
+      },
+      "std": {
+        "peak_stress": 371293.31518362404,
+        "strain_at_peak": 0.000572196849496721,
+        "elastic_modulus": 57224664.047024615
+      }
+    },
+    {
+      "name": "material.eps_crack_onset=0.0003",
+      "runs": [
+        {
+          "replicate": 1,
+          "run_id": "06a74a23cea52c500ea4400f7f5039827d135c94e4fd62b85dc6d2dbf0a9d3cf",
+          "state": "done",
+          "values": {
+            "peak_stress": 8841841.959438412,
+            "strain_at_peak": 0.0064525403559281685,
+            "elastic_modulus": 2112929354.4700172
+          }
+        },
+        {
+          "replicate": 2,
+          "run_id": "3cff1f6d3322854c4ef46b1f1a346e85d86438fbfed8b38cd8a798ff8383cd81",
+          "state": "done",
+          "values": {
+            "peak_stress": 9384744.349780658,
+            "strain_at_peak": 0.006552838910551451,
+            "elastic_modulus": 2035499564.2950535
+          }
+        },
+        {
+          "replicate": 3,
+          "run_id": "da0f490ae418194960b79b4e2d73a666410abc88c96532d772218601791b6899",
+          "state": "done",
+          "values": {
+            "peak_stress": 9856716.305516817,
+            "strain_at_peak": 0.006619704614430512,
+            "elastic_modulus": 2113329905.078013
+          }
+        },
+        {
+          "replicate": 4,
+          "run_id": "a60c7711b31430bc2440e34428c9ff75e91149576c5eb946623ff17919c7d727",
+          "state": "done",
+          "values": {
+            "peak_stress": 9831830.265085576,
+            "strain_at_peak": 0.007355227349490384,
+            "elastic_modulus": 2052835195.8222406
+          }
+        }
+      ],
+      "mean": {
+        "peak_stress": 9478783.219955366,
+        "strain_at_peak": 0.0067450778076001295,
+        "elastic_modulus": 2078648504.916331
+      },
+      "std": {
+        "peak_stress": 476799.43781071226,
+        "strain_at_peak": 0.00041252670830854547,
+        "elastic_modulus": 40439807.80708848
+      }
+    },
+    {
+      "name": "material.rel_ductility=4.0",
+      "runs": [
+        {
+          "replicate": 1,
+          "run_id": "8336c6539c5b4164e7bc1f74651dac8004b4736d864033fa0e196ff82f112185",
+          "state": "done",
+          "values": {
+            "peak_stress": 4935154.1795759145,
+            "strain_at_peak": 0.003777912229118594,
+            "elastic_modulus": 1858544016.8524573
+          }
+        },
+        {
+          "replicate": 2,
+          "run_id": "91f64cda9c220f22dfe5dd102c01275e13154ca8004f7f61b9bd9939e40d5439",
+          "state": "done",
+          "values": {
+            "peak_stress": 5226843.412571814,
+            "strain_at_peak": 0.00424597215122463,
+            "elastic_modulus": 1712747783.7658048
+          }
+        },
+        {
+          "replicate": 3,
+          "run_id": "988dd6fd03b7c102d0474df6b6d22de7cd90344f6a733309cc62157e54c8dd50",
+          "state": "done",
+          "values": {
+            "peak_stress": 5501303.028324775,
+            "strain_at_peak": 0.00417910644850418,
+            "elastic_modulus": 1743604603.9285336
+          }
+        },
+        {
+          "replicate": 4,
+          "run_id": "307513232474b5350740a8c76a831b44e675882e0e52d90eeee37fc3ba6b6294",
+          "state": "done",
+          "values": {
+            "peak_stress": 5349046.814874364,
+            "strain_at_peak": 0.004613733519225856,
+            "elastic_modulus": 1667156928.1679857
+          }
+        }
+      ],
+      "mean": {
+        "peak_stress": 5253086.858836717,
+        "strain_at_peak": 0.004204181087018315,
+        "elastic_modulus": 1745513333.1786952
+      },
+      "std": {
+        "peak_stress": 239853.7658462498,
+        "strain_at_peak": 0.00034244881100993567,
+        "elastic_modulus": 81635135.68237515
+      }
+    }
+  ]
+}

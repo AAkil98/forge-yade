@@ -3,15 +3,17 @@
 - **Between:** the `forge` commands → the app, and any other program that starts
   them (§5.5)
 - **Requirements:** APP-29, APP-30, APP-31, ARCH-10, ARCH-11, EXP-9, EXP-11
-- **Made by:** decisions 0036 and 0037
-- **Version:** each kind of answer has its own, in its `format` key: `run-events/1`
-  and `plan/1`. Readers refuse versions they don't know (ARCH-11)
-- **Schemas:** `events.py` and `plan.py` in `src/forge_yade/schemas/`, with
-  examples in `tests/examples/run-events/1/` and `tests/examples/plan/1/`
+- **Made by:** decisions 0036 to 0038
+- **Version:** each kind of answer has its own, in its `format` key:
+  `run-events/1`, `plan/1` and `study-results/1`. Readers refuse versions they don't
+  know (ARCH-11)
+- **Schemas:** `events.py`, `plan.py` and `study_results.py` in
+  `src/forge_yade/schemas/`, with examples in `tests/examples/`, in `run-events/1/`,
+  `plan/1/` and `study-results/1/`
 
 The app and forge exchange nothing but commands and files (APP-29). This contract
 says what a program may rely on when it starts a command and reads its answer. So
-far it covers `forge run` and `forge plan`.
+far it covers `forge run`, `forge plan` and `forge results`.
 
 ## 1. What holds for every command
 
@@ -98,11 +100,42 @@ It launches nothing and writes nothing.
 - **`inputs`** are the packing's or run's `inputs.json`, in the run-directory
   contract's format.
 
-## 4. How it's tested
+## 4. `forge results <study> --json`
 
-- **Unit tests** (quick tier): the examples are events and plans, to the
+It prints one JSON document: the study's results, by variation, and which of its
+runs aren't in them. It does what `forge results` does without `--json`: it computes
+the results from the runs that are done and keeps them in the data store, unless
+they're there already (decision 0013). No simulation starts.
+
+| Key | What it holds |
+|---|---|
+| `study` | the study's name |
+| `test` | its kind of test: the folder in `catalog/tests/` whose `test.toml` says what each result is, and in which unit |
+| `results_id` | the results are in `results/<study>/<results-id>/` in the data store |
+| `variations` | each variation, in the study's order: its `name`, `runs`, `mean` and `std` |
+
+- **`runs`** has every run of the variation, by replicate: its `replicate`, `run_id`,
+  `state` and, if it's done, its `values`. The states are those of `forge plan`
+  (§3). A run that's under way is `new` here too.
+- **`values`, `mean` and `std`** hold a number for each result of the test, by name,
+  in the unit that `test.toml` gives as `unit`. They're those of the results folder's
+  tables, to the last digit.
+- **`std`** is the sample standard deviation (n - 1).
+- **What there isn't is absent,** never zero or empty: `mean` if none of the
+  variation's runs is done, and `std` with fewer than two.
+- **If none of the study's runs is done,** the answer has no `results_id`, nothing is
+  written, and the exit code is 0. Without `--json` it's a failure, said in words.
+- **Each run's curve** is in `runs/<run_id>/series.csv` in the data store, as the
+  run-directory contract says.
+
+## 5. How it's tested
+
+- **Unit tests** (quick tier): the examples are events, plans and results, to the
   character, and what isn't one is refused (`tests/unit/test_events.py`,
-  `tests/unit/test_plan_answer.py`). `forge run --json` prints nothing else, tells
+  `tests/unit/test_plan_answer.py`, `tests/unit/test_results_answer.py`).
+  `forge results --json` gives the same numbers as the results folder, and the state
+  of each run that isn't in them (`tests/unit/test_cli.py`).
+  `forge run --json` prints nothing else, tells
   each start and each end, says why a run failed, goes on without a reader, and can
   be stopped from its first event on (`tests/unit/test_cli.py`). A start is told
   once the directory can be read (`tests/unit/test_launch.py`). Where the expected

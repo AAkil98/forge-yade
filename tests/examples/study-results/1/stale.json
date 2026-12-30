@@ -1,0 +1,82 @@
+{
+  "format": "study-results/1",
+  "study": "m1-regression",
+  "test": "uniaxial-compression",
+  "variations": [
+    {
+      "name": "base",
+      "runs": [
+        {
+          "replicate": 1,
+          "run_id": "2806e05602daef6bb7edebe04ed1ab72647ffc3806adbd47809729bea98138d3",
+          "state": "stale"
+        },
+        {
+          "replicate": 2,
+          "run_id": "dc28e3f918e8aa3b30c795bd7e2a181d080060a405ac248324b22f7998f6bb30",
+          "state": "stale"
+        },
+        {
+          "replicate": 3,
+          "run_id": "6964d25e67e7e2c5f00dc998451d15ab92e20007000695eea9003f1ef92f9d3b",
+          "state": "stale"
+        },
+        {
+          "replicate": 4,
+          "run_id": "b2362068ee2c29058ecb816b2afa36a08dccc02a33272757480f8675469dabc5",
+          "state": "stale"
+        }
+      ]
+    },
+    {
+      "name": "material.eps_crack_onset=0.0003",
+      "runs": [
+        {
+          "replicate": 1,
+          "run_id": "65ef86b4cf93296a74be39e7e421e8c76585ba8bd3e311d6573c45006b513c3f",
+          "state": "stale"
+        },
+        {
+          "replicate": 2,
+          "run_id": "7c44ad8f430e37ba84e9323caf4e9073649e8e871cd5a4d2f82ec04b6a338e6c",
+          "state": "stale"
+        },
+        {
+          "replicate": 3,
+          "run_id": "f7a2a18f8f2e80899a282d3cf762dc0c738824a7cecfc88e0d266e15da8bb459",
+          "state": "stale"
+        },
+        {
+          "replicate": 4,
+          "run_id": "0bf896a3f05d0de60b11088cb8e22560449195a51c9b6bf0c78f04addd3727cd",
+          "state": "stale"
+        }
+      ]
+    },
+    {
+      "name": "material.rel_ductility=4.0",
+      "runs": [
+        {
+          "replicate": 1,
+          "run_id": "293ae73ff136aefb6df804826db43b0df178426a8045315567e0b577b9624d5b",
+          "state": "stale"
+        },
+        {
+          "replicate": 2,
+          "run_id": "2346607e48b728f47af0bd39f4f77a69284fa193cf6c15740e4d02ad4868e3e2",
+          "state": "stale"
+        },
+        {
+          "replicate": 3,
+          "run_id": "0f330a4ae008531963122aa3b3173e379b4293bc550ab16e3e262c571a94a5f3",
+          "state": "stale"
+        },
+        {
+          "replicate": 4,
+          "run_id": "bff03aa742c84eafd2c488b860268d5eb00c7483582aadcf789363b2ffc4cdd7",
+          "state": "stale"
+        }
+      ]
+    }
+  ]
+}

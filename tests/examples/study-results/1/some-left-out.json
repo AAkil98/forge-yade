@@ -1,0 +1,83 @@
+{
+  "format": "study-results/1",
+  "study": "m1-regression",
+  "test": "uniaxial-compression",
+  "results_id": "af895c91697ad8c56450b876c237282c78a3363802f204c9e81708bf2aca85b6",
+  "variations": [
+    {
+      "name": "base",
+      "runs": [
+        {
+          "replicate": 1,
+          "run_id": "95cbdd93addd969462aaed8acc7e31da8e87eab34c336cdd3209f03ec51855b9",
+          "state": "done",
+          "values": {
+            "peak_stress": 6558531.764178601,
+            "strain_at_peak": 0.004948062034597714,
+            "elastic_modulus": 1989965703.299027
+          }
+        },
+        {
+          "replicate": 2,
+          "run_id": "538e0350db82ca33b97bc2546d55159e848f1674b4878d8ce4033d91514ea48d",
+          "state": "done",
+          "values": {
+            "peak_stress": 6972434.402105164,
+            "strain_at_peak": 0.005315823401926908,
+            "elastic_modulus": 1874731932.107497
+          }
+        }
+      ],
+      "mean": {
+        "peak_stress": 6765483.083141882,
+        "strain_at_peak": 0.005131942718262311,
+        "elastic_modulus": 1932348817.7032619
+      },
+      "std": {
+        "peak_stress": 292673.36202887277,
+        "strain_at_peak": 0.0002600465566969101,
+        "elastic_modulus": 81482581.03122988
+      }
+    },
+    {
+      "name": "protocol.max_steps=20000",
+      "runs": [
+        {
+          "replicate": 1,
+          "run_id": "5cc2855442a32e19491d163631b14f0ef21ab8f5685287127a5aad0a602c426e",
+          "state": "done",
+          "values": {
+            "peak_stress": 6558531.764178601,
+            "strain_at_peak": 0.004948062034597714,
+            "elastic_modulus": 1989965703.299027
+          }
+        },
+        {
+          "replicate": 2,
+          "run_id": "4bf1aad48186cb23d8bff0ccfdd511c05c0ceb94e11e4e9b5d7db9d87808477d",
+          "state": "failed"
+        }
+      ],
+      "mean": {
+        "peak_stress": 6558531.764178601,
+        "strain_at_peak": 0.004948062034597714,
+        "elastic_modulus": 1989965703.299027
+      }
+    },
+    {
+      "name": "numerics.damping=0.2",
+      "runs": [
+        {
+          "replicate": 1,
+          "run_id": "23e2d3a7b3e91fe93e98d4a364b89eb194ccc31261a62d254db88559480c2461",
+          "state": "new"
+        },
+        {
+          "replicate": 2,
+          "run_id": "a1a37a3ba464abe60a83c33b1d88fb06cac88bc866ad83ec0a444fcf90d9153a",
+          "state": "new"
+        }
+      ]
+    }
+  ]
+}
