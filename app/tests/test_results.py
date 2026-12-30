@@ -384,16 +384,34 @@ def seen(page: ResultsPage, row: QTreeWidgetItem | None) -> bool:
     return place.isValid() and page.table.viewport().rect().contains(place)
 
 
+@pytest.mark.parametrize("height", [500, 600, LAPTOP[1]])
 def test_a_study_with_one_variation_lists_its_specimens(
-    page: ResultsPage, read: Callable[[str], Results]
+    page: ResultsPage, read: Callable[[str], Results], height: int
 ) -> None:
-    """At once: there's nothing else to compare."""
+    """At once: there's nothing else to compare. In a small window too."""
+    page.resize(LAPTOP[0], height)
     answer = json.loads(results_example("complete"))
     answer["variations"] = answer["variations"][:1]
     page.show_results(read(json.dumps(answer)), QUESTION)
     only = page.table.topLevelItem(0)
     assert only is not None
     assert [seen(page, only.child(number)) for number in range(4)] == [True] * 4
+
+
+def test_the_table_stays_as_high_as_the_user_makes_it(complete: ResultsPage) -> None:
+    """Until then, a window that grows gives it the room that it lacked."""
+    last = complete.table.topLevelItem(2)
+    complete.resize(LAPTOP[0], complete.minimumSizeHint().height())
+    choose(complete, 0)
+    complete.open_chosen()
+    assert not seen(complete, last)
+    complete.resize(*LAPTOP)
+    assert seen(complete, last)
+    complete.halves.moveSplitter(complete.halves.height(), 1)
+    chosen = complete.table.height()
+    assert not seen(complete, last)
+    complete.resize(LAPTOP[0], LAPTOP[1] + 50)
+    assert complete.table.height() == chosen
 
 
 @pytest.mark.req("APP-15")

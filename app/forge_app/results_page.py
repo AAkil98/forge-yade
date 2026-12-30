@@ -77,6 +77,8 @@ class ResultsPage(QWidget):
         """Whose each curve is."""
         self._rows: list[QTreeWidgetItem] = []
         """The table's row for each variation."""
+        self._divided = False
+        """Whether the user has moved the line between the picture and the table."""
         self.title, self.about, self.under = QLabel(), QLabel(), QLabel()
         self.nothing = QLabel()
         for label in (self.title, self.about, self.under, self.nothing):
@@ -117,6 +119,7 @@ class ResultsPage(QWidget):
         self.halves.addWidget(self.table)
         self.halves.setStretchFactor(0, 1)
         self.halves.setChildrenCollapsible(False)
+        self.halves.splitterMoved.connect(self._divided_by_user)
         self.nothing.setAlignment(Qt.AlignmentFlag.AlignCenter)
         bottom = QHBoxLayout()
         bottom.addStretch()
@@ -191,6 +194,11 @@ class ResultsPage(QWidget):
         columns.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         columns.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self._draw_keys()
+        self._divided = False
+        # What was just shown or hidden changes the room that there is.
+        page = self.layout()
+        if page is not None:
+            page.activate()
         self.halves.setSizes([self.halves.height(), 0])
         self._make_room()
 
@@ -207,7 +215,12 @@ class ResultsPage(QWidget):
         self.under.setText(shown)
 
     def _make_room(self) -> None:
-        """Have the table show its rows, up to a number, unless it does already."""
+        """Have the table show its rows, up to a number, unless it does already.
+
+        Once the user has chosen its height, it stays.
+        """
+        if self._divided or not self._rows:
+            return
         rows = sum(
             1 + (row.childCount() if row.isExpanded() else 0) for row in self._rows
         )
@@ -217,6 +230,10 @@ class ResultsPage(QWidget):
         above, below = self.halves.sizes()
         if below < height:
             self.halves.setSizes([max(1, above + below - height), height])
+
+    def _divided_by_user(self) -> None:
+        """Leave the picture's and the table's heights to the user from now on."""
+        self._divided = True
 
     def _draw_keys(self) -> None:
         """Give each variation the colour of its curves."""

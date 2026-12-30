@@ -66,11 +66,15 @@ more tests, which catch them now: a click with the right button, a curve that's 
 from any distance, colours that stay light when the computer goes dark, and a table
 without room for its rows.
 
-Two more things came out on the way. With long names, the text below the picture took
+Three more things came out on the way. In a small window the table's last rows were cut
+off, which GitHub's Mac and Windows showed first. With long names, the text below the picture took
 a second line as soon as the user pointed at a curve, and the picture shrank away from
 the mouse. The page now keeps room for the longest text. And the computer's own mouse
 could disturb the tests while it passed over their windows. They no longer depend on
 where it is.
+
+The app's tests now fail on any warning from Qt too, but for one that only GitHub's Mac
+gives.
 
 ## Alternatives considered
 
