@@ -200,7 +200,7 @@ class ResultsPage(QWidget):
         Else the picture would shrink, and move away from the mouse that points at it.
         """
         shown = self.under.text()
-        longest = max((self._about(*one) for one in self._drawn), key=len, default="")
+        longest = max((self._about(*one) for one in self._drawn), key=len, default=HINT)
         self.under.setText(longest)
         width = self.width() - 2 * MARGIN
         self.under.setMinimumHeight(self.under.heightForWidth(width))

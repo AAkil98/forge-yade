@@ -15,6 +15,8 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 pythonpath = ["."]
 qt_api = "pyside6"
+# What Qt warns of is a mistake in the app, which only a terminal would show.
+qt_log_level_fail = "WARNING"
 addopts = ["--strict-markers", "-p", "no:cacheprovider"]
 # A window that never answers ends the tests, and shows where it was.
 faulthandler_timeout = 30
