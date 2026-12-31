@@ -94,6 +94,9 @@ What in the result comes from DEM itself?
   with the finest, not with its neighbour, or small changes would add up unseen.
   The whole 90% interval of the change has to fit within the 5%. Otherwise the
   result is "not settled" or "can't tell", and no repeats are added afterwards.
+- **The strain inside is measured over the middle half of the height,** away
+  from the platens. On ten of M1's runs, the middle third or the middle 80% gave
+  almost the same stiffness.
 - **The reference takes the coarsest spheres that are settled.** If none are, it
   takes 3 mm, and the sphere size counts as part of the material.
 
@@ -248,9 +251,7 @@ less:
 
 1. **Which packing recipe works at every sphere size?** How dense, and how still
    the spheres must be before a test starts.
-2. **Where exactly is the strain inside measured?** Proposed on 2026-12-26: over
-   the middle half of the height.
-3. **Do the sources hold up when read in full?** The shape paper's coefficients
+2. **Do the sources hold up when read in full?** The shape paper's coefficients
    reached us through an automatic summary, though they agree with the parts
    read word for word. The YADE study was read in part, and the pore sizes come
    from a search summary.
@@ -295,7 +296,7 @@ YADE offers, through its interface, for any simulation. Specimens come first.
 |---|---|---|
 | Specimens whose sides are cut from a block grown at their height: square and round first, YADE's other shapes later | §1.3 | agreed on 2026-12-31, not planned yet |
 | A packing recipe that works with finer spheres | §1.3 | tried on 2026-12-23, not settled |
-| Strain measured inside the specimen | §1.3 | proposed on 2026-12-26, with two questions open |
+| Strain measured inside the specimen, over its middle half | §1.3 | agreed on 2026-12-31. The stiffness from it joins the regression reference, if the three results there come out the same to the byte. Otherwise the work stops. It needs a decision record |
 | Pores in a specimen, with the bonds across them cut | §1.5 | tried on 2026-12-23, in throwaway scripts |
 | Measures of the breaking and of the stress inside: bonds broken, where, and how unevenly stress is spread | §1.2 | not discussed yet |
 | JCFpm, a second contact law | §1.5 | only if the pores call for it. It needs a decision record, since the interface's specification leaves other laws out of version 1 |
