@@ -32,8 +32,9 @@ Every stage asks the same three things:
 
 ## 1. The specimen
 
-First draft, for the project lead to revise. Every range and number of repeats
-is a proposal.
+First draft, for the project lead to revise. The ranges are proposals. The rules
+in §1.3, the comparison with lab results, and what happens after the pores were
+settled with the project lead on 2026-12-31.
 
 ### 1.1 What it asks
 
@@ -73,29 +74,67 @@ What in the result comes from DEM itself?
 | Sphere size | the spheres' mean width, in a 50 mm cube | 5, 4, 3 and 2 mm (10 to 25 across) |
 | Specimen size | the cube's edge, with 5 mm spheres | 25, 50, 75 and 100 mm |
 | Specimen shape | square or round, 50 mm wide; 50 or 100 mm high; platens with friction or without | all 8 combinations |
-| Making | the cube grown in its box, or cut from a larger block | both |
+| Ductility | with finer spheres, kept as it is instead of following the rule below | 4 and 3 mm |
+| Making | a cube with its sides cut, or grown in its box as today | both |
 | Loading speed | the strain rate, on the reference and on a specimen with pores | -0.1/s and -0.03/s |
 
-What's known, all with M1's uncalibrated material:
+**The rules:**
+
+- **Finer spheres keep the energy that a crack takes,** since that belongs to
+  the material. A bond's ductility therefore follows the sphere size: 12 with
+  spheres 5 mm wide, 15 at 4 mm, 20 at 3 mm and 30 at 2 mm. The rule comes from
+  cracking in tension, and nobody has checked it for crushing.
+- **The sides are cut, and the ends are grown.** A block is grown at the
+  specimen's final height, then the square or the circle is cut out of it. The
+  platens get flat ends, and both shapes can come from the same block. Cut sides
+  are a little jagged, so the true width is uncertain by a fraction of a sphere,
+  equally for both shapes. Two heights need two blocks.
+- **A result is settled when it changes by less than 5%,** for strength and for
+  stiffness measured inside the specimen (CAL-11). Every sphere size is compared
+  with the finest, not with its neighbour, or small changes would add up unseen.
+  The whole 90% interval of the change has to fit within the 5%. Otherwise the
+  result is "not settled" or "can't tell", and no repeats are added afterwards.
+- **The reference takes the coarsest spheres that are settled.** If none are, it
+  takes 3 mm, and the sphere size counts as part of the material.
+
+What's known, all with M1's uncalibrated material and grown cubes:
 
 - **Chance:** over 300 repeats, strength scatters by 3.8%, and stiffness from
   the platens by 8.5%. Measured inside, on ten runs, stiffness scatters by 1.1%.
-- **So ten repeats** can tell two strengths apart if they differ by about 5%.
-  Stiffness from the platens would need more than 45. Measuring it inside is
-  worth having before this stage starts.
+- **So ten repeats** have about a 4 in 5 chance of showing that strength is
+  settled when it is, and can tell two strengths apart if they differ by about
+  5%. Smaller effects can be missed. Stiffness from the platens would need more
+  than 45. Measuring it inside has to come before this stage starts.
 - **Loading speed:** at -0.1/s, the solid's strength and stiffness are within
   0.2% of what they are at -0.03/s (decision 0017). Nobody has checked that with
-  pores or finer spheres.
+  pores or finer spheres. The same packings serve both speeds, so three repeats
+  are enough.
 - **Packing:** M1's recipe, at 0.60, fails with spheres 3 mm wide. At 0.62 they
   hold, but settle slowly. A recipe that works at every size comes before
   anything else here.
 
-**Shape has an expected answer.** In ordinary concrete, a cylinder twice as high
-as it's wide is about 20% weaker than a cube, largely because friction at the
-platens holds a cube together. If the model is right for that reason, the shapes
-should come much closer once the platens have no friction. Cellular concrete may
-behave otherwise: one study of foamed concrete found cube and cylinder
-[about equal](https://cendekia.unisza.edu.my/neuaxis-e/Record/usm-38855/Description).
+**Shape and size have lab results to compare with.** Jasiński, Drobiec and Mazur
+([2019](https://www.mdpi.com/1996-1944/12/3/389)) crushed 494 cylinders and
+prisms of AAC, beside standard 100 mm cubes, and fitted one curve to them. For
+our specimens it gives:
+
+| Specimen | Strength against a 100 mm cube | Against our 50 mm cube |
+|---|---|---|
+| Cube, 50 mm | 1.05 | 1 |
+| Cylinder, 50 mm wide and high | 1.07 | 1.02 |
+| Square prism, 50 mm wide, 100 mm high | 0.97 | 0.92 |
+| Cylinder, 50 mm wide, 100 mm high | 0.97 | 0.92 |
+
+- **For trends only.** We compare these ratios, never strengths, since the
+  material isn't calibrated. Our 25 mm cube may be smaller than anything they
+  tested.
+- **AAC isn't ordinary concrete,** where the tall cylinder is about 20% weaker
+  than a cube.
+- **Smaller is stronger** in these tests. The closest YADE study (§1.5) reports
+  the opposite in its model, so which way ours goes is worth knowing.
+- **They don't say why.** We found nothing in the paper on friction at the
+  platens, and its specimens were dry. Our runs without friction look for the
+  reason.
 
 ### 1.4 The solid
 
@@ -111,6 +150,7 @@ reference, at one value below and one above, in a specimen without pores:
 | Shear stiffness ratio (`poisson`) | how stiff it is sideways, against lengthwise |
 | Reach (`interaction_radius`) | how far apart two spheres can be and still be bonded |
 
+- **The spheres are 5 mm wide throughout,** so the ductility's reference is 12.
 - **The bonds' stiffness isn't in the list.** If the cohesion follows it, it
   should only set the scale of the stresses. One run checks that.
 - **What we want is a map:** which value drives strength, which drives
@@ -138,7 +178,8 @@ four packings each, loaded ten times faster than M1's:
   stiffness follows a power of 2.4. Finding out why is this section's main
   question.
 - **Bonds that reach across a pore hide the effect.** They have to be cut.
-- **Coarse spheres exaggerate it.** With the same pores, 12.5 mm wide:
+- **Coarse spheres exaggerate it.** With the same pores, 12.5 mm wide, and the
+  same ductility at every size, so part of this may be the energy changing:
 
   | Sphere width | Spheres across a pore | Power, strength | Power, stiffness |
   |---|---|---|---|
@@ -146,6 +187,19 @@ four packings each, loaded ten times faster than M1's:
   | 5.0 mm | 2.5 | 6.0 | 4.8 |
   | 3.0 mm | 4.2 | 4.6 | 3.4 |
   | 2.1 mm | 6.0 | 4.4 | 2.5 |
+
+**If strength still falls too fast,** another contact law is tried after the
+pores: JCFpm, whose bonds snap at once where CPM's weaken gradually.
+
+- *Too fast* means that the whole 90% interval of the model's power lies above
+  2.6, the top of what real AAC shows.
+- Both laws first have to give the same strength and stiffness without pores.
+- If JCFpm falls too fast as well, the cause lies in bonded spheres, or in how
+  the pores are made. If it doesn't, the cause is CPM.
+
+**If the sphere size never settled,** the main result is repeated once with 2 mm
+spheres. The trend is claimed only if strength falls in the same way at both
+sizes. Every result then names its sphere size.
 
 **These aren't AAC's own pores.** In [one
 AAC](https://doaj.org/article/d5d84eefdff249a696de59c2c5b1f07d), most were under
@@ -164,16 +218,19 @@ word in it on bonds that cross a pore, in the part that we could read.
 2. **Specimen size, shape and making,** on spheres of 5 mm.
 3. **The solid,** on spheres of 5 mm.
 4. **The pores,** on spheres of 3 mm, with four or more across each pore.
-5. **Combinations** of whatever mattered most.
+5. **Combinations** of whatever mattered most, and JCFpm if it's called for.
 
-Estimates for ten repeats each, one simulation at a time on the project lead's
-Mac, scaled from the benchmark. Several at once take less:
+Estimates for ten repeats each, three for the loading speed, one simulation at a
+time on the project lead's Mac, scaled from the benchmark. Several at once take
+less:
 
 | Part | Computing time |
 |---|---|
-| The method | about 70 h, more than half of it for the 2 mm spheres |
+| The method | about 80 h, 30 of them for the 2 mm spheres |
 | The solid | about 10 h |
-| The pores | about 55 h |
+| The pores | about 45 h |
+| JCFpm, if it's called for | about 20 h, and the matching before it |
+| The main pore result with 2 mm spheres, if it's called for | about 25 h |
 | Combinations | unknown until the rest is done |
 
 ### 1.7 What it hands on
@@ -189,23 +246,14 @@ Mac, scaled from the benchmark. Several at once take less:
 
 ### 1.8 Open questions
 
-1. **With finer spheres, what stays the same: the bonds' values, or the energy
-   that a crack takes?** It can't be both, because the ductility depends on the
-   sphere size. Suggested: try both, on two sizes.
-2. **Is a specimen grown in its shape, or cut from a block?** Labs cut theirs.
-   Cutting gives every shape the same packing, but rougher ends. Suggested: cut
-   them all, once the *making* study has shown what cutting changes.
-3. **When is a result settled?** The tolerance has to be fixed before the runs
-   (CAL-11), and it's the project lead's to set. Suggested: 5%, about what ten
-   repeats can tell.
-4. **What if strength never settles as the spheres get finer?** Suggested: the
-   sphere size then counts as part of the material, and stays fixed.
-5. **Do we compare CPM with another contact law?** Suggested: yes, after the
-   pores, if strength still falls too fast. The cause seems to be how the model
-   breaks, and that's what another law would change.
-6. **Which lab results on shape do we compare with?** Suggested: [Jasiński et
-   al. 2019](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6385005/), who tested AAC
-   as cubes, cuboids and cylinders. Not read in full yet.
+1. **Which packing recipe works at every sphere size?** How dense, and how still
+   the spheres must be before a test starts.
+2. **Where exactly is the strain inside measured?** Proposed on 2026-12-26: over
+   the middle half of the height.
+3. **Do the sources hold up when read in full?** The shape paper's coefficients
+   reached us through an automatic summary, though they agree with the parts
+   read word for word. The YADE study was read in part, and the pore sizes come
+   from a search summary.
 
 ## 2. Compression
 
@@ -245,13 +293,12 @@ YADE offers, through its interface, for any simulation. Specimens come first.
 
 | Change | For | Where it stands |
 |---|---|---|
-| Specimens in YADE's other shapes, a cylinder first | §1.3 | not discussed yet |
-| Specimens cut from a larger block | §1.3 | not discussed yet |
+| Specimens whose sides are cut from a block grown at their height: square and round first, YADE's other shapes later | §1.3 | agreed on 2026-12-31, not planned yet |
 | A packing recipe that works with finer spheres | §1.3 | tried on 2026-12-23, not settled |
 | Strain measured inside the specimen | §1.3 | proposed on 2026-12-26, with two questions open |
 | Pores in a specimen, with the bonds across them cut | §1.5 | tried on 2026-12-23, in throwaway scripts |
 | Measures of the breaking and of the stress inside: bonds broken, where, and how unevenly stress is spread | §1.2 | not discussed yet |
-| Another contact law beside CPM | §1.8 | only if the pores call for it |
+| JCFpm, a second contact law | §1.5 | only if the pores call for it. It needs a decision record, since the interface's specification leaves other laws out of version 1 |
 | Bending, as a plugin | §3 | planned (decisions 0029 and 0034) |
 | Heat: conduction and expansion | §4 | not discussed yet. YADE has an engine for it, which our arm64 image was built without |
 
